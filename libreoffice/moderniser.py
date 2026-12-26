@@ -73,13 +73,13 @@ def theme(nom, couleur):
         return print("thème absent :", nom)
     neuf, n = petits(couleur), 0
     for cmd, icone in table.items():
-        neuf[f"cmd/sc_{cmd}.svg"] = dessin(icone, 16, 1.55, couleur)
-        neuf[f"cmd/lc_{cmd}.svg"] = dessin(icone, 24, 1.6, couleur, 3.6)
-        neuf[f"cmd/32/{cmd}.svg"] = dessin(icone, 32, 1.25, couleur)
+        neuf[f"cmd/sc_{cmd}.svg"] = dessin(icone, 16, 1.35, couleur, 1.6)
+        neuf[f"cmd/lc_{cmd}.svg"] = dessin(icone, 24, 1.4, couleur, 4.4)
+        neuf[f"cmd/32/{cmd}.svg"] = dessin(icone, 32, 1.1, couleur, 3)
     for l in open(f"{ICI}/icones/chemins.txt", encoding="utf-8"):
         if ":" in l and not l.startswith("#"):
             icone, (f, t) = l.split(":")[0].strip(), l.split(":")[1].split()
-            neuf[f + ".svg"] = dessin(icone, int(t), 1.4 if int(t) < 48 else 1.1, couleur)
+            neuf[f + ".svg"] = dessin(icone, int(t), 1.35 if int(t) < 48 else 1, couleur, 1.6 if int(t) < 20 else 4.4)
     with zipfile.ZipFile(chemin) as a, zipfile.ZipFile(chemin + ".tmp", "w", zipfile.ZIP_DEFLATED) as b:
         for i in a.infolist():
             base = i.filename.rsplit("/", 1)[-1]
@@ -156,7 +156,7 @@ os.makedirs(f"{part}/plume/icones", exist_ok=True)
 json.dump(barres, open(f"{part}/plume/barres.json", "w", encoding="utf-8"), ensure_ascii=False)
 sans = set()
 for b in {b["cmd"]: b for l in barres.values() for b in l}.values():
-    if i := table.get(b["cmd"].lower()): open(f"{part}/plume/icones/{b['cmd']}.svg", "w").write(dessin(i, 16, 1.5, "#000000"))
+    if i := table.get(b["cmd"].lower()): open(f"{part}/plume/icones/{b['cmd']}.svg", "w").write(dessin(i, 16, 1.3, "#000000", 1.6))
     else: sans.add(b["cmd"])
 print("sans icône :", " ".join(sorted(sans)) or "aucun")
 
@@ -185,7 +185,7 @@ commun = composant("Office", "Common",
     '<node oor:name="I18N"><node oor:name="CJK">' + prop("CJKFont", "boolean", "false") + '</node><node oor:name="CTL">' + prop("CTLFont", "boolean", "false") + "</node></node>" # les langues d'Asie et de droite à gauche : Réglages › Langues
     '<node oor:name="Drawinglayer">' + prop("TransparentSelectionPercent", "short", 70) + "</node>"
         '<node oor:name="Misc">' + prop("FirstRun", "boolean", "false") + prop("ShowTipOfTheDay", "boolean", "false")
-    + prop("SymbolSet", "short", 1) + prop("SidebarIconSize", "short", 1)
+    + prop("SymbolSet", "short", 0) + prop("SidebarIconSize", "short", 1)
     + (prop("SymbolStyle", "string", clair) if "sukapura" not in clair else "") + "</node>")
 # Les coins gris aux marges : masqués, le menu Affichage les remet.
 writer = composant("Office", "Writer", '<node oor:name="Content"><node oor:name="Display">' + prop("TextBoundaries", "boolean", "false") + '</node></node><node oor:name="Layout"><node oor:name="Window">' + prop("HorizontalRuler", "boolean", "false") + prop("VerticalRuler", "boolean", "false") + "</node></node>")

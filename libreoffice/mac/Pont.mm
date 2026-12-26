@@ -381,7 +381,9 @@ static __weak Fenetre *cible; // la fenêtre dont on compose la barre
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)t { return self.elements; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)t { return self.elements; }
 
-static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSystemSymbolName:n accessibilityDescription:d] ?: [NSImage new]; }
+static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interface s'efface devant la page
+    return [[NSImage imageWithSystemSymbolName:n accessibilityDescription:d] imageWithSymbolConfiguration:[NSImageSymbolConfiguration configurationWithPointSize:12.5 weight:NSFontWeightLight scale:NSImageSymbolScaleMedium]] ?: [NSImage new];
+}
 
 - (NSToolbarItem *)toolbar:(NSToolbar *)t itemForItemIdentifier:(NSToolbarItemIdentifier)i willBeInsertedIntoToolbar:(BOOL)b {
     NSArray<NSString *> *d = @{@"theme": @[@"Thème", @"paintpalette"], @"panneau": @[@"Panneau de réglages", @"sidebar.right"], @"inserer": @[@"Insérer", @"plus"], @"plus": @[@"Plus d'outils", @"ellipsis"], @"feutre": @[@"Surligneur", @"highlighter"],
@@ -530,7 +532,7 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
     NSWindow *f = self.fenetre;
     f.titlebarAppearsTransparent = YES;
     f.titlebarSeparatorStyle = NSTitlebarSeparatorStyleNone;
-    f.toolbarStyle = NSWindowToolbarStyleUnified;
+    f.toolbarStyle = NSWindowToolbarStyleUnifiedCompact;
     NSToolbar *t = [[NSToolbar alloc] initWithIdentifier:[@"plume." stringByAppendingString:module]];
     t.delegate = self; t.displayMode = NSToolbarDisplayModeIconOnly;
     NSRect avant = f.frame;

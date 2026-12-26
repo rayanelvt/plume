@@ -8,9 +8,9 @@ echappe() { touches 'key code 53'; sleep 1; }
 defaults write com.apple.dock autohide -bool true; killall Dock
 open -a "$app" --env PLUME_ARBRE=1 --stderr /tmp/a1.log /tmp/Jardin.docx; sleep 12; taille; photo texte
 osascript -e 'tell application "System Events" to tell process "soffice" to get name of menu bar items of menu bar 1' -e 'tell application "System Events" to tell process "soffice" to get {description, enabled} of UI elements of toolbar 1 of window 1'
-/tmp/glisse 300 249 600 346; sleep 1; photo choisi
-/tmp/glisse 540 102 540 102 2.5 & sleep 1.6; photo enfonce; wait
-/tmp/glisse 540 102 540 102; sleep 1; bouton "Annuler"; sleep 1
+/tmp/glisse 300 228 600 325; sleep 1; photo choisi
+/tmp/glisse 528 84 528 84 2.5 & sleep 1.6; photo enfonce; wait
+/tmp/glisse 528 84 528 84; sleep 1; bouton "Annuler"; sleep 1
 osascript -e 'tell application "System Events" to tell process "soffice" to get {description, enabled} of UI elements of toolbar 1 of window 1'
 bouton "Panneau de réglages"; photo panneau; bouton "Panneau de réglages"
 bouton "Insérer"; photo menu_inserer; echappe
