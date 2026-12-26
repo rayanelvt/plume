@@ -130,6 +130,8 @@ Données|DefinePrintArea|Définir la zone d'impression|
 Objets|ObjectAlign|Aligner les objets à gauche|ObjectAlignLeft
 Objets|ObjectPosition|Mettre au premier plan|BringToFront
 Objets|DistributeSelection|Répartir…|
+Objets|FillColor|Couleur de fond|
+Objets|XLineColor|Couleur du contour|
 Objets|FillShadow|Ombre|
 Objets|Crop|Rogner|
 Objets|AdvancedMode|Rotation|ToggleObjectRotateMode

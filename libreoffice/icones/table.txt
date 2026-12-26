@@ -184,3 +184,4 @@ line-squiggle: linestyle
 type-outline: verticaltext
 text-align-start: startpara
 text-align-end: endpara
+droplet: fillcolor
