@@ -288,10 +288,21 @@ static void ecoute(void) {
     static NSPoint debut;
     [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown | NSEventMaskLeftMouseUp | NSEventMaskKeyDown | NSEventMaskKeyUp | NSEventMaskScrollWheel handler:^NSEvent *(NSEvent *e) {
         if (e.type == NSEventTypeKeyDown && e.keyCode == 53) for (NSWindow *w in NSApp.windows) if (w.visible && [w.className containsString:@"Popover"]) {
-            [NSNotificationCenter.defaultCenter postNotificationName:@"PlumeEchap" object:nil]; return nil;
+            [NSNotificationCenter.defaultCenter postNotificationName:@"PlumeEchap" object:nil];
+            for (Fenetre *y in suivies.objectEnumerator) [y.bulle close];
+            return nil;
         }
         Fenetre *x = [suivies objectForKey:e.window];
         if (!x.ruban) return e;
+        // Plein écran : le même raccourci pour entrer et sortir, et Échap pour sortir.
+        if (e.type == NSEventTypeKeyDown && !x.oreille) {
+            NSEventModifierFlags m = e.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagShift | NSEventModifierFlagOption);
+            BOOL plein = etat(x->cadre, @".uno:FullScreen").coche;
+            if ((m == (NSEventModifierFlagCommand | NSEventModifierFlagControl) && [e.charactersIgnoringModifiers.lowercaseString isEqual:@"f"]) || (plein && !m && e.keyCode == 53)) {
+                dispatch_async(dispatch_get_main_queue(), ^{ envoie(x->cadre, @".uno:FullScreen"); });
+                return nil;
+            }
+        }
         if (e.type == NSEventTypeLeftMouseDown) debut = e.locationInWindow;
         if (e.type != NSEventTypeLeftMouseUp && e.type != NSEventTypeKeyUp) { [x rangeGestes]; return e; }
         [x bientot];
