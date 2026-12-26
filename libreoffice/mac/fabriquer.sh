@@ -2,6 +2,7 @@
 # Télécharge LibreOffice officiel, ajoute le français, modernise l'interface, produit build/Plume.app.
 set -euo pipefail
 cd "$(dirname "$0")/.."
+swiftc -typecheck -target "$(uname -m)-apple-macos14.0" -parse-as-library -import-objc-header mac/Pont.h mac/Vues.swift mac/Ruban.swift # une faute se voit avant les téléchargements
 V=${VERSION:-26.8.4}; A=$(uname -m); [ "$A" = arm64 ] && A=aarch64 || A=x86-64
 D=https://download.documentfoundation.org/libreoffice/stable/$V/mac/${A/x86-64/x86_64}
 T=$(mktemp -d); mkdir -p build; rm -rf build/Plume.app
@@ -26,7 +27,6 @@ rtl=$(find "$T/sdk" -path "*/rtl/ustring.hxx" | head -1); echo "entêtes : $rtl"
 python3 mac/crochets.py "$P/Frameworks" "$T/inc/crochets.h"
 rate=0 # toutes les erreurs d'un coup, plutôt que fichier par fichier
 for f in Pont Dessin; do clang++ -c -std=c++20 -O2 -fobjc-arc -target "$cible" -DUNX -DMACOSX -DCPPU_ENV=gcc3 -I"${rtl%/rtl/*}" -I"$T/inc" -Imac -o "$T/$f.o" mac/$f.mm || rate=1; done
-swiftc -typecheck -target "$cible" -parse-as-library -import-objc-header mac/Pont.h mac/Vues.swift mac/Ruban.swift || rate=1
 [ $rate = 0 ]
 swiftc -O -target "$cible" -parse-as-library -emit-library -module-name PlumeVues -import-objc-header mac/Pont.h mac/Vues.swift mac/Ruban.swift "$T/Pont.o" "$T/Dessin.o" -lc++ \
   -Xlinker -undefined -Xlinker dynamic_lookup -Xlinker -install_name -Xlinker @executable_path/../Frameworks/libplume.dylib -o "$P/Frameworks/libplume.dylib"

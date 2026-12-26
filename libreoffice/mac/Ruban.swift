@@ -91,9 +91,15 @@ private struct Style: Identifiable, Equatable {
         doc = d; module = d.module ?? ""; plan = Vie.plan(module) ?? Plan(); boutons = d.boutons; texte = module.hasSuffix("TextDocument")
         accueil = UserDefaults.standard.stringArray(forKey: "plume.accueil." + module) ?? d.boutons.filter { $0["niveau"] as? Int == 0 }.compactMap { $0["cmd"] as? String }
         if ProcessInfo.processInfo.environment["PLUME_ARBRE"] != nil {
-            let l = (plan.onglets.map(\.1) + plan.contexte.values.map(\.1)).joined().joined() + plan.volet.map(\.1).joined()
-            NSLog("Plume, symboles absents : %@", l.filter { !$0.symbole.isEmpty && NSImage(systemSymbolName: $0.symbole, accessibilityDescription: nil) == nil }.map(\.symbole).joined(separator: " "))
-            NSLog("Plume, commandes sans nom : %@", Set(l.flatMap { $0.genre == .special ? [] : $0.genre == .menu ? $0.sous.filter { $0 != "-" } : [$0.id] }).filter { d.nom(de: $0) == $0 }.sorted().joined(separator: " "))
+            var l: [Outil] = []
+            for (_, g) in plan.onglets { for x in g { l += x } }
+            for (_, g) in plan.contexte.values { for x in g { l += x } }
+            for (_, x) in plan.volet { l += x }
+            let absents = l.filter { !$0.symbole.isEmpty && NSImage(systemSymbolName: $0.symbole, accessibilityDescription: nil) == nil }.map { $0.symbole }
+            var cmds = Set<String>()
+            for o in l { if o.genre == .menu { cmds.formUnion(o.sous.filter { $0 != "-" }) } else if o.genre != .special { cmds.insert(o.id) } }
+            NSLog("Plume, symboles absents : %@", absents.joined(separator: " "))
+            NSLog("Plume, commandes sans nom : %@", cmds.filter { d.nom(de: $0) == $0 }.sorted().joined(separator: " "))
         }
     }
 
@@ -104,7 +110,9 @@ private struct Style: Identifiable, Equatable {
     func actualise() {
         guard let doc else { return }
         var l = Set(["StyleApply", "CharFontName", "FontHeight", "Bold", "Italic", "Underline", "Strikeout", "SuperScript", "SubScript", "Color"])
-        for o in groupes.joined() + (volet ? plan.volet.map(\.1).joined().map { $0 } : []) where o.genre != .menu && o.genre != .special { l.insert(o.id) }
+        var outils: [Outil] = groupes.flatMap { $0 }
+        if volet { for (_, x) in plan.volet { outils += x } }
+        for o in outils where o.genre != .menu && o.genre != .special { l.insert(o.id) }
         if onglet == "Accueil" { l.formUnion(accueil) }
         if volet && texte { l.formUnion(["StartPara", "CenterPara", "EndPara", "JustifyPara", "DefaultBullet", "DefaultNumbering"]) }
         l.formUnion(texte ? ["StatePageNumber", "StateWordCount"] : module.hasSuffix("SpreadsheetDocument") ? ["StatusDocPos", "StateTableCell"] : ["PageStatus"])
