@@ -40,3 +40,10 @@ presentation: res/lx03249_32 32
 pen-tool: res/sx03246 16
 pen-tool: res/lx03246 24
 pen-tool: res/lx03246_32 32
+x: vcl/res/closedoc 16
+sigma: res/odf_16_8 16
+sigma: res/odf_32_8 32
+sigma: res/odf_48_8 48
+database: res/odb_16_8 16
+database: res/odb_32_8 32
+database: res/odb_48_8 48

@@ -153,3 +153,10 @@ pilcrow-right: paralefttoright textdirectionlefttoright
 corner-down-left: insertlinebreak hangingindent
 diamond: basicshapes.diamond diamond diamond_unfilled
 image-plus: compressgraphic
+workflow: connector
+box: cube
+star: starshapes.star5 starshapes
+wrap-text: hyphenate wrapon
+scan-search: zoommode
+maximize: zoomoptimal zoompage
+pen-line: xlinecolor framelinecolor

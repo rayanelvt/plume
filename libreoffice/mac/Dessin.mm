@@ -34,7 +34,16 @@ using Bouton = void (*)(void *, void *, unsigned long, uint16_t);
 using Polygone = void (*)(void *, const void *);
 using Couleurs = uint32_t (*)(int, int);
 using Panneau = void (*)(void *);
-struct { Dessine dessine; Sait sait; Poignee poignee; Symbole symbole; Selection selection; Bouton bouton; Polygone polygone; Couleurs couleurs; Panneau panneau; } avant;
+struct { Dessine dessine; Sait sait; Poignee poignee; Symbole symbole; Selection selection; Bouton bouton; Polygone polygone; Couleurs couleurs; Panneau panneau;
+    void (*remplit)(void *, const uint32_t *); void (*trace)(void *, const uint32_t *);
+    void (*ombre)(void *, void *); void (*contour)(void *, void *); void *(*filet)(void *, void *, const double *);
+    void (*etapes)(void *, void *); void (*rubrique)(void *, void *, const void *, void *); const uint32_t *(*surBouton)(void *);
+    uint32_t (*vignette)(void *, int, int); void (*entetes)(void *, void *, const Rect *); void (*partage)(void *, void *, const Rect *); } avant;
+
+/// Ce que LibreOffice est en train de dessiner, quand la couleur en dépend.
+enum { RIEN, ENTETES, PARTAGE, OMBRE, CONTOUR, RUBRIQUE };
+thread_local int lieu = RIEN;
+struct Lieu { int a = lieu; Lieu(int x) { lieu = x; } ~Lieu() { lieu = a; } };
 
 // MARK: Le trait
 
@@ -95,6 +104,10 @@ bool dessine(int type, int part, const Rect *z, int e, const Valeur *v, CGContex
             CGFloat h = (b && b->uneLigne) || r.size.height < 32 ? std::min(r.size.height - 2, 26.0) : r.size.height - 4;
             r = milieu(NSInsetRect(r, 2, 0), h);
             CGFloat x = 7;
+            if (lieu == RUBRIQUE) { // rubriques d'une fenêtre de réglages : fond teinté, comme partout
+                if (e & DEFAUT) plein(r, x, accent(0.14)); else if (e & (SURVOL | APPUI)) plein(r, x, encre(0.05));
+                return true;
+            }
             if (e & FOCUS) halo(r, x);
             if (e & DEFAUT) { plein(r, x, actif ? accent() : encre(0.08)); if (e & (APPUI | SURVOL)) plein(r, x, [NSColor colorWithWhite:0 alpha:(e & APPUI) ? 0.14 : 0.06]); return true; }
             bool plat = b && b->plat, mis = v->etat == 1;
@@ -298,6 +311,7 @@ void polygone(void *sortie, const void *p) {
 /// Couleurs d'origine de la zone de travail ; celles que l'on règle dans les préférences passent toujours avant.
 uint32_t couleurs(int quoi, int mode) {
     if (!PlumeCouleur(@"sombre")) switch (quoi) {
+        case 4: if (lieu == OMBRE) return 0xD8D8DE; break; // ombre de la feuille, dans Draw et Impress
         case 1: return 0xE5E5EA;  // limites du texte
         case 3: return 0xE5E5EA;  // limites des tableaux
         case 10: return 0xB8B8C0; // ombre de la page
@@ -309,6 +323,38 @@ uint32_t couleurs(int quoi, int mode) {
 
 // Plus tard : le thème du panneau est peut-être encore en construction.
 void panneau(void *moi) { avant.panneau(moi); dispatch_async(dispatch_get_main_queue(), ^{ PlumePanneau(); }); }
+
+// MARK: Couleurs que LibreOffice a écrites en dur
+
+uint32_t teinte(uint32_t k) {
+    if (lieu != ENTETES && lieu != PARTAGE) return k;
+    if (sombre() || k >> 24) return k;
+    int r = k >> 16 & 255, v = k >> 8 & 255, b = k & 255;
+    if (lieu == PARTAGE) return k ? 0xF5F5F7 : 0xC7C7CC;
+    return std::max({r, v, b}) - std::min({r, v, b}) < 16 ? 0xF5F5F7 : 0xDCE9FB; // en-têtes : au repos, choisis
+}
+void remplit(void *o, const uint32_t *k) { uint32_t t = teinte(*k); avant.remplit(o, &t); }
+void trace(void *o, const uint32_t *k) { uint32_t t = lieu == PARTAGE ? teinte(*k) : *k; avant.trace(o, &t); }
+void entetes(void *moi, void *o, const Rect *r) { Lieu l(ENTETES); avant.entetes(moi, o, r); }
+void partage(void *moi, void *o, const Rect *r) { Lieu l(PARTAGE); avant.partage(moi, o, r); }
+void ombre(void *moi, void *v) { Lieu l(OMBRE); avant.ombre(moi, v); }
+void contour(void *moi, void *v) { Lieu l(CONTOUR); avant.contour(moi, v); }
+void *filet(void *moi, void *poly, const double *k) {
+    static const double clair[3] = {0.87, 0.87, 0.89};
+    return avant.filet(moi, poly, lieu == CONTOUR && !sombre() ? clair : k);
+}
+void etapes(void *, void *) {} // le titre souligné des assistants et son trait noir
+void rubrique(void *moi, void *e, const void *p, void *o) { Lieu l(RUBRIQUE); avant.rubrique(moi, e, p, o); }
+const uint32_t *surBouton(void *moi) {
+    static const uint32_t noir = 0x1D1D1F, blanc = 0xF2F2F7;
+    return lieu == RUBRIQUE ? (sombre() ? &blanc : &noir) : avant.surBouton(moi);
+}
+/// Vignettes des pages : une teinte unie au lieu d'un dégradé. (0 repos, 3 survol, 6 focus ; les autres : choisies)
+uint32_t vignette(void *moi, int etat, int quoi) {
+    if (sombre() || etat == 0) return avant.vignette(moi, etat, quoi);
+    if (etat == 6) return quoi < 2 ? 0x9CC5F3 : avant.vignette(moi, etat, quoi);
+    return etat == 3 ? 0xECECF0 : 0xD9E8FB;
+}
 
 /// Inscrit nos fonctions dans les fentes, dès que LibreOffice charge chaque fichier.
 void branche(const mach_header *t, intptr_t) {

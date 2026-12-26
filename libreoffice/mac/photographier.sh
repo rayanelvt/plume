@@ -32,6 +32,7 @@ sed -n "/^PILE/,/^FINPILE/p" /tmp/plume.log | cut -c1-200 | head -70; grep "Term
 pkill -9 -x soffice; sleep 2; rm -rf ~/Library/Application\ Support/Plume
 defaults write app.plume.suite plume.theme nuit; open -a "$app" /tmp/Jardin.docx; sleep 9; photo nuit
 echo "--- journal"; grep -hi "plume" /tmp/plume.log | grep -v ARBRE | head -20
+[ "$1" = fidelite ] && . mac/fidelite.sh
 fi
 cp ~/Library/Logs/DiagnosticReports/soffice* captures/ 2>/dev/null && for f in captures/soffice*.ips; do echo "PLANTAGE $f"; python3 -I - "$f" <<'P'
 import json,sys

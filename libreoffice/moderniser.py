@@ -25,11 +25,34 @@ def dessin(icone, taille, trait, couleur):
     return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{taille}" height="{taille}" viewBox="0 0 24 24">'
             f'<g fill="none" stroke="{couleur}" stroke-width="{trait}" stroke-linecap="round" stroke-linejoin="round">{corps}</g></svg>')
 
+# Les icônes que Lucide ne remplace pas : leurs couleurs vives passent aux gris des autres.
+traits = {"0040dd", "007aff", "0078f6", "007d1b", "d70015", "c93400", "0071a4", "004792", "409cff", "0a84ff"}
+aplats = {"51cdfb", "ff9500", "28cd41", "ffcc00", "ffe014", "ff9f0a", "28d74b", "31de4b", "ff453a", "ff3b30", "ff6482", "ff6961", "55bef0", "60c0f0", "83d4fb"}
+parlantes = re.compile(r"colou?r|graf(red|green|blue)|delete|reject|accept|gradient|record", re.I) # là, la couleur dit quelque chose
+def sobre(chemin, svg, couleur):
+    if not re.match(r"(cmd|cui|sw/res|svx/res/symphony)/.*\.svg$|cmd/.*\.svg$", chemin) or parlantes.search(chemin): return svg
+    def gris(m):
+        c = m.group(1).lower(); c = c if len(c) == 6 else "".join(2 * x for x in c)
+        return couleur if c in traits else "#aeaeb2" if c in aplats else m.group(0)
+    return re.sub(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b", gris, svg.decode("utf-8")).encode()
+
+def petits(couleur):
+    """Barre du bas : réglette de zoom et témoin d'enregistrement."""
+    sombre = couleur != "#3a3a3c"
+    svg = lambda t, c: f'<svg xmlns="http://www.w3.org/2000/svg" width="{t}" height="{t}" viewBox="0 0 {t} {t}">{c}</svg>'
+    barre = f'fill="none" stroke="{"#aeaeb2" if sombre else "#6e6e73"}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"'
+    return {"svx/res/slidezoombutton_10.svg": svg(15, f'<circle cx="7.5" cy="7.5" r="5.5" fill="{"#d1d1d6" if sombre else "#ffffff"}" stroke="{"#48484a" if sombre else "#c7c7cc"}"/>'),
+            "svx/res/slidezoomin_10.svg": svg(15, f'<path {barre} d="M3.5 7.5h8M7.5 3.5v8"/>'),
+            "svx/res/slidezoomout_10.svg": svg(15, f'<path {barre} d="M3.5 7.5h8"/>'),
+            "svx/res/doc_modified_no.svg": svg(16, f'<path {barre} d="M4 8.5l2.7 2.7L12 5.5"/>'),
+            "svx/res/doc_modified_yes.svg": svg(16, '<circle cx="8" cy="8" r="3" fill="#ff9500"/>'),
+            "svx/res/doc_modified_feedback.svg": svg(16, '<circle cx="8" cy="8" r="3" fill="#aeaeb2"/>')}
+
 def theme(nom, couleur):
     chemin = f"{cfg}/images_{nom}.zip"
     if not os.path.exists(chemin):
         return print("thème absent :", nom)
-    neuf, n = {}, 0
+    neuf, n = petits(couleur), 0
     for cmd, icone in table.items():
         neuf[f"cmd/sc_{cmd}.svg"] = dessin(icone, 16, 1.7, couleur)
         neuf[f"cmd/lc_{cmd}.svg"] = dessin(icone, 24, 1.6, couleur)
@@ -50,7 +73,7 @@ def theme(nom, couleur):
                 # Un lien l'emporte sur le fichier : on retire ceux qu'on remplace.
                 liens = "\n".join(l for l in liens.splitlines() if not l.split(" ")[0] in neuf)
                 b.writestr("links.txt", liens + "\n"); continue
-            b.writestr(i, a.read(i))
+            b.writestr(i, sobre(i.filename, a.read(i), couleur))
         for f, s in neuf.items():
             b.writestr(f, s); n += 1
     os.replace(chemin + ".tmp", chemin)
@@ -99,7 +122,7 @@ commun = composant("Office", "Common",
 writer = composant("Office", "Writer", '<node oor:name="Layout"><node oor:name="Window">' + prop("HorizontalRuler", "boolean", "false") + prop("VerticalRuler", "boolean", "false") + "</node></node>")
 # Le panneau de réglages est ouvert dès le premier lancement.
 def panneau(m): return (f'<node oor:name="{m}/10336" oor:op="fuse"><node oor:name="UserData">'
-                        + '<prop oor:name="Data" oor:type="xs:string" oor:op="fuse"><value>V2,V,0,AL:(5,16,0/0/340/700,340;700)</value></prop></node>' + prop("Visible", "boolean", "true") + "</node>")
+                        + '<prop oor:name="Data" oor:type="xs:string" oor:op="fuse"><value>V2,V,0,AL:(5,16,0/0/420/700,420;700)</value></prop></node>' + prop("Visible", "boolean", "true") + "</node>")
 vues = composant("Office", "Views", '<node oor:name="Windows">' + "".join(panneau(m) for m in ("swriter", "scalc", "simpress")) + "</node>")
 impress = composant("Office", "Impress", '<node oor:name="Misc"><node oor:name="NewDoc">' + prop("AutoPilot", "boolean", "false") + "</node></node>")
 version = re.search(r'ooSetupVersion"[^>]*>\s*<value>([^<]+)', open(f"{part}/registry/main.xcd", encoding="utf-8").read()).group(1)

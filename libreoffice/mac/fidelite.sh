@@ -1,0 +1,28 @@
+# Les fichiers restent-ils justes ? Taper, enregistrer avec Cmd+S, relire le fichier avec un outil extérieur. (Appelé par photographier.sh.)
+pkill -9 -x soffice; sleep 1; rm -rf ~/Library/Application\ Support/Plume; defaults write app.plume.suite plume.theme clair
+cat > /tmp/Budget.csv <<'C'
+Poste,Prix,Nombre,Total
+Terre,12.5,4,=B2*C2
+Graines,3,10,=B3*C3
+C
+python3 - <<'P'
+open("/tmp/Expo.fodp","w").write('''<?xml version="1.0" encoding="UTF-8"?><office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.presentation"><office:body><office:presentation><draw:page draw:name="Une"><draw:frame svg:x="3cm" svg:y="3cm" svg:width="18cm" svg:height="4cm"><draw:text-box><text:p>Le jardin</text:p></draw:text-box></draw:frame></draw:page></office:presentation></office:body></office:document>''')
+P
+"$bin" --headless --convert-to 'xlsx:Calc MS Excel 2007 XML' --infilter='CSV:44,34,76,1,,0,false,true,false,false,false,-1' --outdir /tmp /tmp/Budget.csv 2>&1 | tail -1
+ls /tmp/Budget*; [ -f /tmp/Budget.xlsx ] || mv /tmp/Budget-*.xlsx /tmp/Budget.xlsx
+"$bin" --headless --convert-to pptx --outdir /tmp /tmp/Expo.fodp 2>&1 | tail -1
+garde() { touches 'keystroke "s" using command down'; sleep 2; touches 'key code 36'; sleep 3; } # Entrée : garder le format d'origine
+contient() { unzip -p "$1" "$2" | grep -q "$3" && echo "FIDÈLE $1 : $4" || echo "ÉCHEC $1 : $4"; }
+open -a "$app" --stderr /tmp/plume.log; sleep 8
+open -a "$app" /tmp/Jardin.docx; sleep 5; touches 'keystroke "Zebulon "'; sleep 1; garde; photo garde_docx
+contient /tmp/Jardin.docx word/document.xml Zebulon "la frappe est enregistrée"
+touches 'keystroke "a" using command down'; sleep 0.5; touches 'keystroke "b" using command down'; sleep 0.5; garde
+contient /tmp/Jardin.docx word/document.xml '<w:b' "Cmd+A puis Cmd+B"
+touches 'keystroke "z" using command down'; sleep 0.5; touches 'keystroke "w" using command down'; sleep 2; touches 'key code 53'; sleep 1
+open -a "$app" /tmp/Budget.xlsx; sleep 5; touches 'keystroke "Zebulon"'; touches 'key code 36'; sleep 1; garde; photo garde_xlsx
+contient /tmp/Budget.xlsx xl/sharedStrings.xml Zebulon "la cellule est enregistrée"
+contient /tmp/Budget.xlsx 'xl/worksheets/sheet*.xml' '<f' "les formules restent"
+contient /tmp/Budget.xlsx 'xl/worksheets/sheet*.xml' '>50<' "le calcul est juste"
+open -a "$app" /tmp/Expo.pptx; sleep 5; touches 'keystroke "m" using control down'; sleep 1; garde; photo garde_pptx
+contient /tmp/Expo.pptx ppt/slides/slide1.xml "Le jardin" "le texte reste"
+grep "Terminating\|reason" /tmp/plume.log
