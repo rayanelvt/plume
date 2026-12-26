@@ -13,16 +13,16 @@ souris() { /tmp/glisse $1 $2 $1 $2; sleep ${3:-1}; }
 /tmp/glisse 200 262 420 262; sleep 1; photo choisi
 souris 60 320; /tmp/glisse 120 300 420 345; sleep 1; photo choisi2; souris 60 420
 bouton "Panneau de réglages"; photo panneau
-souris 380 51; photo o_insertion; souris 45 87; photo tableau_choix; souris 105 175; photo tableau_pose
+souris 380 51; photo o_insertion; souris 55 91; photo tableau_choix; souris 105 175; photo tableau_pose
 souris 464 51; photo o_page; souris 555 51; photo o_references; souris 632 51; photo o_revision; souris 705 51; photo o_affichage
 souris 312 51; bouton "Panneau de réglages"; photo accueil_tableau
-souris 72 87; photo polices; echappe; souris 1000 87; photo suite; echappe
+souris 336 91; photo feutre_choix; echappe; souris 72 91; photo polices; echappe; souris 998 91; photo suite; echappe
 bouton "Thème"; photo themes; souris 933 106; photo composer; echappe
 osascript -e 'tell application "System Events" to tell process "soffice" to click menu bar item "Révision" of menu bar 1' > /dev/null 2>&1 & sleep 2; photo menu_revision; echappe; echappe
 "$bin" --calc & sleep 7; taille; photo tableur; bouton "Panneau de réglages"; photo tableur_panneau
 "$bin" --impress & sleep 7; taille; photo presentation; bouton "Panneau de réglages"; photo presentation_panneau
 "$bin" --draw & sleep 6; taille; photo dessin
 "$bin" --math & sleep 5; taille; photo formule
-grep -i "plume" /tmp/a1.log | grep -v ARBRE | tail -14 | cut -c1-900; sed -n "/^PILE/,/^FINPILE/p" /tmp/a1.log | cut -c1-200 | head -60; grep "Terminating\|reason" /tmp/a1.log
+grep "RANG" /tmp/a1.log | head -60 | cut -c40-260; grep -i "plume" /tmp/a1.log | grep -v ARBRE | tail -14 | cut -c1-900; sed -n "/^PILE/,/^FINPILE/p" /tmp/a1.log | cut -c1-200 | head -60; grep "Terminating\|reason" /tmp/a1.log
 for t in nuit lagon; do quitte; defaults write app.plume.suite plume.theme $t; open -a "$app" /tmp/Jardin.docx; sleep 9; taille; photo t_$t; done
 defaults write app.plume.suite plume.theme clair

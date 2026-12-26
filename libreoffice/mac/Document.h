@@ -269,7 +269,7 @@ struct Place : ui::XDockingAreaAcceptor {
         b.contentView = self.ruban.gestes; self.bulleGestes = b;
     }
     NSPanel *b = self.bulleGestes; NSSize t = b.contentView.fittingSize; NSRect e = self.fenetre.screen.visibleFrame;
-    [b setFrame:NSMakeRect(std::clamp(p.x - t.width / 2, NSMinX(e) + 6, NSMaxX(e) - t.width - 6), std::min(p.y + 4, NSMaxY(e) - t.height), t.width, t.height) display:YES];
+    [b setFrame:NSMakeRect(std::clamp(p.x - t.width / 2, NSMinX(e) + 6, NSMaxX(e) - t.width - 6), std::min(p.y - 12, NSMaxY(e) - t.height), t.width, t.height) display:YES];
     if (!b.parentWindow) [self.fenetre addChildWindow:b ordered:NSWindowAbove];
     b.alphaValue = 0; [NSAnimationContext runAnimationGroup:^(NSAnimationContext *x) { x.duration = 0.12; b.animator.alphaValue = 1; }];
 }

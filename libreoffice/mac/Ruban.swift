@@ -578,7 +578,7 @@ private struct Accueil1: View {
         "StartPara": "text.alignleft", "CenterPara": "text.aligncenter", "EndPara": "text.alignright", "JustifyPara": "text.justify", "DefaultBullet": "list.bullet", "DefaultNumbering": "list.number", "SetOutline": "list.bullet.indent", "IncrementIndent": "increase.indent", "DecrementIndent": "decrease.indent",
         "AlignLeft": "text.alignleft", "AlignHorizontalCenter": "text.aligncenter", "AlignRight": "text.alignright", "AlignTop": "align.vertical.top", "AlignVCenter": "align.vertical.center", "AlignBottom": "align.vertical.bottom", "WrapText": "text.append", "ToggleMergeCells": "rectangle.compress.vertical",
         "NumberFormatCurrency": "eurosign", "NumberFormatPercent": "percent", "NumberFormatDecimal": "number", "NumberFormatDate": "calendar", "FormatPaintbrush": "paintbrush", "SearchDialog": "magnifyingglass", "InsertTable": "tablecells", "InsertGraphic": "photo", "HyperlinkDialog": "link", "InsertAnnotation": "text.bubble",
-        "InsertObjectChart": "chart.bar", "Save": "square.and.arrow.down", "Undo": "arrow.uturn.backward", "Redo": "arrow.uturn.forward", "Print": "printer", "Cut": "scissors", "Copy": "doc.on.doc", "Paste": "doc.on.clipboard", "InsertPage": "plus.rectangle.on.rectangle", "Presentation": "play", "Text": "character.textbox", "DrawText": "character.textbox", "FillShadow": "shadow"]
+        "InsertObjectChart": "chart.bar", "Save": "square.and.arrow.down", "Undo": "arrow.uturn.backward", "Redo": "arrow.uturn.forward", "Print": "printer", "Cut": "scissors", "Copy": "doc.on.doc", "Paste": "doc.on.clipboard", "InsertPage": "plus.rectangle.on.rectangle", "Presentation": "play", "Text": "character.textbox", "DrawText": "character.textbox", "FillShadow": "square.filled.on.square"]
     var body: some View {
         let l = vie.boutons.filter { vie.accueil.contains($0["cmd"] as? String ?? "") }
         let groupes = l.reduce(into: [(String, [[String: Any]])]()) { r, b in let g = b["groupe"] as? String ?? ""; if r.last?.0 == g { r[r.count - 1].1.append(b) } else { r.append((g, [b])) } }.sorted { rang($0.0) < rang($1.0) }
@@ -780,7 +780,7 @@ private struct Volet: View {
                         ForEach(vie.plan.volet, id: \.0) { t, l in
                             Section1(t) {
                                 if l.first?.id == "@police" { police } else {
-                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 5), spacing: 6) { ForEach(l) { Bouton(vie: vie, o: $0, ecrit: false).frame(maxWidth: .infinity).background(.primary.opacity(0.035), in: .rect(cornerRadius: 8)) } }
+                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: l.count == 6 ? 6 : l.count > 6 ? 4 : 5), spacing: 6) { ForEach(l) { Bouton(vie: vie, o: $0, ecrit: false).frame(maxWidth: .infinity).background(.primary.opacity(0.035), in: .rect(cornerRadius: 8)) } }
                                 }
                             }
                         }
