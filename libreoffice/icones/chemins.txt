@@ -28,3 +28,15 @@ file-text: res/odt_48_8 48
 table: res/ods_48_8 48
 presentation: res/odp_48_8 48
 pen-tool: res/odg_48_8 48
+file-text: res/sx03251 16
+file-text: res/lx03251 24
+file-text: res/lx03251_32 32
+table: res/sx03250 16
+table: res/lx03250 24
+table: res/lx03250_32 32
+presentation: res/sx03249 16
+presentation: res/lx03249 24
+presentation: res/lx03249_32 32
+pen-tool: res/sx03246 16
+pen-tool: res/lx03246 24
+pen-tool: res/lx03246_32 32

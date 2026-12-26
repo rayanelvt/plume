@@ -6,6 +6,9 @@
 #import <signal.h>
 #import <unistd.h>
 #include <map>
+#include <exception>
+#include <com/sun/star/awt/InvalidateStyle.hpp>
+#include <com/sun/star/awt/XWindowPeer.hpp>
 #include <com/sun/star/awt/XSystemDependentWindowPeer.hpp>
 #include <com/sun/star/awt/XVclContainer.hpp>
 #include <com/sun/star/awt/XWindow.hpp>
@@ -81,7 +84,12 @@ static void arbre(const uno::Reference<awt::XWindow> &w, int n) {
 static void (*suite)(int);
 static void plante(int n) {
     void *p[60]; int k = backtrace(p, 60);
-    write(2, "PILE\n", 5); backtrace_symbols_fd(p, k, 2); write(2, "FINPILE\n", 8);
+    write(2, "PILE\n", 5);
+    try { if (auto e = std::current_exception()) std::rethrow_exception(e); }
+    catch (const uno::Exception &e) { fprintf(stderr, "EXC uno %s\n", versNS(e.Message).UTF8String); }
+    catch (const std::exception &e) { fprintf(stderr, "EXC std %s\n", e.what()); }
+    catch (NSException *e) { fprintf(stderr, "EXC ns %s %s\n", e.name.UTF8String, e.reason.UTF8String); }
+    catch (...) { fprintf(stderr, "EXC autre\n"); } backtrace_symbols_fd(p, k, 2); write(2, "FINPILE\n", 8);
     signal(n, suite ?: SIG_DFL); if (suite && suite != SIG_IGN) suite(n);
 }
 
@@ -148,7 +156,10 @@ static void garde(void) {
     NSDictionary *t = actuel;
     if (!t[@"fond"]) return;
     // Le dégradé rejoint la couleur des barres en bas : pas de raccord visible.
-    [[[NSGradient alloc] initWithColors:@[t[@"a"], t[@"b"], t[@"c"]]] drawInRect:self.bounds angle:0];
+    [(NSColor *)t[@"fond"] setFill]; NSRectFill(self.bounds);
+    NSMutableArray *l = [NSMutableArray new];
+    for (NSString *k in @[@"a", @"b", @"c"]) [l addObject:[t[k] colorWithAlphaComponent:0.55]];
+    [[[NSGradient alloc] initWithColors:l] drawInRect:self.bounds angle:0];
     [[[NSGradient alloc] initWithStartingColor:t[@"fond"] endingColor:[t[@"fond"] colorWithAlphaComponent:0]] drawInRect:self.bounds angle:90];
 }
 @end
@@ -214,11 +225,14 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
     BOOL debut = [module hasSuffix:@"StartModule"];
     if (debut && !self.accueil) {
         self.accueil = [NSClassFromString(@"PlumeVues") accueil];
-        self.accueil.frame = f.contentView.bounds;
+        // Toute la fenêtre, barre de titre comprise : la colonne de gauche passe sous les pastilles.
+        self.accueil.frame = f.contentView.superview.bounds;
         self.accueil.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable;
-        [f.contentView addSubview:self.accueil];
+        [f.contentView.superview addSubview:self.accueil positioned:NSWindowAbove relativeTo:f.contentView];
+        f.titleVisibility = NSWindowTitleHidden;
     } else if (!debut && self.accueil) {
         NSView *a = self.accueil; self.accueil = nil;
+        f.titleVisibility = NSWindowTitleVisible;
         [NSAnimationContext runAnimationGroup:^(NSAnimationContext *x) { x.duration = 0.25; a.animator.alphaValue = 0; } completionHandler:^{ [a removeFromSuperview]; }];
     }
     [self performSelector:@selector(range) withObject:nil afterDelay:0.3];
@@ -230,6 +244,8 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
         uno::Reference<frame::XLayoutManager> l;
         if (p.is()) p->getPropertyValue(OUString("LayoutManager")) >>= l;
         if (l.is()) l->doLayout();
+        uno::Reference<awt::XWindowPeer> w(cadre->getContainerWindow(), uno::UNO_QUERY);
+        if (w.is()) w->invalidate(awt::InvalidateStyle::CHILDREN | awt::InvalidateStyle::UPDATE);
     } catch (const uno::Exception &) {}
 }
 - (void)place {
@@ -244,6 +260,19 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
 @end
 
 static NSMapTable<NSWindow *, Fenetre *> *suivies;
+
+/// Le panneau de droite grise ses titres : on les met à plat, comme dans Pages.
+static void aplatis(void) {
+    using F = uno::Reference<beans::XPropertySet> (*)();
+    static F f = (F)dlsym(RTLD_DEFAULT, "_ZN4sfx27sidebar5Theme14GetPropertySetEv");
+    static BOOL dit = NO;
+    if (!dit) { dit = YES; NSLog(@"Plume : panneau %d", f != nullptr); }
+    if (!f) return;
+    try {
+        auto p = f();
+        if (p.is()) p->setPropertyValue(OUString("Color_PanelTitleBarBackground"), p->getPropertyValue(OUString("Color_DeckBackground")));
+    } catch (const uno::Exception &) {}
+}
 
 /// Associe chaque fenêtre de LibreOffice à son document.
 static void examine(void) {
@@ -306,6 +335,7 @@ static void examine(void) {
     NSApp.appearance = apparence();
     SEL s = NSSelectorFromString(@"systemColorsChanged:");
     if ([NSApp respondsToSelector:s]) [NSApp performSelector:s withObject:nil afterDelay:0];
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC / 10), dispatch_get_main_queue(), ^{ aplatis(); for (Fenetre *x in suivies.objectEnumerator) [x range]; });
     for (Fenetre *x in suivies.objectEnumerator) [x place];
 }
 + (void)commande:(NSString *)uno {
@@ -355,6 +385,7 @@ __attribute__((constructor)) static void demarre(void) {
     @autoreleasepool {
         // Conversions en arrière-plan : aucune fenêtre à habiller.
         for (NSString *a in NSProcessInfo.processInfo.arguments) if ([a containsString:@"headless"] || [a containsString:@"convert-to"]) return;
+        if (getenv("PLUME_SANS")) return; // comparer avec LibreOffice seul
         suivies = [NSMapTable weakToStrongObjectsMapTable];
         actuel = themeNomme([NSUserDefaults.standardUserDefaults stringForKey:@"plume.theme"] ?: @"rose");
         remplace(@selector(windowBackgroundColor), @"fond");
@@ -376,10 +407,13 @@ __attribute__((constructor)) static void demarre(void) {
                 BOOL vue = NO;
                 for (NSWindow *w in NSApp.windows) if (w.visible && (w.styleMask & NSWindowStyleMaskTitled)) vue = YES;
                 if (!vue || ++calme < 4) return;
-                pret = YES; [Pont applique];
+                pret = YES; [Pont applique]; aplatis();
                 if (getenv("PLUME_ARBRE")) for (int n : {SIGSEGV, SIGABRT, SIGBUS, SIGTRAP, SIGILL}) suite = signal(n, plante);
             }
             examine();
+            static int tours = 0;
+            // Un fichier ouvert depuis le Finder au lancement attendrait sinon le premier geste (20 : réveil, chez LibreOffice).
+            if (tours < 40 && ++tours) [NSApp postEvent:[NSEvent otherEventWithType:NSEventTypeApplicationDefined location:NSZeroPoint modifierFlags:0 timestamp:0 windowNumber:0 context:nil subtype:20 data1:0 data2:0] atStart:NO];
         }];
         [NSRunLoop.mainRunLoop addTimer:t forMode:NSRunLoopCommonModes];
     }
