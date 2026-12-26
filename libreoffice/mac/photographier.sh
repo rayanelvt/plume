@@ -30,7 +30,7 @@ touches 'keystroke "," using command down'; sleep 3; photo reglages; ferme
 "$bin" --base & sleep 5; photo base
 sed -n "/^PILE/,/^FINPILE/p" /tmp/plume.log | cut -c1-200 | head -70; grep "Terminating\|reason" /tmp/plume.log
 pkill -9 -x soffice; sleep 2; rm -rf ~/Library/Application\ Support/Plume
-defaults write app.plume.suite plume.theme nuit; open -a "$app" /tmp/Jardin.docx; sleep 9; photo nuit
+defaults write app.plume.suite plume.theme nuit; open -a "$app" /tmp/Jardin.docx; sleep 14; photo nuit
 echo "--- journal"; grep -hi "plume" /tmp/plume.log | grep -v ARBRE | head -20
 [ "$1" = fidelite ] && . mac/fidelite.sh
 fi

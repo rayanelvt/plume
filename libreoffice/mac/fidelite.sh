@@ -12,11 +12,11 @@ P
 ls /tmp/Budget*; [ -f /tmp/Budget.xlsx ] || mv /tmp/Budget-*.xlsx /tmp/Budget.xlsx
 "$bin" --headless --convert-to pptx --outdir /tmp /tmp/Expo.fodp 2>&1 | tail -1
 garde() { # Cmd+S, puis « Utiliser le format Word » (Excel, PowerPoint) dans la fenêtre qui s'ouvre
-  touches 'keystroke "s" using command down'; sleep 2
+  touches 'keystroke "s" using command down'; sleep 2; [ "$1" = Word ] && photo demande
   osascript -e 'tell application "System Events" to tell process "soffice" to click (first button of window 1 whose name contains "'"$1"'" or description contains "'"$1"'")' 2>&1 | head -1 | cut -c1-160; sleep 3; }
 contient() { unzip -p "$1" "$2" | grep -q "$3" && echo "FIDÈLE $1 : $4" || echo "ÉCHEC $1 : $4"; }
 open -a "$app" --stderr /tmp/plume.log; sleep 8
-open -a "$app" /tmp/Jardin.docx; sleep 5; touches 'keystroke "Zebulon "'; sleep 1; touches 'keystroke "s" using command down'; sleep 2; photo demande; touches 'key code 53'; sleep 1; garde Word; photo garde_docx
+open -a "$app" /tmp/Jardin.docx; sleep 5; touches 'keystroke "Zebulon "'; sleep 1; garde Word; photo garde_docx
 contient /tmp/Jardin.docx word/document.xml Zebulon "la frappe est enregistrée"
 touches 'keystroke "a" using command down'; sleep 0.5; touches 'keystroke "i" using command down'; sleep 0.5; garde Word
 contient /tmp/Jardin.docx word/document.xml '<w:i/>' "Cmd+A puis Cmd+I"
@@ -29,3 +29,7 @@ open -a "$app" /tmp/Expo.pptx; sleep 5; touches 'keystroke "m" using control dow
 contient /tmp/Expo.pptx ppt/slides/slide1.xml "Le jardin" "le texte reste"
 contient /tmp/Expo.pptx ppt/slides/slide2.xml "<p:sld" "la diapositive ajoutée est enregistrée"
 grep "Terminating\|reason" /tmp/plume.log
+# Double-clic sur un fichier quand l'app est fermée : le document doit s'ouvrir, pas l'accueil.
+froid() { pkill -9 -x soffice; sleep 2; [ "$2" = neuf ] && rm -rf ~/Library/Application\ Support/Plume; open -a "$app" --stderr /tmp/froid.log /tmp/Jardin.docx; sleep 12; photo "$1"
+  osascript -e 'tell application "System Events" to tell process "soffice" to get name of windows' | sed "s/^/FENÊTRES $1 : /"; }
+froid froid_connu; froid froid_neuf neuf
