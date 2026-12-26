@@ -14,9 +14,9 @@ body{margin:0;display:flex;flex-direction:column;background:var(--plan);color:va
 button{font:inherit;color:inherit;background:none;border:0;padding:0;cursor:pointer;-webkit-tap-highlight-color:transparent;touch-action:manipulation}
 :focus-visible{outline:2px solid var(--accent);outline-offset:2px}
 svg.i{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round;flex:none}
-header{background:var(--fond);border-bottom:1px solid var(--trait);padding:6px max(10px,env(safe-area-inset-left)) 8px;flex:none;position:relative;z-index:5;transition:background .3s}
+header{background:var(--fond);padding:6px max(10px,env(safe-area-inset-left));flex:none;position:relative;z-index:5;transition:background .3s}
 #haut{display:flex;align-items:center;gap:4px;height:44px}
-#titre{flex:1;font:600 17px/1 inherit;font-family:inherit;font-weight:600;font-size:17px;background:none;border:0;color:inherit;padding:8px 10px;border-radius:10px;text-overflow:ellipsis}
+#titre{flex:1 1 90px;font:600 17px/1 inherit;font-family:inherit;font-weight:600;font-size:17px;background:none;border:0;color:inherit;padding:8px 10px;border-radius:10px;text-overflow:ellipsis}
 #titre:hover{background:var(--sur)}
 #etat{font-size:13px;color:var(--doux);white-space:nowrap;padding-right:6px}
 .b{min-width:44px;height:44px;border-radius:12px;display:inline-flex;align-items:center;justify-content:center;gap:6px;flex:none;transition:background .14s}
@@ -24,13 +24,11 @@ header{background:var(--fond);border-bottom:1px solid var(--trait);padding:6px m
 .b.on{background:color-mix(in srgb,var(--accent) 16%,transparent);color:var(--accent)}
 :root.sombre .b.on{color:var(--encre);background:color-mix(in srgb,var(--accent) 34%,transparent)}
 .b:disabled{opacity:.3;cursor:default}
-#barre{display:flex;gap:1px;overflow-x:auto;scrollbar-width:none;align-items:center}
+#barre{display:flex;gap:1px;overflow-x:auto;scrollbar-width:none;align-items:center;flex:0 1 auto}
 #barre::-webkit-scrollbar{display:none}
-#barreCadre{display:flex;align-items:center}#barre{flex:1}
-#barre .sel{padding:0 12px;border:1px solid var(--trait);background:var(--carte);height:36px;border-radius:10px;font-size:15px;margin:0 3px;max-width:150px}
+#barre .sel{padding:0 14px;background:var(--sur);height:38px;border-radius:19px;font-size:15px;margin:0 5px;max-width:170px}
 #barre .sel span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-#barre .sel svg{width:14px;height:14px;opacity:.6}
-#barre hr{border:0;width:1px;height:22px;background:var(--trait);margin:0 6px;flex:none}
+#barre .sel svg{width:13px;height:13px;opacity:.5}
 .past{width:15px;height:3.5px;border-radius:2px;position:absolute;bottom:7px}
 .b{position:relative}
 main{flex:1;display:flex;min-height:0;position:relative}
@@ -100,7 +98,7 @@ label.ligne{display:flex;align-items:center;gap:12px;font-size:15px;min-height:4
 input[type=range]{accent-color:var(--accent);height:30px}
 #bulle :is(input[type=url],input[type=text],input[type=search],textarea){width:100%;height:44px;border:1px solid var(--trait);border-radius:12px;background:var(--carte);color:inherit;font:inherit;padding:0 12px;margin-bottom:10px}
 .outils{display:flex;gap:8px;margin-top:12px}.outils button{flex:1;height:46px;border-radius:12px;background:var(--sur);font-size:15px;display:flex;align-items:center;justify-content:center;gap:8px;padding:0 10px}.outils .on{background:var(--accent);color:var(--surAccent)}
-#bas{flex:none;display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--doux);padding:7px 18px;background:var(--fond);border-top:1px solid var(--trait)}
+#bas{flex:none;display:flex;justify-content:space-between;gap:12px;font-size:13px;color:var(--doux);padding:5px 18px 7px;background:none;position:absolute;bottom:0;left:0;pointer-events:none;z-index:2}#pied{margin-top:auto;font-size:13px;color:var(--doux);display:flex;align-items:center;gap:10px;justify-content:space-between}
 #dit{position:fixed;left:50%;bottom:52px;transform:translateX(-50%);background:var(--encre);color:var(--fond);padding:11px 18px;border-radius:14px;font-size:15px;z-index:30;max-width:calc(100vw - 32px);display:flex;gap:14px;align-items:center}
 #dit[hidden],#bulle[hidden]{display:none}#dit button{font-weight:650;min-height:28px}
 claude-share{--claude-color:var(--encre);--claude-radius:12px;--claude-height:36px}
@@ -118,9 +116,6 @@ claude-share{--claude-color:var(--encre);--claude-radius:12px;--claude-height:36
 #notes{border-top:1px solid #d2d2d7;margin:0 clamp(22px,9vw,var(--marge,84px));padding:10px 0 60px}#notes[hidden]{display:none}#notes button{display:block;text-align:left;font-size:14px;line-height:1.4;min-height:32px;color:#515154}
 #enTete,#piedPage{position:absolute;left:0;right:0;text-align:center;font-size:12px;color:#6e6e73;pointer-events:none;padding:0 20px}#enTete{top:14px}#piedPage{bottom:14px}
 ::highlight(trouve){background:#ffe9a8}::highlight(ici){background:#ff9f0a;color:#000}
-#onglets{display:flex;gap:2px;overflow-x:auto;scrollbar-width:none;margin-bottom:2px}#onglets::-webkit-scrollbar{display:none}
-#onglets button{height:36px;padding:0 14px;border-radius:10px;font-size:15px;color:var(--doux);flex:none}#onglets button.on{color:var(--encre);font-weight:600;background:var(--sur)}
-.b.lab{padding:0 12px;font-size:15px}.b.lab span{white-space:nowrap}.b.lab .past{left:15px}
 .pas{display:flex;align-items:center;gap:6px;font-size:15px}.pas span{flex:1}.pas b{min-width:26px;text-align:center}
 .signes{display:grid;grid-template-columns:repeat(auto-fill,minmax(44px,1fr));gap:4px;margin-top:8px}.signes button{height:44px;border-radius:10px;background:var(--sur);font-size:19px}
 #bulle dl{display:grid;grid-template-columns:1fr auto;gap:8px 16px;margin:10px 0 0;font-size:15px}#bulle dd{margin:0;font-weight:600;font-variant-numeric:tabular-nums}#bulle textarea{padding:10px 12px;height:auto;resize:vertical}
@@ -140,17 +135,21 @@ claude-share{--claude-color:var(--encre);--claude-radius:12px;--claude-height:36
 .page table.lignes td{border-left-color:transparent;border-right-color:transparent}
 #filigrane{position:absolute;inset:0 0 auto;height:min(var(--haut,1123px),130vw);display:grid;place-items:center;pointer-events:none;overflow:hidden;font-weight:700;font-size:clamp(40px,11vw,104px);color:rgb(0 0 0/.07);z-index:0}#filigrane span{transform:rotate(-38deg);white-space:nowrap}#filigrane:empty{display:none}#page{position:relative}
 #feuille[data-bp="1"]::after{content:"";position:absolute;inset:22px;border:1px solid #b8b8be;pointer-events:none}#feuille[data-bp="2"]::after{content:"";position:absolute;inset:22px;border:4px double #8e8e93;pointer-events:none}
-.b,.liste button,.seg button,.tuiles button,.outils button,.plein,.vide,.sty{transition:background .3s ease-out,transform .25s cubic-bezier(.3,1.5,.6,1)}
-.b:active,.liste button:active,.tuiles button:active,.outils button:active,.vide:active,.sty:active{background:color-mix(in srgb,var(--encre) 14%,transparent);transition-duration:0s}.b:active{opacity:1}.tuiles button:active,.outils button:active,.plein:active,.vide:active,.sty:active{transform:scale(.97)}.plein:active{filter:brightness(.88)}
-.sty{height:44px;padding:0 15px;border-radius:12px;background:#fff;color:#1d1d1f;border:1px solid var(--trait);flex:none;margin:0 3px;white-space:nowrap;display:inline-flex;align-items:center;max-width:220px;overflow:hidden}.sty.on{box-shadow:0 0 0 2px var(--accent)}.sty *{pointer-events:none}
-#regle{width:304px;flex:none;background:var(--fond);border-left:1px solid var(--trait);overflow-y:auto;padding:14px 14px 40px;overscroll-behavior:contain}#regle[hidden]{display:none}
+.b,.liste button,.seg button,.tuiles button,.outils button,.plein,.vide{transition:background .3s ease-out,transform .25s cubic-bezier(.3,1.5,.6,1)}
+.b:active,.liste button:active,.tuiles button:active,.outils button:active,.vide:active{background:color-mix(in srgb,var(--encre) 14%,transparent);transition-duration:0s}.b:active{opacity:1}.tuiles button:active,.outils button:active,.plein:active,.vide:active{transform:scale(.97)}.plein:active{filter:brightness(.88)}
+.rang{display:flex;align-items:center}.rang>button:first-child{flex:1}.rang .b{opacity:.45}.rang small,.liste small{margin-left:auto;color:var(--doux);font-size:13px}
+#regle{position:absolute;top:10px;right:12px;max-height:calc(100% - 24px);width:312px;z-index:4;background:var(--fond);border:1px solid var(--trait);border-radius:22px;box-shadow:0 12px 44px rgb(0 0 0/.13);overflow-y:auto;padding:12px 14px 16px;overscroll-behavior:contain}#regle[hidden]{display:none}#regle .seg{margin:0 0 10px}#regle .seg button{flex:auto;padding:0 6px}:root.sombre .mini{background:#fff;color:#1d1d1f;border-radius:6px;padding:2px 8px}
+#bulle>.seg:first-child{position:sticky;top:-6px;z-index:1;background:color-mix(in srgb,var(--encre) 6%,var(--fond))}
+#compte{background:var(--fond);border-radius:10px;padding:2px 9px;font-size:12px}main:has(#rayon:not([hidden]))+#bas{display:none}
+@media(min-width:1001px){main:has(#regle:not([hidden])) #bureau{padding-right:340px}}
 #regle h2{font-size:14px;font-weight:650;margin:18px 2px 8px}#regle h2:first-child{margin-top:2px}#regle .r{display:flex;gap:2px;flex-wrap:wrap}#regle .r .b{min-width:42px;height:42px}
 .choix{display:flex;align-items:center;justify-content:space-between;gap:8px;width:100%;height:42px;border:1px solid var(--trait);border-radius:12px;background:var(--carte);padding:0 12px;font-size:15px;margin-bottom:6px;overflow:hidden}.choix span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.choix svg{width:14px;height:14px;opacity:.6}
 .trio{display:grid;grid-template-columns:repeat(3,1fr);gap:6px}.trio button{height:40px;border-radius:11px;background:var(--sur);font-size:14px;padding:0 4px}.duo2{display:grid;grid-template-columns:1fr 1fr;gap:6px}.duo2 .choix{margin:0}
 .pas small{font-size:13px;color:var(--doux);min-width:52px;text-align:center;font-variant-numeric:tabular-nums}
 .apercu{background:#fff;border-radius:14px;border:1px solid var(--trait);padding:14px 16px;margin:10px 0;min-height:0!important;max-height:150px;overflow:hidden}
 .allures{display:grid;grid-template-columns:repeat(auto-fill,minmax(148px,1fr));gap:10px;margin-top:10px}.allures button{background:#fff;color:#1d1d1f;border:1px solid var(--trait);border-radius:14px;padding:12px 14px;text-align:left;min-height:118px;overflow:hidden;display:block}.allures .on{box-shadow:0 0 0 2px var(--accent)}.allures i{font-style:normal;display:block;line-height:1.3}
-@media(max-width:1000px){#regle{position:absolute;inset:0 0 0 auto;z-index:4;width:min(320px,90vw);box-shadow:0 0 60px rgb(0 0 0/.2)}}
+@media(max-width:1000px){#etat{display:none}}
+@media(max-width:700px){#haut{flex-wrap:wrap;height:auto}#barre{order:9;flex:1 0 100%;justify-content:space-between}#barre .b{min-width:38px}#barre .sel{max-width:122px;margin:0 2px}#regle{top:auto;bottom:0;left:0;right:0;width:auto;max-height:56%;border-radius:22px 22px 0 0}}
 </style>
 <style id="styles"></style>
 </head>
@@ -160,13 +159,12 @@ claude-share{--claude-color:var(--encre);--claude-radius:12px;--claude-height:36
     <button class="b" id="ouvreRayon" aria-label="Documents"></button>
     <input id="titre" aria-label="Titre du document" maxlength="120" autocomplete="off">
     <span id="etat" role="status"></span>
-    <button class="b" id="exporte" aria-label="Exporter"></button>
-    <button class="b" id="theme" aria-label="Thèmes"></button>
-    <button class="b" id="ouvreRegle" aria-label="Panneau de réglages"></button>
-    <claude-share></claude-share>
+    <div id="barre" role="toolbar" aria-label="Mise en forme"></div>
+    <button class="b" id="inserer" aria-label="Insérer" title="Insérer"></button>
+    <button class="b" id="ouvreRegle" aria-label="Mise en forme" title="Mise en forme"></button>
+    <button class="b" id="plus" aria-label="Tous les outils" title="Tous les outils"></button>
+    <button class="b" id="exporte" aria-label="Exporter" title="Exporter"></button>
   </div>
-  <div id="onglets" role="tablist" aria-label="Outils"></div>
-  <div id="barreCadre"><div id="barre" role="toolbar" aria-label="Mise en forme"></div><button class="b" id="plus" aria-label="Plus d'outils"></button></div>
 </header>
 <main>
   <aside id="rayon" hidden aria-label="Documents">
@@ -174,12 +172,13 @@ claude-share{--claude-color:var(--encre);--claude-radius:12px;--claude-height:36
     <button class="vide" id="modeles" style="flex:none">Partir d'un modèle…</button>
     <input type="search" id="cherche" placeholder="Rechercher" aria-label="Rechercher dans les documents">
     <div id="docs" style="display:grid;gap:8px"></div>
+    <div id="pied"><span id="lieu"></span><claude-share></claude-share></div>
     <input type="file" id="fichier" accept=".docx,.txt,.md,.html,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain" hidden>
   </aside>
   <div id="bureau"><div id="feuille"><div id="enTete"></div><div id="page" contenteditable="true" class="page" role="textbox" aria-multiline="true" aria-label="Votre texte" spellcheck="true" lang="fr"></div><div id="notes" hidden aria-label="Notes de bas de page"></div><div id="piedPage"></div><div id="trace"></div><div id="filigrane" aria-hidden="true"></div></div></div>
   <aside id="regle" hidden aria-label="Réglages"></aside>
 </main>
-<div id="bas"><span id="compte"></span><span id="lieu"></span></div>
+<div id="bas"><span id="compte"></span></div>
 <div id="bulle" role="dialog" hidden></div>
 <input type="file" id="photo" accept="image/*" hidden>
 <div id="dessin" role="dialog" aria-label="Dessin" hidden></div>
@@ -401,13 +400,45 @@ const styleDe=b=>b?.dataset?.s&&leStyle(b.dataset.s)[0]===b.dataset.s?b.dataset.
 const styleLa=()=>styleDe(blocs().at(0));
 function metStyle(i){fait(()=>{const t=leStyle(i)[3];
   if(blocs().some(b=>b.nodeName!==t.toUpperCase()&&!(t==='p'&&/^(LI|TD)$/.test(b.nodeName)))||!blocs().length)document.execCommand('formatBlock',false,t);suis();
-  blocs().forEach(b=>{b.classList.remove('enc');delete b.dataset.k;delete b.dataset.b;for(const k of['textAlign','lineHeight','marginTop','marginBottom','marginLeft','marginRight','textIndent'])b.style[k]='';if(!b.getAttribute('style'))b.removeAttribute('style');BALISE[i]||i==='p'?delete b.dataset.s:b.dataset.s=i})})}
+  blocs().forEach(b=>nuStyle(b,i))})}
+function nuStyle(b,i){b.classList.remove('enc');if(!b.className)b.removeAttribute('class');delete b.dataset.k;delete b.dataset.b;for(const k of['textAlign','lineHeight','marginTop','marginBottom','marginLeft','marginRight','textIndent'])b.style[k]='';if(!b.getAttribute('style'))b.removeAttribute('style');BALISE[i]||i==='p'?delete b.dataset.s:b.dataset.s=i}
 function metLettre(i){const la=dans('span[data-s]');if(la&&(!choisi()||la.dataset.s===i))return fait(()=>{if(la.dataset.s===i)la.replaceWith(...la.childNodes);else la.dataset.s=i});
   if(!choisi())return dis('Sélectionnez d’abord du texte');fait(()=>{for(const n of surNoeuds(portee)){const o=n.parentElement.closest('span[data-s]'),x=document.createElement('span');x.dataset.s=i;if(o&&page.contains(o)&&o.textContent===n.data){o.dataset.s=i;continue}n.before(x);x.append(n)}})}
 const echant=(i,l)=>{const v=reglages(i);return enCss({p:v.p||(l?null:reglages('p').p),z:Math.min(17,Math.max(11.5,(v.z||12)*.86)),c:v.c,g:v.g,i:v.i,u:v.u,k:v.k,e:v.e})+(v.f?`;background:${v.f};border-radius:5px;padding:2px 7px`:'')+(v.b&&v.bc&&SUR.test(v.bc)?`;box-shadow:inset 3px 0 ${v.bc};padding:2px 9px`:'')};
-function menuStyles(a){ // tous les styles, montrés tels qu'ils sont
-  const la=styleLa(),l=tousStyles(),lt=dans('span[data-s]')?.dataset.s;if(!montreBulle(a,`<div class="liste" style="min-width:300px">${[...new Set(l.map(x=>x[2]))].map(g=>`<h3>${g}</h3>`+l.filter(x=>x[2]===g).map(x=>`<button data-s="${x[0]}" class="${x[0]===la?'on':''}"><span class="mini" style='${echant(x[0])}'>${ech(x[1])}</span></button>`).join('')).join('')}<h3>Quelques mots</h3>${LETTRES.map(x=>`<button data-m="${x[0]}" class="${x[0]===lt?'on':''}"><span class="mini" style='${echant(x[0],1)}'>${x[1]}</span></button>`).join('')}<hr><button data-x="mod">${ic('sliders-horizontal')}Modifier « ${ech(leStyle(la)[1])} »</button><button data-x="neuf">${ic('plus')}Nouveau style d’après ce paragraphe</button><button data-x="maj">${ic('refresh-cw')}Actualiser « ${ech(leStyle(la)[1])} » d’après ce paragraphe</button><button data-x="al">${ic('swatch-book')}Allure du document</button></div>`))return;
-  bulle.onclick=e=>{const b=e.target.closest('button');if(!b)return;const k=ancre;ferme();if(b.dataset.s)metStyle(b.dataset.s);else if(b.dataset.m)metLettre(b.dataset.m);else({mod:()=>modifieStyle(k,la),neuf:()=>neufStyle(k),maj:()=>actualise(la),al:()=>allures(k)})[b.dataset.x]()}}
+const lesBlocs=i=>[...page.querySelectorAll('p,h1,h2,h3,h4,h5,blockquote,li[data-s],td[data-s]')].filter(b=>!b.closest('.somm')&&b.textContent.trim()&&(!i||styleDe(b)===i));
+const lesMots=i=>[...page.querySelectorAll(`span[data-s="${i}"]`)];
+function remplace(de,vers){ // tous les passages d'un style prennent l'autre, d'un coup
+  const mot=LETTRES.find(x=>x[0]===vers),l=mot?lesMots(de):lesBlocs(de).filter(b=>!(BALISE[vers]&&/^(LI|TD)$/.test(b.nodeName)));if(!l.length)return;
+  fait(()=>{for(let b of l){if(mot){b.dataset.s=vers;continue}
+    const t=leStyle(vers)[3];if(!/^(LI|TD)$/.test(b.nodeName)&&b.nodeName!==t.toUpperCase()){const n=document.createElement(t);for(const x of b.attributes)n.setAttribute(x.name,x.value);n.append(...b.childNodes);b.replaceWith(n);b=n}
+    nuStyle(b,vers)}
+    const so=page.querySelector('.somm');if(so)so.innerHTML=interieur()});
+  dis(`${l.length} passage${l.length>1?'s':''} en « ${mot?mot[1]:leStyle(vers)[1]} »`,'Annuler',annule)}
+const mesAllures=()=>lis('allures',[]);
+function prendAllure(al,st,nom){const av={al:mep.al,st:mep.st},pose=()=>{poseStyles();dessineBarre();bientot()};
+  mep.al=al;mep.st={...Object.fromEntries(Object.entries(mep.st||{}).filter(([,x])=>x.n)),...st};pose();dis('Allure « '+nom+' »','Annuler',()=>{Object.assign(mep,av);pose();ferme()})}
+let volet='mettre',aChanger=null;
+function menuStyles(a){ // appliquer, remplacer partout, ou changer l'allure entière
+  aChanger=null;const la=styleLa(),lt=dans('span[data-s]')?.dataset.s;
+  const mini=(i,n,l)=>`<span class="mini" style='${echant(i,l)}'>${ech(n)}</span>`;
+  const rangs=(l,f)=>[...new Set(l.map(x=>x[2]))].map(g=>`<h3>${g}</h3>`+l.filter(x=>x[2]===g).map(f).join('')).join('');
+  const carte=(al,st,n,q)=>{const g=mep.al,h=mep.st;mep.al=al;mep.st=st;const o=`<button ${q}><i style='${enCss({...reglages('p'),...reglages('h1'),z:16,av:0,ap:3,al:0,a:'left',b:0})}'>${ech(n)}</i><i style='${enCss({...reglages('p'),...reglages('h2'),z:11.5,av:0,ap:2,a:'left',b:0})}'>Titre 1</i><i style='${enCss({...reglages('p'),z:9.5,ap:0,a:'left'})}'>Un peu de texte pour voir.</i></button>`;mep.al=g;mep.st=h;return o};
+  const vues={
+   mettre:()=>`<div class="liste">${rangs(tousStyles(),x=>`<div class="rang"><button data-s="${x[0]}" class="${x[0]===la?'on':''}">${mini(x[0],x[1])}</button><button class="b" data-mod="${x[0]}" aria-label="Modifier le style ${ech(x[1])}">${ic('sliders-horizontal')}</button></div>`)}<h3>Quelques mots</h3>${LETTRES.map(x=>`<button data-m="${x[0]}" class="${x[0]===lt?'on':''}">${mini(x[0],x[1],1)}</button>`).join('')}<hr><button data-x="neuf">${ic('plus')}Nouveau style d’après ce paragraphe</button><button data-x="maj">${ic('refresh-cw')}Actualiser « ${ech(leStyle(la)[1])} » d’après ce paragraphe</button></div>`,
+   changer:()=>{if(aChanger){const m=LETTRES.find(x=>x[0]===aChanger),n=m?m[1]:leStyle(aChanger)[1];return `<button class="vide" data-x="retour" style="width:100%;text-align:left">‹&ensp;Remplacer « ${ech(n)} » par</button><div class="liste" style="margin-top:4px">${m?LETTRES.filter(x=>x!==m).map(x=>`<button data-v="${x[0]}">${mini(x[0],x[1],1)}</button>`).join(''):rangs(tousStyles().filter(x=>x[0]!==aChanger),x=>`<button data-v="${x[0]}">${mini(x[0],x[1])}</button>`)}</div>`}
+     const ps=tousStyles().map(x=>[x[0],x[1],lesBlocs(x[0]).length]).filter(x=>x[2]),ms=LETTRES.map(x=>[x[0],x[1],lesMots(x[0]).length,1]).filter(x=>x[2]);
+     return `<p>Touchez un style utilisé dans ce document, puis celui qui le remplace partout.</p><div class="liste">${[...ps,...ms].map(x=>`<button data-de="${x[0]}">${mini(x[0],x[1],x[3])}<small>${x[2]} fois</small></button>`).join('')||'<p>Le document est encore vide.</p>'}</div>`},
+   al:()=>{const mm=mesAllures(),mien=x=>(x.al||'plume')===(mep.al||'plume')&&JSON.stringify(x.st)===JSON.stringify(mep.st||{}),un=mm.findIndex(mien);return `<p>Polices, tailles et couleurs de tous les styles, d’un coup.</p><div class="allures">${ALLURES.map(([i,n])=>carte(i,null,n,`data-a="${i}" class="${un<0&&(mep.al||'plume')===i?'on':''}"`)).join('')}</div>${mm.length?`<h3>Mes allures</h3><div class="allures">${mm.map((x,i)=>`<div>${carte(x.al,x.st,x.n,`data-w="${i}" style="width:100%" class="${i===un?'on':''}"`)}<button data-ote="${i}" style="min-height:32px;padding:0;background:none;border:0;color:var(--doux);font-size:13px">Retirer</button></div>`).join('')}</div>`:''}<h3>Garder les styles de ce document</h3><input type="text" id="nal" maxlength="30" placeholder="Nom de mon allure" aria-label="Nom de mon allure"><div class="outils" style="margin:0"><button data-x="garde">${ic('plus')}Ajouter à mes allures</button></div>`}};
+  const vue=()=>`<div class="seg" style="margin:0 0 10px">${[['mettre','Appliquer'],['changer','Remplacer'],['al','Allure']].map(([i,n])=>`<button data-o="${i}" aria-pressed="${i===volet}" class="${i===volet?'on':''}">${n}</button>`).join('')}</div>`+vues[volet]();
+  if(!montreBulle(a,vue(),372))return;const refait=haut=>{const y=haut?0:bulle.scrollTop;bulle.innerHTML=vue();place();bulle.scrollTop=y};if(volet==='mettre')bulle.querySelector('.on[data-s]')?.scrollIntoView({block:'center'});
+  bulle.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset,k=ancre;
+    if(d.o){volet=d.o;aChanger=null;return refait(1)}if(d.de){aChanger=d.de;return refait(1)}if(d.x==='retour'){aChanger=null;return refait(1)}
+    if(d.v){const de=aChanger;remplace(de,d.v);aChanger=null;return refait(1)}
+    if(d.a){prendAllure(d.a,{},ALLURES.find(x=>x[0]===d.a)[1]);return refait()}if(d.w){const x=mesAllures()[d.w];prendAllure(x.al,x.st,x.n);return refait()}
+    if(d.ote){const l=mesAllures(),[x]=l.splice(+d.ote,1);ecris('allures',l);refait();return dis('« '+x.n+' » retirée','Annuler',()=>{ecris('allures',[...mesAllures(),x]);if(!bulle.hidden)refait()})}
+    if(d.x==='garde'){const n=$('nal').value.trim();if(!n)return $('nal').focus();ecris('allures',[...mesAllures(),{n,al:mep.al,st:mep.st||{}}]);refait();return dis('« '+n+' » servira dans tous vos documents sur cet appareil')}
+    ferme();if(d.s)metStyle(d.s);else if(d.m)metLettre(d.m);else if(d.mod)modifieStyle(k,d.mod);else if(d.x==='neuf')neufStyle(k);else if(d.x==='maj')actualise(la)}}
+const allures=a=>{ferme();volet='al';menuStyles(a)};
 const pt=x=>Math.round(parseFloat(x)*.75*2)/2||0;
 function releve(){ // ce que montre le paragraphe courant, écrit comme un style
   const b=blocs()[0]||page,s=getComputedStyle(b),n=choisi()?surMot():dans('*')||b,t=getComputedStyle(n),v={p:t.fontFamily,z:Math.round(parseFloat(t.fontSize)*.75*4)/4,c:'#'+(hex(t.color)||'1D1D1F').toLowerCase(),g:+t.fontWeight>=600?1:0,i:t.fontStyle==='italic'?1:0,l:Math.round(parseFloat(s.lineHeight)/parseFloat(s.fontSize)*100)/100||1.55,av:pt(s.marginTop),ap:pt(s.marginBottom),re:pt(s.marginLeft),rd:pt(s.marginRight),al:pt(s.textIndent)};
@@ -436,9 +467,6 @@ function modifieStyle(a,i){
   if(!montreBulle(a,vue(),360))return;lie();
   bulle.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.p)change2(i,{[d.p]:borne(d.p,vu(d.p)+ +d.d)});else if(d.t)change2(i,{[d.t]:reglages(i)[d.t]?0:1});else if(d.k)change2(i,{[d.k]:d.v||null,...(d.k==='b'&&d.v&&!reglages(i).bc?{bc:'#0066cc'}:{})});
     else if(d.x==='ori'){const{[i]:_,...r}=mep.st||{};mep.st=r;poseStyles();maj();bientot()}else if(d.x==='sup'){ferme();retiens();page.querySelectorAll(`[data-s="${i}"]`).forEach(q=>delete q.dataset.s);const{[i]:_,...r}=mep.st;mep.st=r;poseStyles();retiens();dessineBarre();bientot();return dis('Style supprimé, le texte est gardé')}refait()}}
-function allures(a){
-  const vue=()=>`<h2>Allure du document</h2><p>Polices, tailles et couleurs de tous les styles, d’un coup.</p><div class="allures">${ALLURES.map(([i,n,v])=>{const g=mep.al;mep.al=i;const st=mep.st;mep.st=null;const h=`<button data-a="${i}" class="${(g||'plume')===i?'on':''}" aria-pressed="${(g||'plume')===i}"><i style='${enCss({...reglages('p'),...reglages('h1'),z:16,av:0,ap:3,al:0,a:'left',b:0})}'>${n}</i><i style='${enCss({...reglages('p'),...reglages('h2'),z:11.5,av:0,ap:2,a:'left',b:0})}'>Titre 1</i><i style='${enCss({...reglages('p'),z:9.5,ap:0,a:'left'})}'>Un peu de texte pour voir.</i></button>`;mep.al=g;mep.st=st;return h}).join('')}</div>`;
-  if(!montreBulle(a,vue(),520))return;bulle.onclick=e=>{const b=e.target.closest('[data-a]');if(!b)return;mep.al=b.dataset.a;poseStyles();dessineBarre();bientot();const y=bulle.scrollTop;bulle.innerHTML=vue();bulle.scrollTop=y}}
 // Numéros des titres
 const romain=n=>[[1000,'M'],[900,'CM'],[500,'D'],[400,'CD'],[100,'C'],[90,'XC'],[50,'L'],[40,'XL'],[10,'X'],[9,'IX'],[5,'V'],[4,'IV'],[1,'I']].reduce((o,[v,r])=>{while(n>=v){o+=r;n-=v}return o},''),lettre=n=>{let o='';while(n>0){n--;o=String.fromCharCode(97+n%26)+o;n=n/26|0}return o};
 const numeros=(z=page)=>{const c=[0,0,0,0],m=new Map();if(!mep.nt)return m;for(const h of z.querySelectorAll('h2,h3,h4,h5')){const n=h.nodeName[1]-2;c[n]++;c.fill(0,n+1);m.set(h,mep.nt===2?[romain(c[0])+'. ',lettre(c[1]).toUpperCase()+'. ',c[2]+'. ',lettre(c[3])+') '][n]:n?c.slice(0,n+1).join('.')+' ':c[0]+'. ')}return m};
@@ -456,20 +484,19 @@ function bordures(a){const la=()=>blocs()[0],vue=()=>`<h2>Bordure et fond</h2>${
 const lettrine=()=>fait(()=>blocs().forEach(b=>{if(b.nodeName==='P')b.dataset.d?delete b.dataset.d:b.dataset.d=1}));
 // ---------- Panneau de réglages, à droite, comme sur Mac
 const nomPolice=f=>String(f).replace(/["']/g,'').split(',').map(v=>v.trim()).find(v=>!/^(-apple|ui-|Blink)/.test(v));
-let vuRegle='';
+let vuRegle='',face=lis('face','texte');
 function regle(force){const r=$('regle');if(r.hidden||r.contains(document.activeElement)&&/INPUT|SELECT/.test(document.activeElement.tagName))return;
   const b=blocs()[0],s=getComputedStyle(b||page),bt=i=>{const q=B.find(x=>x[0]===i);return `<button class="b${q[6]?.()?' on':''}" data-b="${i}" aria-label="${q[2]}" title="${q[2]}">${ic(q[1])}</button>`},lh=Math.round(parseFloat(s.lineHeight)/parseFloat(s.fontSize)*100)/100||1.55,ch=(i,t)=>`<button class="choix" data-b="${i}"><span>${t}</span>${ic('chevron-down')}</button>`;
-  const h=`<h2>Style</h2>${ch('style',`<span class="mini" style='${echant(styleLa())}'>${ech(leStyle(styleLa())[1])}</span>`)}<div class="trio"><button data-x="mod">Modifier</button><button data-x="maj">Actualiser</button><button data-x="neuf">Nouveau</button></div>
-   <h2>Caractère</h2>${ch('police',policeLa())}<div class="pas"><span>Taille</span><button class="b" data-b="pluspetit" aria-label="Plus petit">${ic('minus')}</button><button class="b" data-b="taille" style="font-size:15px;min-width:58px">${tailleLa()} pt</button><button class="b" data-b="plusgrand" aria-label="Plus grand">${ic('plus')}</button></div><div class="r">${['gras','italique','souligne','soulignes','barre','capitales','exposant','indice','couleur','feutre','casse','espace','pinceau','efface'].map(bt).join('')}</div>
-   <h2>Paragraphe</h2><div class="r">${['gauche','centre','droite','justifie','retraitM','retraitP','puces','numeros','taches','genre','bordure','cadre','lettrine'].map(bt).join('')}</div>${pasH('l','Interligne',lh,'',.1)}${pasH('av','Avant',pt(s.marginTop),' pt',2)}${pasH('ap','Après',pt(s.marginBottom),' pt',2)}${pasH('re','Retrait à gauche',pt(s.marginLeft),' pt',6)}${pasH('rd','Retrait à droite',pt(s.marginRight),' pt',6)}${pasH('al','Première ligne',pt(s.textIndent),' pt',6)}
-   ${dans('table')?`<h2>Tableau</h2>${ch('tableau','Lignes, colonnes et style')}`:''}
-   <h2>Document</h2>${ch('allure','Allure : '+(ALLURES.find(x=>x[0]===mep.al)?.[1]||'Plume'))}${ch('numTitres','Titres : '+['sans numéro','1. 1.1','I. A. 1.'][mep.nt||0])}${ch('mep','Format, marges et colonnes')}${ch('decor','Fond, filigrane et cadre')}`;
+  const F={texte:()=>`${ch('style',`<span class="mini" style='${echant(styleLa())}'>${ech(leStyle(styleLa())[1])}</span>`)}${ch('police',policeLa())}<div class="pas"><span>Taille</span><button class="b" data-b="pluspetit" aria-label="Plus petit">${ic('minus')}</button><button class="b" data-b="taille" style="font-size:15px;min-width:58px">${tailleLa()} pt</button><button class="b" data-b="plusgrand" aria-label="Plus grand">${ic('plus')}</button></div><div class="r">${['gras','italique','souligne','barre','couleur','feutre','gomme','exposant','indice','soulignes','capitales','casse','espace','pinceau','efface'].map(bt).join('')}</div>`,
+   para:()=>`<div class="r">${['gauche','centre','droite','justifie','retraitM','retraitP','puces','numeros','taches','genre','bordure','cadre','lettrine','tableau'].map(bt).join('')}</div>${pasH('l','Interligne',lh,'',.1)}${pasH('av','Avant',pt(s.marginTop),' pt',2)}${pasH('ap','Après',pt(s.marginBottom),' pt',2)}${pasH('re','Retrait à gauche',pt(s.marginLeft),' pt',6)}${pasH('rd','Retrait à droite',pt(s.marginRight),' pt',6)}${pasH('al','Première ligne',pt(s.textIndent),' pt',6)}`,
+   page:()=>`${ch('allure','Allure : '+(ALLURES.find(x=>x[0]===mep.al)?.[1]||'Plume'))}${ch('numTitres','Titres : '+['sans numéro','1. 1.1','I. A. 1.'][mep.nt||0])}${ch('mep','Format et marges')}${ch('colonnes','Colonnes : '+(mep.co||1))}${ch('decor','Fond, filigrane et cadre')}${ch('themes','Thème de l’app')}`};
+  const h=`<div class="seg">${[['texte','Texte'],['para','Paragraphe'],['page','Page']].map(([i,n])=>`<button data-f="${i}" aria-pressed="${i===face}" class="${i===face?'on':''}">${n}</button>`).join('')}</div>`+(F[face]||F.texte)();
   if(h!==vuRegle||force){vuRegle=h;const y=r.scrollTop;const f=ancre&&r.contains(ancre);if(f&&!bulle.hidden){vuRegle='';return}r.innerHTML=h;r.scrollTop=y}}
 const PROP={l:'lineHeight',av:'marginTop',ap:'marginBottom',re:'marginLeft',rd:'marginRight',al:'textIndent'};
-$('regle').addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;const d=x.dataset;if(d.b)return B.find(b=>b[0]===d.b)[5](x);if(d.x)return({mod:()=>modifieStyle(x,styleLa()),maj:()=>actualise(styleLa()),neuf:()=>neufStyle(x)})[d.x]();
+$('regle').addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;const d=x.dataset;if(d.f){ferme();face=d.f;ecris('face',face);$('regle').scrollTop=0;return regle(true)}if(d.b)return B.find(b=>b[0]===d.b)[5](x);
   if(d.p){const s=getComputedStyle(blocs()[0]||page),v=d.p==='l'?parseFloat(s.lineHeight)/parseFloat(s.fontSize)||1.55:pt(s[PROP[d.p]]);propriete(PROP[d.p],borne(d.p,v+ +d.d)+(d.p==='l'?'':'pt'))}});
 $('regle').addEventListener('mousedown',e=>{if(!e.target.closest('input,select'))e.preventDefault()});
-const montreRegle=v=>{$('regle').hidden=!v;ecris('regle',v);$('ouvreRegle').classList.toggle('on',v);regle(true)};
+const montreRegle=v=>{$('regle').hidden=!v;$('ouvreRegle').classList.toggle('on',v);regle(true)};
 // Décor de la page
 const PAPIERS=['','#fdfaf2','#f7f3ea','#f3f7fc','#f3f9f4','#fdf4f6','#f7f4fc','#f5f5f7'];
 function decor(a){const vue=()=>`<h2>Fond, filigrane et cadre</h2><h3>Couleur du papier</h3>${pastilles('fp',PAPIERS,mep.fp)}<h3>Cadre de page</h3>${segH('bp',[[0,'Aucun'],[1,'Fin'],[2,'Double']],mep.bp||0)}<h3>Filigrane</h3><input type="text" id="fi" maxlength="30" placeholder="Brouillon, Confidentiel…" aria-label="Filigrane">`,lie=()=>{$('fi').value=mep.fi||'';$('fi').oninput=()=>{mep.fi=$('fi').value;poseMep();bientot()}};
@@ -488,7 +515,7 @@ const B=[
  ['annuler','undo-2','Annuler','Édition',0,annule],['retablir','redo-2','Rétablir','Édition',0,retablis],
  ['style',0,'Style','Texte',0,b=>menuStyles(b)],
  ['police',0,'Police','Texte',1,b=>choisis(b,POLICES.map(([n,f])=>[n,()=>cmd('fontName',f),0,false,'font-family:'+f]))],
- ['taille',0,'Taille','Texte',0,b=>choisis(b,[8,9,10,11,12,13,14,16,18,20,24,28,32,36,48,60,72].map(t=>[t+' pt',()=>poseTaille(t),0,tailleLa()===t]))],
+ ['taille',0,'Taille','Texte',1,b=>choisis(b,[8,9,10,11,12,13,14,16,18,20,24,28,32,36,48,60,72].map(t=>[t+' pt',()=>poseTaille(t),0,tailleLa()===t]))],
  ['gras','bold','Gras','Texte',0,act('bold'),etatDe('bold')],['italique','italic','Italique','Texte',0,act('italic'),etatDe('italic')],['souligne','underline','Souligné','Texte',0,act('underline'),etatDe('underline')],
  ['barre','strikethrough','Barré','Texte',2,act('strikeThrough'),etatDe('strikeThrough')],['exposant','superscript','Exposant','Texte',2,act('superscript'),etatDe('superscript')],['indice','subscript','Indice','Texte',2,act('subscript'),etatDe('subscript')],
  ['couleur','baseline','Couleur du texte','Texte',1,couleurTexte],
@@ -498,39 +525,33 @@ const B=[
  ['casse','case-sensitive','Majuscules','Texte',2,b=>change(b)],['espace','a-large-small','Espacement','Texte',2,b=>espacement(b)],['pinceau','paintbrush','Copier la mise en forme','Texte',2,()=>pinceau(),()=>!!modele],
  ['efface','remove-formatting','Effacer la mise en forme','Texte',2,()=>{fait(()=>{document.execCommand('removeFormat');peint(portee,null)})}],
  ['gauche','text-align-start','Aligner à gauche','Paragraphe',1,aligne('left'),aligneOn('left')],['centre','text-align-center','Centrer','Paragraphe',1,aligne('center'),aligneOn('center')],['droite','text-align-end','Aligner à droite','Paragraphe',2,aligne('right'),aligneOn('right')],['justifie','text-align-justify','Justifier','Paragraphe',2,aligne('justify'),aligneOn('justify')],
- ['puces','list','Liste à puces','Paragraphe',0,act('insertUnorderedList'),()=>!!dans('ul:not(.taches)')],['numeros','list-ordered','Liste numérotée','Paragraphe',1,act('insertOrderedList'),()=>!!dans('ol')],['taches','list-checks','Liste à cocher','Paragraphe',0,taches,()=>!!dans('ul.taches')],
+ ['puces','list','Liste à puces','Paragraphe',1,act('insertUnorderedList'),()=>!!dans('ul:not(.taches)')],['numeros','list-ordered','Liste numérotée','Paragraphe',1,act('insertOrderedList'),()=>!!dans('ol')],['taches','list-checks','Liste à cocher','Paragraphe',1,taches,()=>!!dans('ul.taches')],
  ['genre','list-tree','Puces et numéros','Paragraphe',2,b=>genreListe(b)],
  ['retraitP','indent-increase','Augmenter le retrait','Paragraphe',2,()=>retrait(1)],['retraitM','indent-decrease','Réduire le retrait','Paragraphe',2,()=>retrait(-1)],
  ['interligne','unfold-vertical','Interligne','Paragraphe',2,b=>choisis(b,[[1,'1 (serré)'],[1.15,'1,15'],[1.3,'1,3'],[1.55,'Normal'],[1.8,'Aéré'],[2.2,'Double']].map(([v,n])=>[n,()=>propriete('lineHeight',v),0,(parseFloat(blocs()[0]?.style.lineHeight)||reglages(styleLa()).l||reglages('p').l)===v]))],
  ['espaces','between-vertical-start','Espace avant et après','Paragraphe',2,b=>espaces(b)],['alinea','pilcrow','Retrait de première ligne','Paragraphe',2,()=>propriete('textIndent',alineaLa()?'0':'20pt'),()=>alineaLa()],['cadre','square-dashed','Encadré','Paragraphe',2,b=>cadre(b),()=>!!dans('p.enc')],['bordure','panel-left-dashed','Bordure et fond','Paragraphe',2,b=>bordures(b),()=>!!dans('[data-b]')],['lettrine','case-sensitive','Lettrine','Paragraphe',2,()=>lettrine(),()=>!!dans('p[data-d]')],
  ['image','image','Image','Insérer',1,()=>prendsImage()],['dessin','pencil-line','Dessin','Insérer',1,()=>dessine()],['tableau','table','Tableau','Insérer',1,b=>tableau(b),()=>!!dans('table')],['lien','link','Lien','Insérer',1,lien,()=>!!dans('a')],
  ['note','footprints','Note de bas de page','Insérer',2,()=>noteBas()],['sommaire','table-of-contents','Sommaire','Insérer',2,()=>sommaire()],['signes','omega','Caractères spéciaux','Insérer',2,b=>signes(b)],['trait','minus','Trait','Insérer',2,()=>fait(()=>poseBloc('<hr>'))],['date','calendar','Date du jour','Insérer',2,()=>fait(()=>document.execCommand('insertText',false,new Intl.DateTimeFormat('fr',{dateStyle:'long'}).format(new Date())))],
- ['mep','file-cog','Format et marges','Page',2,b=>miseEnPage(b)],['decor','stamp','Fond, filigrane, cadre','Page',2,b=>decor(b)],['colonnes','columns-2','Colonnes','Page',2,b=>choisis(b,[1,2,3].map(n=>[n+(n>1?' colonnes':' colonne'),()=>{mep.co=n;poseMep();bientot()},0,(mep.co||1)===n]))],['allure','swatch-book','Allure du document','Page',2,b=>allures(b)],['numTitres','heading','Numéroter les titres','Page',2,b=>numTitres(b),()=>!!mep.nt],['saut','separator-horizontal','Saut de page','Page',2,()=>fait(()=>poseBloc('<hr class="saut">'))],['zoom','zoom-in','Zoom','Page',2,b=>zoom(b)],['themes','palette','Thèmes','Page',2,()=>$('theme').click()],
+ ['mep','file-cog','Format et marges','Page',2,b=>miseEnPage(b)],['decor','stamp','Fond, filigrane, cadre','Page',2,b=>decor(b)],['colonnes','columns-2','Colonnes','Page',2,b=>choisis(b,[1,2,3].map(n=>[n+(n>1?' colonnes':' colonne'),()=>{mep.co=n;poseMep();bientot()},0,(mep.co||1)===n]))],['allure','swatch-book','Allure du document','Page',2,b=>allures(b)],['numTitres','heading','Numéroter les titres','Page',2,b=>numTitres(b),()=>!!mep.nt],['saut','separator-horizontal','Saut de page','Page',2,()=>fait(()=>poseBloc('<hr class="saut">'))],['zoom','zoom-in','Zoom','Page',2,b=>zoom(b)],['themes','palette','Thèmes','Page',2,b=>lesThemes(b)],
  ['cherche','search','Rechercher et remplacer','Outils',1,b=>recherche(b)],['plan','table-of-contents','Plan','Outils',2,b=>plan(b)],['commente','message-square-plus','Commenter','Outils',2,b=>commente(b),()=>!!dans('span.com')],['commentaires','message-square','Tous les commentaires','Outils',2,b=>commentaires(b)],['lire','volume-2','Lire à voix haute','Outils',2,()=>parle(),()=>!!self.speechSynthesis?.speaking],['chiffres','chart-no-axes-column','Statistiques','Outils',2,b=>chiffres(b)],
- ['typo','quote','Typographie française','Outils',2,()=>{typo=!typo;ecris('typo',typo);maj();dis(typo?'Guillemets, apostrophes et espaces se corrigent pendant la frappe':'Correction de la typographie arrêtée')},()=>typo],['regle','panel-right','Panneau de réglages','Outils',2,()=>montreRegle($('regle').hidden),()=>!$('regle').hidden],
+ ['typo','quote','Typographie française','Outils',2,()=>{typo=!typo;ecris('typo',typo);maj();dis(typo?'Guillemets, apostrophes et espaces se corrigent pendant la frappe':'Correction de la typographie arrêtée')},()=>typo],['regle','panel-right','Mise en forme','Outils',2,()=>montreRegle($('regle').hidden),()=>!$('regle').hidden],
 ];
-let montre=new Set(lis('barre',B.filter(b=>b[4]===0).map(b=>b[0])));
+let montre=new Set(lis('barre2',B.filter(b=>b[4]===0).map(b=>b[0])));
 const tailleLa=()=>{const e=dans('*')||page;return Math.round(parseFloat(getComputedStyle(e).fontSize)*.75)};
 const policeLa=()=>{const f=getComputedStyle(dans('*')||page).fontFamily.replace(/["']/g,'').split(',')[0].trim();return POLICES.find(p=>p[1].replace(/["']/g,'').split(',')[0]===f)?.[0]||'Police'};
 function retrait(s){if(dans('li'))return cmd(s>0?'indent':'outdent');fait(()=>blocs().forEach(b=>{const m=Math.max(0,pt(getComputedStyle(b).marginLeft)+s*24);b.style.marginLeft=m+'pt'}))}
-const ONGLETS=['Accueil','Styles','Texte','Paragraphe','Insérer','Page','Outils'];let onglet='Accueil';
 function dessineBarre(){
-  let g='';const h=[],acc=onglet==='Accueil';$('onglets').innerHTML=ONGLETS.map(o=>`<button role="tab" data-g="${o}" aria-selected="${o===onglet}" class="${o===onglet?'on':''}">${o}</button>`).join('');
-  for(const b of B)if(acc?montre.has(b[0]):b[3]===onglet){if(g&&g!==b[3])h.push('<hr>');g=b[3];
-    h.push(b[1]?`<button class="b${acc?'':' lab'}" data-b="${b[0]}" aria-label="${b[2]}" title="${b[2]}">${ic(b[1])}${acc?'':`<span>${b[2]}</span>`}${b[0]==='feutre'?'<i class="past"></i>':''}</button>`:`<button class="b sel" data-b="${b[0]}" aria-label="${b[2]}"><span></span>${ic('chevron-down')}</button>`)}
-  if(onglet==='Styles')h.push(tousStyles().map(x=>`<button class="sty" data-s="${x[0]}"><span class="mini" style='${echant(x[0])}'>${ech(x[1])}</span></button>`).join('')+'<hr>'+LETTRES.map(x=>`<button class="sty" data-m="${x[0]}"><span class="mini" style='${echant(x[0],1)}'>${x[1]}</span></button>`).join('')+`<hr><button class="b lab" data-z="neuf">${ic('plus')}<span>Nouveau style</span></button><button class="b lab" data-z="mod">${ic('sliders-horizontal')}<span>Modifier</span></button><button class="b lab" data-z="al">${ic('swatch-book')}<span>Allure du document</span></button>`);
-  $('barre').innerHTML=h.join('');maj()}
+  $('barre').innerHTML=B.filter(b=>montre.has(b[0])).map(b=>b[1]?`<button class="b" data-b="${b[0]}" aria-label="${b[2]}" title="${b[2]}">${ic(b[1])}${b[0]==='feutre'?'<i class="past"></i>':''}</button>`:`<button class="b sel" data-b="${b[0]}" aria-label="${b[2]}"><span></span>${ic('chevron-down')}</button>`).join('');maj()}
 function maj(){
   for(const x of $('barre').querySelectorAll('[data-b]')){const b=B.find(q=>q[0]===x.dataset.b);if(b[6]){const o=!!b[6]();x.classList.toggle('on',o);x.setAttribute('aria-pressed',o)}
     if(b[0]==='annuler')x.disabled=!pile.length&&page.innerHTML===photo;if(b[0]==='retablir')x.disabled=!suite.length;
     if(!b[1])x.firstChild.textContent={style:()=>leStyle(styleLa())[1],police:policeLa,taille:()=>tailleLa()+' pt'}[b[0]]();
     if(b[0]==='feutre')x.querySelector('.past').style.background=feutre.c}
-  if(onglet==='Styles'){const i=styleLa(),l=dans('span[data-s]')?.dataset.s;$('barre').querySelectorAll('.sty').forEach(q=>q.classList.toggle('on',q.dataset.s===i||!!l&&q.dataset.m===l))}regle();
+  regle();
   const t=page.innerText.trim(),n=t?t.split(/\s+/).length:0;$('compte').textContent=n+(n>1?' mots, ':' mot, ')+t.replace(/\n/g,'').length+' caractères';
   page.classList.toggle('nue',!t&&!page.querySelector('li,td,hr,img,.enc'))}
-$('onglets').addEventListener('click',e=>{const o=e.target.closest('[data-g]');if(o){ferme();onglet=o.dataset.g;dessineBarre();$('barre').scrollLeft=0}});
-$('barre').addEventListener('click',e=>{const x=e.target.closest('button');if(!x)return;const d=x.dataset;if(d.b)B.find(b=>b[0]===d.b)[5](x);else if(d.s)metStyle(d.s);else if(d.m)metLettre(d.m);else if(d.z)({neuf:()=>neufStyle(x),mod:()=>modifieStyle(x,styleLa()),al:()=>allures(x)})[d.z]()});
-for(const z of[$('onglets'),$('barreCadre'),bulle])z.addEventListener('mousedown',e=>{if(!e.target.closest('input,textarea,select'))e.preventDefault()}); // la sélection reste
+$('barre').addEventListener('click',e=>{const x=e.target.closest('button');if(x)B.find(b=>b[0]===x.dataset.b)[5](x)});
+for(const z of[$('haut'),bulle])z.addEventListener('mousedown',e=>{if(!e.target.closest('input,textarea,select'))e.preventDefault()}); // la sélection reste
 
 // ---------- Bulles
 let ancre=null;
@@ -544,18 +565,28 @@ document.addEventListener('pointerdown',e=>{if(!bulle.hidden&&!bulle.contains(e.
 function choisis(a,l){ // [nom, action, icône, actif, style]
   if(!montreBulle(a,'<div class="liste">'+l.map((x,i)=>typeof x==='string'?(x==='-'?'<hr>':`<h3>${x}</h3>`):`<button data-i="${i}" class="${x[3]?'on':''}">${x[2]?ic(x[2]):''}<span style='${x[4]||''}'>${ech(x[0])}</span></button>`).join('')+'</div>'))return;
   bulle.onclick=e=>{const b=e.target.closest('[data-i]');if(b){const a=ancre;ferme();l[b.dataset.i][1](a)}}}
-$('plus').onclick=e=>{
-  const l=[];let g='';for(const b of B)if(!montre.has(b[0])){if(g!==b[3])l.push(g=b[3]);l.push([b[2],()=>b[5]($('plus')),b[1]||'type',b[6]?.()])}
-  if(l.length)l.push('-');l.push(['Personnaliser la barre…',()=>atelier(),'sliders-horizontal']);choisis($('plus'),l)};
+const lance=(i,a)=>{ferme();B.find(b=>b[0]===i)[5](a)};
+$('inserer').onclick=()=>{const l=['image','tableau','dessin','lien','note','commente','sommaire','saut','trait','signes','date'].map(i=>B.find(b=>b[0]===i));
+  if(!montreBulle($('inserer'),`<div class="tuiles" style="grid-template-columns:repeat(3,1fr)">${l.map(b=>`<button data-i="${b[0]}">${ic(b[1])}${b[2]}</button>`).join('')}</div>`,340))return;
+  bulle.onclick=e=>{const b=e.target.closest('[data-i]');if(b)lance(b.dataset.i,$('inserer'))}};
+const nu=t=>t.normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase();
+$('plus').onclick=()=>{ // l'essentiel en liste, et tout le reste en tapant son nom
+  const li=(q,n,c,o)=>`<button ${q} class="${o?'on':''}">${c}<span>${ech(n)}</span></button>`,outil1=b=>li(`data-i="${b[0]}"`,b[2],ic(b[1]||'type'),b[6]?.());
+  const vue=t=>{const q=nu(t.trim());if(q){const l=B.filter(b=>nu(b[2]+' '+b[3]).includes(q)).map(outil1),s=tousStyles().filter(x=>nu('style '+x[1]).includes(q)).map(x=>li(`data-s="${x[0]}"`,'Style : '+x[1],ic('type')));return [...l,...s].join('')||'<h3>Aucun outil de ce nom</h3>'}
+    const g=(n,l)=>`<h3>${n}</h3>`+l.map(i=>outil1(B.find(b=>b[0]===i))).join('');
+    return g('Outils',['cherche','plan','commentaires','lire','chiffres','typo'])+g('Document',['allure','mep','colonnes','numTitres','decor'])+g('Affichage',['themes','zoom'])+'<hr>'+li('data-x="1"','Personnaliser la barre…',ic('sliders-horizontal'))};
+  if(!montreBulle($('plus'),`<input type="search" id="outilsQ" placeholder="Trouver un outil" aria-label="Trouver un outil"><div class="liste" id="outilsL">${vue('')}</div>`,310))return;
+  $('outilsQ').oninput=e=>{$('outilsL').innerHTML=vue(e.target.value)};
+  bulle.onclick=e=>{const b=e.target.closest('button');if(!b)return;const d=b.dataset;if(d.i)lance(d.i,$('plus'));else if(d.s){ferme();metStyle(d.s)}else atelier()}};
 function atelier(){
   const N=['Essentiel','Confort','Complet'];ancre=null;
   const vue=()=>{const n=N.findIndex((_,i)=>B.every(b=>montre.has(b[0])===(b[4]<=i)));
-    return `<h2>Votre barre d'outils</h2><p>Touchez pour ajouter ou retirer. Le reste se range dans « … ».</p><div class="seg">${N.map((x,i)=>`<button data-n="${i}" class="${i===n?'on':''}">${x}</button>`).join('')}</div>`+
+    return `<h2>Votre barre d'outils</h2><p>Touchez pour ajouter ou retirer. Le reste se trouve dans « + », « Aa » et « … ».</p><div class="seg">${N.map((x,i)=>`<button data-n="${i}" class="${i===n?'on':''}">${x}</button>`).join('')}</div>`+
     [...new Set(B.map(b=>b[3]))].map(g=>`<h3>${g}</h3><div class="tuiles">${B.filter(b=>b[3]===g).map(b=>`<button data-t="${b[0]}" aria-pressed="${montre.has(b[0])}" class="${montre.has(b[0])?'on':''}">${ic(b[1]||'type')}${b[2]}</button>`).join('')}</div>`).join('')};
   montreBulle($('plus'),vue(),440);
   bulle.onclick=e=>{const t=e.target.closest('[data-t]'),n=e.target.closest('[data-n]');if(!t&&!n)return;
     if(t)montre.has(t.dataset.t)?montre.delete(t.dataset.t):montre.add(t.dataset.t);else montre=new Set(B.filter(b=>b[4]<=+n.dataset.n).map(b=>b[0]));
-    ecris('barre',[...montre]);dessineBarre();const y=bulle.scrollTop;bulle.innerHTML=vue();bulle.scrollTop=y}}
+    ecris('barre2',[...montre]);dessineBarre();const y=bulle.scrollTop;bulle.innerHTML=vue();bulle.scrollTop=y}}
 function surligneur(a){
   const vue=()=>`<h2>Surligneur</h2><p>Choisissez, puis passez sur le texte. Une sélection est surlignée aussitôt.</p><div class="formes">${FORMES.map((n,i)=>`<button data-f="${i}" class="${feutre.f===i?'on':''}" aria-pressed="${feutre.f===i}"><i><mark data-f="${i}" data-e="${feutre.e}" style="--c:${feutre.c}">Abc</mark></i>${n}</button>`).join('')}</div><div class="seg">${EPAIS.map((n,i)=>`<button data-e="${i}" class="${feutre.e===i?'on':''}">${n}</button>`).join('')}</div><div class="couleurs">${ENCRES.map(c=>`<button data-c="${c}" class="${c===feutre.c?'on':''}" aria-label="Couleur ${c}"><i style="background:${c}"></i></button>`).join('')}</div><label class="ligne">Autre teinte<input type="range" id="teinte" min="0" max="359" value="${feutre.t??48}"></label><div class="outils"><button data-o="feutre" class="${outil==='feutre'?'on':''}">${ic('highlighter')}${outil==='feutre'?'Poser le feutre':'Prendre le feutre'}</button><button data-o="gomme" class="${outil==='gomme'?'on':''}">${ic('eraser')}Gomme</button></div>`;
   if(!montreBulle(a,vue(),380))return;
@@ -574,10 +605,10 @@ function lien(a){
     if(la)return fait(()=>la.setAttribute('href',u));if(!r||r.collapsed)return fait(()=>document.execCommand('insertHTML',false,`<a href="${ech(u)}">${ech(u)}</a>`));cmd('createLink',u)};
   $('url').onkeydown=e=>{if(e.key==='Enter')met()};
   bulle.onclick=e=>{const x=e.target.closest('[data-l]');if(!x)return;if(x.dataset.l==='1')met();else{ferme();portee=r;fait(()=>la.replaceWith(...la.childNodes))}}}
-$('theme').onclick=e=>{
+function lesThemes(a){
   const g=(n,l)=>`<h3>${n}</h3><div class="themes">${l.map(t=>`<button data-t="${t.id}" class="${t.id===theme?'on':''}" aria-pressed="${t.id===theme}"><i style="background:linear-gradient(135deg,${t.a},${t.b},${t.c});--f:${t.fond};--t:${t.accent};--l:${t.sombre?'rgb(255 255 255/.25)':'rgb(0 0 0/.16)'}"></i>${t.nom}</button>`).join('')}</div>`;
   const vue=()=>'<h2>Thèmes</h2>'+g('Clairs',THEMES.filter(t=>!t.sombre))+g('Sombres',THEMES.filter(t=>t.sombre));
-  if(montreBulle($('theme'),vue(),520))bulle.onclick=e=>{const x=e.target.closest('[data-t]');if(x){theme=x.dataset.t;ecris('theme',theme);habille();const y=bulle.scrollTop;bulle.innerHTML=vue();bulle.scrollTop=y}}};
+  if(montreBulle(a,vue(),520))bulle.onclick=e=>{const x=e.target.closest('[data-t]');if(x){theme=x.dataset.t;ecris('theme',theme);habille();const y=bulle.scrollTop;bulle.innerHTML=vue();bulle.scrollTop=y}}};
 
 // ---------- Outils de base partagés
 const surNoeuds=r=>{ // les morceaux de texte sélectionnés, isolés
@@ -971,7 +1002,7 @@ async function ouvre(f){
   if(innerWidth<=760)$('rayon').hidden=true}
 
 // ---------- Écoutes
-$('ouvreRayon').innerHTML=ic('panel-left');$('exporte').innerHTML=ic('share');$('theme').innerHTML=ic('palette');$('plus').innerHTML=ic('ellipsis');$('ouvreRegle').innerHTML=ic('panel-right');$('ouvreRegle').onclick=()=>montreRegle($('regle').hidden);
+$('ouvreRayon').innerHTML=ic('panel-left');$('exporte').innerHTML=ic('share');$('inserer').innerHTML=ic('plus');$('plus').innerHTML=ic('ellipsis');$('ouvreRegle').innerHTML=ic('a-large-small');$('ouvreRegle').onclick=()=>montreRegle($('regle').hidden);
 $('ouvreRayon').onclick=()=>{$('rayon').hidden=!$('rayon').hidden};
 $('bureau').addEventListener('pointerdown',()=>{if(innerWidth<=760)$('rayon').hidden=true;if(innerWidth<=1000&&!$('regle').hidden)montreRegle(false)});
 $('neuf').onclick=()=>{garde2();nouveau();if(innerWidth<=760)$('rayon').hidden=true;$('titre').focus();$('titre').select()};
@@ -995,7 +1026,7 @@ addEventListener('resize',()=>{const e=innerWidth<=1000;if(e&&!regle.e&&!$('regl
 addEventListener('pagehide',garde2);document.addEventListener('visibilitychange',()=>{if(document.hidden)garde2()});
 
 try{document.execCommand('defaultParagraphSeparator',false,'p')}catch{}
-habille();poseMep();poseStyles();poseLoupe();dessineBarre();montreRegle(innerWidth>1000&&lis('regle',innerWidth>=1100));
+habille();poseMep();poseStyles();poseLoupe();dessineBarre();montreRegle(false);
 if(ouvert)charge(ouvert);else{$('titre').value='Bienvenue';page.innerHTML=propre(EXEMPLE);photo=page.innerHTML;maj();liste()}
 etat('');relie();
 }
