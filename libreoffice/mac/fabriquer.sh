@@ -1,0 +1,39 @@
+#!/bin/bash
+# Télécharge LibreOffice officiel, ajoute le français, modernise l'interface, produit build/Plume.app.
+set -euo pipefail
+cd "$(dirname "$0")/.."
+V=${VERSION:-26.8.4}; A=$(uname -m); [ "$A" = arm64 ] && A=aarch64 || A=x86-64
+D=https://download.documentfoundation.org/libreoffice/stable/$V/mac/${A/x86-64/x86_64}
+T=$(mktemp -d); mkdir -p build; rm -rf build/Plume.app
+prend() { curl -fsSL --retry 3 -o "$T/$1" "$D/$1"; echo "$(curl -fsSL "$D/$1.sha256" | cut -d' ' -f1)  $T/$1" | shasum -a 256 -c -; }
+prend "LibreOffice_${V}_MacOS_$A.dmg" & a=$!; prend "LibreOffice_${V}_MacOS_${A}_langpack_fr.dmg" & b=$!; wait $a; wait $b
+hdiutil attach -quiet -nobrowse -mountpoint "$T/lo" "$T/LibreOffice_${V}_MacOS_$A.dmg"
+hdiutil attach -quiet -nobrowse -mountpoint "$T/fr" "$T/LibreOffice_${V}_MacOS_${A}_langpack_fr.dmg"
+ditto "$T/lo/LibreOffice.app" build/Plume.app
+P=$PWD/build/Plume.app/Contents
+tarball=$(find "$T/fr" -name 'tarball.tar*' | head -1); echo "français : $tarball"
+tar -xf "$tarball" -C "$P"
+hdiutil detach -quiet "$T/lo"; hdiutil detach -quiet "$T/fr"
+npm pack --silent --pack-destination "$T" lucide-static@1.96.0 > /dev/null; tar -xzf "$T"/lucide-static-*.tgz -C "$T"
+python3 moderniser.py "$P/Resources" "$T/package/icons"
+cp "$T/package/LICENSE" "$P/Resources/LICENSE-icones-Lucide.txt"
+
+# Nom, icône et profil à part : un LibreOffice déjà installé n'est pas touché.
+b=/usr/libexec/PlistBuddy
+$b -c "Set :CFBundleIdentifier app.plume.suite" -c "Set :CFBundleName Plume" "$P/Info.plist"
+$b -c "Add :CFBundleDisplayName string Plume" "$P/Info.plist" 2>/dev/null || $b -c "Set :CFBundleDisplayName Plume" "$P/Info.plist"
+$b -c "Delete :CFBundleIconName" "$P/Info.plist" 2>/dev/null || true
+$b -c "Set :CFBundleIconFile Plume" "$P/Info.plist"; cp ../Resources/Plume.icns "$P/Resources/"
+grep -n UserInstallation "$P/Resources/bootstraprc"
+sed -i '' 's#^UserInstallation=.*#UserInstallation=$SYSUSERCONFIG/Plume#' "$P/Resources/bootstraprc"
+
+clang -O2 -fobjc-arc -dynamiclib -mmacosx-version-min=11.0 -framework AppKit -install_name @executable_path/../Frameworks/libplume.dylib -o "$P/Frameworks/libplume.dylib" mac/fenetres.m
+otool -l "$P/MacOS/soffice" | grep -A4 -E "LC_BUILD_VERSION" || true
+python3 mac/ajoute_dylib.py "$P/MacOS/soffice" @executable_path/../Frameworks/libplume.dylib
+rm -rf "$P/PlugIns" "$P/_CodeSignature"
+# Signature locale, de l'intérieur vers l'extérieur.
+find "$P/Frameworks" "$P/MacOS" "$P/Resources" -type f \( -name '*.dylib' -o -name '*.so' -o -perm +111 \) -print0 | while IFS= read -r -d '' f; do
+  case "$(file -b "$f")" in Mach-O*) printf '%s\0' "$f";; esac; done | xargs -0 -n 40 codesign --force --sign - 2>/dev/null || true
+find "$P" -name '*.framework' -maxdepth 3 -print0 | xargs -0 -I{} codesign --force --deep --sign - {} || true
+codesign --force --sign - build/Plume.app && codesign --verify build/Plume.app && echo "signature valide"
+du -sh build/Plume.app

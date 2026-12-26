@@ -1,0 +1,144 @@
+# icône Lucide : commandes LibreOffice
+file-plus: adddirect newdoc
+folder-open: open openfromwriter openfromcalc
+download: save
+save-all: saveall saveas saveacopy
+cloud: openremote saveasremote
+mail: sendmail
+square-pen: editdoc edit
+file-lock: readonlydoc
+file-down: exportdirecttopdf exportto exportdialog
+book-down: exportdirecttoepub
+printer: print printdefault
+scan-eye: printpreview
+scissors: cut
+copy: copy
+clipboard-paste: paste pastespecial
+clipboard-type: pasteunformatted pasteonlytext
+paintbrush: formatpaintbrush
+remove-formatting: resetattributes setdefault
+undo-2: undo
+redo-2: redo
+repeat: repeat
+search: searchdialog recsearch
+compass: navigator
+spell-check: spellinganddgrammardialog spellingandgrammardialog spelldialog spelling
+spell-check-2: spellonline
+pilcrow: controlcodes marks
+table: inserttable
+image: insertgraphic graphic changepicture
+chart-column: insertobjectchart drawchart
+sigma: insertobjectstarmath insertmath autosum
+type: drawtext text charfontname
+separator-horizontal: insertpagebreak insertbreak insertrowbreak
+hash: insertpagenumberfield insertfieldctrl insertslidenumberfield insertpagecountfield
+omega: charmapcontrol insertsymbol
+link: hyperlinkdialog inserthyperlink
+unlink: removehyperlink
+superscript: superscript
+subscript: subscript
+bold: bold
+italic: italic
+underline: underline underlinedouble
+strikethrough: strikeout
+baseline: color fontcolor charcolor
+highlighter: backcolor charbackcolor backgroundcolor
+a-arrow-up: grow
+a-arrow-down: shrink
+text-align-start: alignleft leftpara commonalignleft
+text-align-center: aligncenter centerpara alignhorizontalcenter commonalignhorizontalcenter
+text-align-end: alignright rightpara commonalignright
+text-align-justify: alignblock justifypara commonalignjustified
+arrow-up-to-line: aligntop aligntop celltop commonaligntop
+arrow-down-to-line: alignbottom commonalignbottom
+list: defaultbullet bullet
+list-ordered: defaultnumbering bulletsandnumberingdialog
+list-tree: setoutline outlinebullet
+list-x: removebullets
+indent-increase: incrementindent incrementlevel
+indent-decrease: decrementindent decrementlevel
+unfold-vertical: spacepara1 spacepara15 spacepara2 linespacing spacing
+between-horizontal-start: paraspaceincrease
+between-horizontal-end: paraspacedecrease
+message-square: insertannotation showannotations editannotation
+message-square-plus: replycomment
+git-compare: trackchanges trackchangesbar
+eye: showtrackedchanges
+check: accepttrackedchange ok
+check-check: acceptalltrackedchanges
+x: rejecttrackedchange cancel
+shapes: insertdraw basicshapes
+minus: line insertline
+square: rect
+circle: ellipse
+star: starshapes
+smile: symbolshapes
+arrow-right: arrowshapes linearrowend
+message-circle: calloutshapes
+workflow: flowchartshapes
+pen-line: freeline freeline_unfilled
+footprints: insertfootnote
+notebook-text: insertendnote
+bookmark: insertbookmark
+quote: insertreferencefield quoteparastyle
+list-end: insertindexesentry insertmultiindex
+zoom-in: zoom zoomplus zoomin
+zoom-out: zoomminus zoomout
+circle-question-mark: helpindex extendedhelp
+panel-right: sidebar
+images: gallery photoalbumdialog
+trash-2: delete deletepage deleteslide deletetable
+arrow-down-a-z: sortascending
+arrow-down-z-a: sortdescending
+arrow-down-up: datasort
+list-filter: datafilterautofilter datafilterstandardfilter formfiltered
+filter-x: removefiltersort
+table-2: datadatapilotrun
+snowflake: freezepanes freezepanesfirstcolumn freezepanesfirstrow
+columns-2: splitwindow
+between-vertical-start: insertcolumnsafter insertcolumnsbefore columnoperations insertcolumns
+between-horizontal-start: insertrowsafter insertrowsbefore rowoperations insertrows
+fold-horizontal: deletecolumns
+fold-vertical: deleterows
+table-cells-merge: togglemergecells mergecells
+table-cells-split: splitcell splittable
+wrap-text: wraptext
+euro: numberformatcurrency currencyfield
+percent: numberformatpercent
+calendar: numberformatdate datefield insertdatefield
+clock: numberformattime timefield inserttimefield
+decimals-arrow-right: numberformatincdecimals
+decimals-arrow-left: numberformatdecdecimals
+grid-3x3: gridvisible griduse borderoutershadow setborderstyle
+grid-2x2: formatcelldialog borderdialog
+palette: conditionalformatmenu conditionalformatdialog colorsettings
+play: presentation presentationcurrentslide runbasic
+square-plus: insertpage insertslide
+copy-plus: duplicatepage duplicateslide
+layout-template: assignlayout slidemasterpage templatemanager presentationlayout
+monitor: displaymode normalviewmode normalmultipanegui
+film: insertavmedia insertvideo
+music: insertsound
+wand-sparkles: fontworkgalleryfloater animationeffects customanimation
+sparkles: slidechangewindow diaeffect
+rotate-ccw: rotateleft
+rotate-cw: rotateright
+crop: crop
+flip-horizontal-2: mirror
+flip-vertical-2: mirrorvert
+group: formatgroup group
+ungroup: formatungroup
+bring-to-front: bringtofront
+send-to-back: sendtoback
+lock: protect
+signature: signature signpdf
+languages: managelanguage
+book-a: thesaurus
+settings: optionstreedialog configuredialog
+maximize: fullscreen
+a-large-small: fontdialog
+square-pilcrow: paragraphdialog
+file-cog: pagedialog setdocumentproperties
+notebook-pen: notesmode
+layout-grid: diamode
+list-collapse: outlinemode

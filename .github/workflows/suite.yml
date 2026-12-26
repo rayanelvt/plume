@@ -1,0 +1,32 @@
+name: Plume complet
+on:
+  push:
+    branches: [main]
+    paths: ['libreoffice/**', '.github/workflows/suite.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: suite
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@v4
+      - name: Fabriquer
+        run: bash libreoffice/mac/fabriquer.sh
+      - name: Ouvrir et photographier
+        run: bash libreoffice/mac/photographier.sh
+      # Seulement pour les versions à essayer : le message du commit contient [publier].
+      - name: Publier le téléchargement
+        if: contains(github.event.head_commit.message, '[publier]')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          cd libreoffice/build
+          mkdir dmg && mv Plume.app dmg/ && ln -s /Applications dmg/Applications
+          hdiutil create -quiet -volname Plume -srcfolder dmg -format ULFO Plume.dmg
+          ls -lh Plume.dmg
+          gh release delete essai --yes --cleanup-tag 2>/dev/null || true
+          gh release create essai Plume.dmg --prerelease --target "$GITHUB_SHA" --title "Plume (version d'essai)" --notes "LibreOffice complet, interface modernisée. Mac Apple Silicon."
