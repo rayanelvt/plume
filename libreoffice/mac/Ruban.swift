@@ -24,6 +24,7 @@ import SwiftUI
 }
 private final class Hote: NSHostingView<AnyView> { // la petite barre répond au premier clic, sans prendre la main au texte
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+    override var mouseDownCanMoveWindow: Bool { false }
 }
 private struct Teinte: ViewModifier {
     @ObservedObject private var ambiance = Ambiance.seule

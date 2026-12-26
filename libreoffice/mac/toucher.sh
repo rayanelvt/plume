@@ -23,6 +23,6 @@ osascript -e 'tell application "System Events" to tell process "soffice" to clic
 "$bin" --impress & sleep 7; taille; photo presentation; bouton "Panneau de réglages"; photo presentation_panneau
 "$bin" --draw & sleep 6; taille; photo dessin
 "$bin" --math & sleep 5; taille; photo formule
-grep "RANG" /tmp/a1.log | head -60 | cut -c40-260; grep -i "plume" /tmp/a1.log | grep -v ARBRE | tail -14 | cut -c1-900; sed -n "/^PILE/,/^FINPILE/p" /tmp/a1.log | cut -c1-200 | head -60; grep "Terminating\|reason" /tmp/a1.log
+grep -i "plume" /tmp/a1.log | grep -v ARBRE | tail -14 | cut -c1-900; sed -n "/^PILE/,/^FINPILE/p" /tmp/a1.log | cut -c1-200 | head -60; grep "Terminating\|reason" /tmp/a1.log
 for t in nuit lagon; do quitte; defaults write app.plume.suite plume.theme $t; open -a "$app" /tmp/Jardin.docx; sleep 9; taille; photo t_$t; done
 defaults write app.plume.suite plume.theme clair

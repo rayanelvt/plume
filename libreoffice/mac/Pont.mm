@@ -306,6 +306,7 @@ static void garde(void) {
 @property (strong) NSView *volet, *pied;
 @property (strong) NSPanel *bulleGestes;
 @property (strong) NSTitlebarAccessoryViewController *rangee;
+@property (strong) NSView *outils;
 @property int reserve; // largeur du panneau
 @property int fois;
 @property (strong) NSView *accueil;
@@ -445,10 +446,11 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
     NSRect avant = f.frame;
     f.toolbar = t;
     if (self.rangee) { [self.rangee removeFromParentViewController]; self.rangee = nil; }
+    [self.outils removeFromSuperview]; self.outils = self.ruban.ruban;
     if (self.ruban) {
         NSTitlebarAccessoryViewController *a = [NSTitlebarAccessoryViewController new];
-        NSView *h = self.ruban.ruban, *boite = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, f.frame.size.width, 44)];
-        h.frame = boite.bounds; h.autoresizingMask = NSViewWidthSizable | NSViewHeightSizable; [boite addSubview:h];
+        // L'accessoire ne fait que réserver la hauteur : macOS détache parfois sa vue. La rangée est posée dans la fenêtre (place).
+        NSView *boite = [[NSView alloc] initWithFrame:NSMakeRect(0, 0, f.frame.size.width, 44)];
         boite.autoresizingMask = NSViewWidthSizable; a.view = boite; a.layoutAttribute = NSLayoutAttributeBottom; a.fullScreenMinHeight = 44;
         [f addTitlebarAccessoryViewController:a]; self.rangee = a;
         self.volet = self.ruban.volet; self.pied = self.ruban.pied;
@@ -482,15 +484,8 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
         f.titleVisibility = NSWindowTitleVisible;
         [NSAnimationContext runAnimationGroup:^(NSAnimationContext *x) { x.duration = 0.25; a.animator.alphaValue = 0; } completionHandler:^{ [a removeFromSuperview]; }];
     }
-    if (self.ruban) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 7), dispatch_get_main_queue(), ^{ [self range1]; [self ouvreVolet:NO]; [self relit]; [self reveille:@"avant"]; self.rangee.hidden = YES; self.rangee.hidden = NO; });
-    if (self.ruban) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC), dispatch_get_main_queue(), ^{ [self reveille:@"après"]; });
+    if (self.ruban) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 7), dispatch_get_main_queue(), ^{ [self range1]; [self ouvreVolet:NO]; [self relit]; [self place]; });
     [self performSelector:@selector(range) withObject:nil afterDelay:0.3];
-}
-/// Mise au point (PLUME_ARBRE) : où est la rangée d'outils ?
-- (void)reveille:(NSString *)quand {
-    if (!getenv("PLUME_ARBRE")) return;
-    for (NSView *v = self.rangee.view.subviews.firstObject; v; v = v.superview) NSLog(@"RANGÉE %@ %@ %@ caché %d alpha %.1f couches %lu rang %lu/%lu", quand, v.className, NSStringFromRect(v.frame), v.hidden, v.alphaValue, v.layer.sublayers.count, [v.superview.subviews indexOfObject:v], v.superview.subviews.count);
-    for (NSView *v in self.rangee.view.superview.superview.subviews) NSLog(@"RANGÉE voisin %@ %@ caché %d", v.className, NSStringFromRect(v.frame), v.hidden);
 }
 /// Demande à LibreOffice de replacer ses barres sous la nôtre.
 - (void)range {
@@ -518,6 +513,16 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
     self.degrade.frame = NSMakeRect(0, r.size.height - h, r.size.width, h);
     self.degrade.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
     self.degrade.needsDisplay = YES;
+    if (self.outils) {
+        self.outils.frame = NSMakeRect(0, r.size.height - h, r.size.width, 44);
+        self.outils.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
+        NSView *cadreVue = f.contentView.superview;
+        if (cadreVue.subviews.lastObject != self.outils) [cadreVue addSubview:self.outils positioned:NSWindowAbove relativeTo:nil];
+        for (NSNotificationName n in @[NSWindowDidEnterFullScreenNotification, NSWindowDidExitFullScreenNotification]) {
+            [NSNotificationCenter.defaultCenter removeObserver:self name:n object:f];
+            [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(place) name:n object:f];
+        }
+    }
     f.backgroundColor = NSColor.windowBackgroundColor;
 }
 @end
