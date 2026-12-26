@@ -59,36 +59,7 @@ def theme(nom, couleur):
 theme(clair, "#3a3a3c")
 theme(sombre, "#e5e5ea")
 
-# --- Barres -----------------------------------------------------------------
-# Une seule barre, courte. Tout le reste demeure dans les menus, le panneau de
-# droite et « Personnaliser la barre d'outils ».
-BARRES = {
-    "swriter": "AddDirect OpenFromWriter Save | Undo Redo | InsertTable InsertGraphic InsertObjectChart DrawText BasicShapes | "
-               "HyperlinkDialog InsertAnnotation InsertFootnote InsertPagebreak CharmapControl | SpellingAndGrammarDialog TrackChanges | "
-               "SearchDialog Navigator | ExportDirectToPDF Print",
-    "scalc": "AddDirect OpenFromCalc Save | Undo Redo | RowOperations ColumnOperations | DataSort DataFilterAutoFilter DataDataPilotRun | "
-             "InsertObjectChart InsertGraphic InsertDraw | HyperlinkDialog InsertAnnotation | FreezePanes | SearchDialog | ExportDirectToPDF Print",
-    "simpress": "AddDirect Open Save | Undo Redo | InsertPage AssignLayout | Text InsertTable InsertGraphic InsertObjectChart InsertAVMedia BasicShapes | "
-                "HyperlinkDialog SlideMasterPage | Presentation | SearchDialog | ExportDirectToPDF Print",
-}
-def barre(module, voulu):
-    f = f"{cfg}/soffice.cfg/modules/{module}/toolbar/standardbar.xml"
-    s = open(f, encoding="utf-8").read()
-    items = re.findall(r"<toolbar:toolbaritem\b[^>]*?/>", s)
-    connus = {re.search(r'href="\.uno:(\w+)"', i).group(1): re.sub(r'\s*toolbar:visible="\w+"', "", i) for i in items if ".uno:" in i}
-    visibles, corps = set(), []
-    for m in voulu.split():
-        if m == "|": corps.append(" <toolbar:toolbarseparator/>"); continue
-        visibles.add(m)
-        corps.append(" " + connus.get(m, f'<toolbar:toolbaritem xlink:href=".uno:{m}"/>'))
-    corps.append(" <toolbar:toolbarseparator/>")
-    for m, i in connus.items():
-        if m not in visibles: corps.append(" " + i.replace("/>", ' toolbar:visible="false"/>'))
-    tete = re.search(r"^.*?<toolbar:toolbar\b[^>]*>", s, re.S).group(0)
-    open(f, "w", encoding="utf-8").write(tete + "\n" + "\n".join(corps) + "\n</toolbar:toolbar>\n")
-    print("barre", module, ":", len(visibles), "boutons")
-for m, v in BARRES.items(): barre(m, v)
-
+# --- Barres : celles du haut gardent leurs boutons et leur ordre ----------------
 # Barre du bas : l'essentiel. La langue, le style de page… restent dans les menus.
 for m, retires in {"swriter": "StateAccessibilityCheck PageStyleName LanguageStatus InsertMode SelectionMode Signature Size ViewLayout",
                    "scalc": "PageStyleName LanguageStatus InsertMode SelectionMode StatusSelectionModeExt Signature",
@@ -103,7 +74,7 @@ def prop(n, t, v): return f'<prop oor:name="{n}" oor:type="xs:{t}"><value>{v}</v
 def composant(paquet, nom, corps): return f'<oor:component-data oor:package="org.openoffice.{paquet}" oor:name="{nom}">{corps}</oor:component-data>'
 def etat(nom, visible): return (f'<node oor:name="private:resource/toolbar/{nom}" oor:op="fuse">{prop("Visible", "boolean", str(visible).lower())}</node>')
 fenetres = "".join(
-    composant("Office.UI", f"{a}WindowState", '<node oor:name="UIElements"><node oor:name="States">' + etat("standardbar", not barre_mac) + etat("textobjectbar", False) + etat(dessinbar, False) + "</node></node>")
+    composant("Office.UI", f"{a}WindowState", '<node oor:name="UIElements"><node oor:name="States">' + etat("standardbar", True) + etat("textobjectbar", True) + etat(dessinbar, False) + "</node></node>")
     for a, dessinbar in (("Writer", "drawbar"), ("Calc", "drawbar"), ("Impress", "toolbar")))
 commun = composant("Office", "Common",
     '<node oor:name="Misc">' + prop("FirstRun", "boolean", "false") + prop("ShowTipOfTheDay", "boolean", "false")

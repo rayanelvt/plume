@@ -3,7 +3,6 @@
 #import <objc/runtime.h>
 #import <dlfcn.h>
 #include <map>
-#include <atomic>
 #include <com/sun/star/awt/XSystemDependentWindowPeer.hpp>
 #include <com/sun/star/awt/XVclContainer.hpp>
 #include <com/sun/star/awt/XWindow.hpp>
@@ -14,7 +13,6 @@
 #include <com/sun/star/frame/XFrame.hpp>
 #include <com/sun/star/frame/XFramesSupplier.hpp>
 #include <com/sun/star/frame/XModuleManager.hpp>
-#include <com/sun/star/frame/XStatusListener.hpp>
 #include <com/sun/star/lang/SystemDependent.hpp>
 #include <com/sun/star/lang/XMultiComponentFactory.hpp>
 #include <com/sun/star/lang/XMultiServiceFactory.hpp>
@@ -30,7 +28,7 @@ static OUString versUno(NSString *s) { return OUString::fromUtf8(s.UTF8String); 
 static NSString *versNS(const OUString &s) { return [NSString stringWithCharacters:(const unichar *)s.getStr() length:s.getLength()]; }
 
 static uno::Reference<uno::XComponentContext> contexte() {
-    using F = uno::Reference<uno::XComponentContext> (*)();
+    using F = const uno::Reference<uno::XComponentContext> &(*)(); // rend une référence, pas une copie
     static F f = (F)dlsym(RTLD_DEFAULT, "_ZN10comphelper26getProcessComponentContextEv");
     try { if (f) return f(); } catch (const uno::Exception &) {}
     return {};
@@ -132,121 +130,34 @@ static void remplace(SEL s, NSString *cle) {
 @interface Fenetre : NSObject <NSToolbarDelegate> {
 @public
     uno::Reference<frame::XFrame> cadre;
-    uno::Reference<frame::XStatusListener> ecoute;
 }
 @property (weak) NSWindow *fenetre;
 @property (copy) NSString *module;
 @property (strong) NSView *accueil;
 @property (strong) Degrade *degrade;
-@property (strong) NSToolbarItemGroup *style;
 @property (strong) NSPopover *bulle;
 @end
 
-static NSArray *const kStyle = @[@".uno:Bold", @".uno:Italic", @".uno:Underline"];
-
-struct Ecoute : frame::XStatusListener {
-    std::atomic<int> n{0};
-    virtual ~Ecoute() {}
-    void SAL_CALL acquire() noexcept override { ++n; }
-    void SAL_CALL release() noexcept override { if (--n == 0) delete this; }
-    uno::Any SAL_CALL queryInterface(const uno::Type &t) override {
-        if (t == cppu::UnoType<uno::XInterface>::get()) { uno::Reference<uno::XInterface> r(static_cast<uno::XInterface *>(static_cast<frame::XStatusListener *>(this))); return uno::Any(r); }
-        if (t == cppu::UnoType<lang::XEventListener>::get()) return uno::Any(uno::Reference<lang::XEventListener>(this));
-        if (t == cppu::UnoType<frame::XStatusListener>::get()) return uno::Any(uno::Reference<frame::XStatusListener>(this));
-        return {};
-    }
-    __weak Fenetre *f;
-    explicit Ecoute(Fenetre *x) : f(x) {}
-    void SAL_CALL statusChanged(const frame::FeatureStateEvent &e) override {
-        bool actif = false; e.State >>= actif;
-        NSUInteger i = [kStyle indexOfObject:versNS(e.FeatureURL.Complete)];
-        __weak Fenetre *g = f;
-        dispatch_async(dispatch_get_main_queue(), ^{ if (i != NSNotFound) [g.style setSelected:actif atIndex:i]; });
-    }
-    void SAL_CALL disposing(const lang::EventObject &) override {}
-};
-
 @implementation Fenetre
+// Les boutons de LibreOffice restent dans ses propres barres, juste en dessous.
 - (NSArray<NSToolbarItemIdentifier> *)elements {
-    NSString *m = self.module;
-    if ([m hasSuffix:@"StartModule"]) return @[NSToolbarFlexibleSpaceItemIdentifier, @"theme"];
-    NSMutableArray *a = [@[@"annuler", NSToolbarFlexibleSpaceItemIdentifier] mutableCopy];
-    if (![m hasSuffix:@"FormulaProperties"]) [a addObject:@"style"];
-    [a addObject:NSToolbarSpaceItemIdentifier];
-    if ([m hasSuffix:@"SpreadsheetDocument"]) [a addObject:@"calcul"];
-    else if ([m hasSuffix:@"PresentationDocument"]) [a addObject:@"diapo"];
-    [a addObjectsFromArray:@[@"objets", @"ajouter", NSToolbarFlexibleSpaceItemIdentifier]];
-    if ([m hasSuffix:@"PresentationDocument"]) [a addObject:@"lecture"];
-    [a addObjectsFromArray:@[@"theme", @"sortie", @"panneau"]];
-    return a;
+    return [self.module hasSuffix:@"StartModule"] ? @[NSToolbarFlexibleSpaceItemIdentifier, @"theme"] : @[NSToolbarFlexibleSpaceItemIdentifier, @"theme", @"panneau"];
 }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)t { return self.elements; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)t { return self.elements; }
 
 static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSystemSymbolName:n accessibilityDescription:d] ?: [NSImage new]; }
 
-/// Une suite de « symbole, nom, commande ».
-- (NSToolbarItemGroup *)groupe:(NSString *)i nom:(NSString *)nom bascule:(BOOL)b contenu:(NSArray<NSArray<NSString *> *> *)l {
-    NSMutableArray *im = [NSMutableArray new], *no = [NSMutableArray new];
-    for (NSArray *x in l) { [im addObject:symbole(x[0], x[1])]; [no addObject:x[1]]; }
-    NSToolbarItemGroup *g = [NSToolbarItemGroup groupWithItemIdentifier:i images:im
-        selectionMode:b ? NSToolbarItemGroupSelectionModeSelectAny : NSToolbarItemGroupSelectionModeMomentary labels:no target:self action:@selector(clic:)];
-    g.label = nom;
-    g.controlRepresentation = NSToolbarItemGroupControlRepresentationExpanded;
-    for (NSUInteger k = 0; k < l.count; k++) g.subitems[k].toolTip = l[k][1];
-    objc_setAssociatedObject(g, "commandes", [l valueForKey:@"lastObject"], OBJC_ASSOCIATION_RETAIN);
-    return g;
-}
 - (NSToolbarItem *)toolbar:(NSToolbar *)t itemForItemIdentifier:(NSToolbarItemIdentifier)i willBeInsertedIntoToolbar:(BOOL)b {
-    if ([i isEqual:@"annuler"]) return [self groupe:i nom:@"Annuler" bascule:NO contenu:@[@[@"arrow.uturn.backward", @"Annuler", @".uno:Undo"], @[@"arrow.uturn.forward", @"Rétablir", @".uno:Redo"]]];
-    if ([i isEqual:@"style"]) return self.style = [self groupe:i nom:@"Style" bascule:YES contenu:@[@[@"bold", @"Gras", @".uno:Bold"], @[@"italic", @"Italique", @".uno:Italic"], @[@"underline", @"Souligné", @".uno:Underline"]]];
-    if ([i isEqual:@"calcul"]) return [self groupe:i nom:@"Données" bascule:NO contenu:@[@[@"arrow.up.arrow.down", @"Trier", @".uno:DataSort"], @[@"line.3.horizontal.decrease", @"Filtrer", @".uno:DataFilterAutoFilter"]]];
-    if ([i isEqual:@"diapo"]) return [self groupe:i nom:@"Diapositive" bascule:NO contenu:@[@[@"plus.rectangle", @"Nouvelle diapositive", @".uno:InsertPage"], @[@"textformat", @"Zone de texte", @".uno:Text"]]];
-    if ([i isEqual:@"lecture"]) return [self groupe:i nom:@"Lecture" bascule:NO contenu:@[@[@"play.fill", @"Lancer le diaporama", @".uno:Presentation"]]];
-    if ([i isEqual:@"objets"]) return [self groupe:i nom:@"Insérer" bascule:NO contenu:@[@[@"photo", @"Image", @".uno:InsertGraphic"], @[@"chart.bar", @"Diagramme", @".uno:InsertObjectChart"], @[@"bubble", @"Commentaire", @".uno:InsertAnnotation"]]];
-    if ([i isEqual:@"sortie"]) return [self groupe:i nom:@"Fichier" bascule:NO contenu:@[@[@"magnifyingglass", @"Rechercher", @".uno:SearchDialog"], @[@"square.and.arrow.up", @"Exporter en PDF", @".uno:ExportToPDF"]]];
-    if ([i isEqual:@"panneau"]) return [self groupe:i nom:@"Panneau" bascule:NO contenu:@[@[@"sidebar.right", @"Panneau de réglages", @".uno:Sidebar"]]];
-    if ([i isEqual:@"ajouter"]) {
-        NSMenuToolbarItem *m = [[NSMenuToolbarItem alloc] initWithItemIdentifier:i];
-        m.label = m.toolTip = @"Insérer autre chose"; m.image = symbole(@"plus", m.label); m.showsIndicator = NO;
-        m.menu = [NSMenu new];
-        BOOL texte = [self.module hasSuffix:@"TextDocument"];
-        for (NSArray *x in @[@[@"tablecells", @"Tableau…", @".uno:InsertTable", @"td"], @[@"link", @"Lien…", @".uno:HyperlinkDialog", @"tcd"],
-                             @[@"square.on.circle", @"Forme", @".uno:BasicShapes", @"tcd"], @[@"arrow.down.to.line", @"Saut de page", @".uno:InsertPagebreak", @"t"],
-                             @[@"number", @"Numéro de page", @".uno:InsertPageNumberField", @"t"], @[@"text.append", @"Note de bas de page", @".uno:InsertFootnote", @"t"],
-                             @[@"character.textbox", @"Caractère spécial…", @".uno:InsertSymbol", @"tcd"], @[@"function", @"Formule", @".uno:InsertObjectStarMath", @"tcd"]]) {
-            NSString *ou = texte ? @"t" : [self.module hasSuffix:@"SpreadsheetDocument"] ? @"c" : @"d";
-            if (![x[3] containsString:ou]) continue;
-            NSMenuItem *e = [m.menu addItemWithTitle:x[1] action:@selector(choix:) keyEquivalent:@""];
-            e.target = self; e.image = symbole(x[0], x[1]); e.representedObject = x[2];
-        }
-        return m;
-    }
-    if ([i isEqual:@"theme"]) {
-        NSToolbarItem *x = [[NSToolbarItem alloc] initWithItemIdentifier:i];
-        x.label = x.toolTip = @"Thème"; x.image = symbole(@"paintpalette", @"Thème"); x.target = self; x.action = @selector(palette:); x.bordered = YES;
-        return x;
-    }
-    return nil;
+    BOOL theme = [i isEqual:@"theme"];
+    if (!theme && ![i isEqual:@"panneau"]) return nil;
+    NSToolbarItem *x = [[NSToolbarItem alloc] initWithItemIdentifier:i];
+    x.label = x.toolTip = theme ? @"Thème" : @"Panneau de réglages";
+    x.image = symbole(theme ? @"paintpalette" : @"sidebar.right", x.label);
+    x.target = self; x.action = theme ? @selector(palette:) : @selector(panneau:); x.bordered = YES;
+    return x;
 }
-- (void)clic:(NSToolbarItemGroup *)g {
-    NSArray *l = objc_getAssociatedObject(g, "commandes");
-    NSInteger i = g.selectedIndex;
-    if (g == self.style) {
-        // En sélection multiple, on compare à l'état affiché avant le clic.
-        NSArray *avant = objc_getAssociatedObject(g, "avant") ?: @[@NO, @NO, @NO];
-        for (NSUInteger k = 0; k < l.count; k++) if ([g isSelectedAtIndex:k] != [avant[k] boolValue]) i = k;
-        [self retiens];
-    }
-    if (i >= 0 && i < (NSInteger)l.count) envoie(cadre, l[i]);
-}
-- (void)retiens {
-    if (!self.style) return;
-    NSMutableArray *a = [NSMutableArray new];
-    for (NSUInteger k = 0; k < kStyle.count; k++) [a addObject:@([self.style isSelectedAtIndex:k])];
-    objc_setAssociatedObject(self.style, "avant", a, OBJC_ASSOCIATION_RETAIN);
-}
-- (void)choix:(NSMenuItem *)m { envoie(cadre, m.representedObject); }
+- (void)panneau:(id)x { envoie(cadre, @".uno:Sidebar"); }
 - (void)palette:(NSToolbarItem *)x {
     if (self.bulle.shown) return [self.bulle close];
     self.bulle = [NSPopover new];
@@ -261,7 +172,6 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
     f.titlebarAppearsTransparent = YES;
     f.titlebarSeparatorStyle = NSTitlebarSeparatorStyleNone;
     f.toolbarStyle = NSWindowToolbarStyleUnified;
-    self.style = nil;
     NSToolbar *t = [[NSToolbar alloc] initWithIdentifier:[@"plume." stringByAppendingString:module]];
     t.delegate = self; t.displayMode = NSToolbarDisplayModeIconOnly;
     f.toolbar = t;
@@ -282,15 +192,6 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
         NSView *a = self.accueil; self.accueil = nil;
         [NSAnimationContext runAnimationGroup:^(NSAnimationContext *x) { x.duration = 0.25; a.animator.alphaValue = 0; } completionHandler:^{ [a removeFromSuperview]; }];
     }
-    try {
-        uno::Reference<frame::XDispatchProvider> p(cadre, uno::UNO_QUERY);
-        ecoute = new Ecoute(self);
-        if (p.is() && self.style) for (NSString *s in kStyle) {
-            util::URL u = adresse(versUno(s));
-            auto d = p->queryDispatch(u, OUString("_self"), 0);
-            if (d.is()) d->addStatusListener(ecoute, u);
-        }
-    } catch (const uno::Exception &) {}
 }
 - (void)place {
     NSWindow *f = self.fenetre;
@@ -331,7 +232,6 @@ static void examine(void) {
             }
             x->cadre = f;
             if (![m isEqual:x.module]) [x change:m];
-            [x retiens];
         }
     } catch (const uno::Exception &e) { NSLog(@"Plume, fenêtres : %@", versNS(e.Message)); }
 }
@@ -426,8 +326,10 @@ __attribute__((constructor)) static void demarre(void) {
         __block BOOL pret = NO;
         NSTimer *t = [NSTimer timerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *x) {
             if (!pret) {
-                // Créer « Desktop » trop tôt bloque le démarrage : on laisse d'abord une fenêtre s'ouvrir.
+                // Le démarrage d'abord : on attend qu'une fenêtre soit ouverte.
                 static int calme = 0;
+                if (!NSApp) return;
+                if (!calme && actuel[@"fond"]) NSApp.appearance = [NSAppearance appearanceNamed:actuel[@"sombre"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
                 BOOL vue = NO;
                 for (NSWindow *w in NSApp.windows) if (w.visible && (w.styleMask & NSWindowStyleMaskTitled)) vue = YES;
                 if (!vue || ++calme < 4) return;
