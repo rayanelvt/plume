@@ -32,6 +32,11 @@ int main(int n, char **v)
     mt_doc_prepare(d, NULL);
     mt_doc_callback(d, cb, NULL);
     sleep(1);
+    /* Depuis la 26.8, le moteur ne signale que ce qui a déjà été dessiné. */
+    static unsigned char tuile[256 * 256 * 4];
+    mt_doc_visible_area(d, 0, 0, 12000, 12000);
+    mt_doc_paint(d, tuile, 256, 256, 0, 0, 6000, 6000);
+    inval = 0;
     mt_doc_command(d, ".uno:StyleApply", "{\"Style\":{\"type\":\"string\",\"value\":\"Heading 1\"},\"FamilyName\":{\"type\":\"string\",\"value\":\"ParagraphStyles\"}}");
     tape(d, "Bonjour Plume");
     mt_doc_key(d, 1, 13, 1280); mt_doc_key(d, 0, 13, 1280);
