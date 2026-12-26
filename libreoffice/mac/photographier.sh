@@ -20,7 +20,7 @@ touches 'key code 53'
 "$bin" --calc & sleep 6; photo tableur
 "$bin" --impress & sleep 6; photo presentation
 pkill -x soffice; sleep 3
-defaults write app.plume.suite plume.theme sauge; open -a "$app" /tmp/Jardin.docx; sleep 9; photo sauge
+defaults write app.plume.suite plume.theme sauge; PLUME_ARBRE=1 "$bin" /tmp/Jardin.docx > /tmp/arbre.log 2>&1 & sleep 11; photo sauge; grep -o "ARBRE.*" /tmp/arbre.log | head -60
 pkill -x soffice; sleep 3
 defaults write app.plume.suite plume.theme nuit; "$bin" & sleep 9; photo nuit
 grep -v Fontconfig /tmp/plume.log | head -20

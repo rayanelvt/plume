@@ -89,6 +89,15 @@ def barre(module, voulu):
     print("barre", module, ":", len(visibles), "boutons")
 for m, v in BARRES.items(): barre(m, v)
 
+# Barre du bas : l'essentiel. La langue, le style de page… restent dans les menus.
+for m, retires in {"swriter": "StateAccessibilityCheck PageStyleName LanguageStatus InsertMode SelectionMode Signature Size ViewLayout",
+                   "scalc": "PageStyleName LanguageStatus InsertMode SelectionMode StatusSelectionModeExt Signature",
+                   "simpress": "PageStyleName LanguageStatus Signature Size Context"}.items():
+    f = f"{cfg}/soffice.cfg/modules/{m}/statusbar/statusbar.xml"
+    s = open(f, encoding="utf-8").read()
+    for r in retires.split(): s = re.sub(rf'\s*<statusbar:statusbaritem xlink:href="\.uno:{r}"[^>]*/>', "", s)
+    open(f, "w", encoding="utf-8").write(s)
+
 # --- Réglages d'origine -----------------------------------------------------
 def prop(n, t, v): return f'<prop oor:name="{n}" oor:type="xs:{t}"><value>{v}</value></prop>'
 def composant(paquet, nom, corps): return f'<oor:component-data oor:package="org.openoffice.{paquet}" oor:name="{nom}">{corps}</oor:component-data>'

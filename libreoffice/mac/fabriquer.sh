@@ -18,7 +18,7 @@ ls "$P/Resources/registry" | grep -i fr
 hdiutil attach -quiet -nobrowse -mountpoint "$T/sdk" "$T/LibreOffice_${V}_MacOS_${A}_sdk.dmg"
 hdiutil detach -quiet "$T/lo"; hdiutil detach -quiet "$T/fr"
 # Barre d'outils, thèmes et accueil.
-K=$(dirname "$(find "$T/sdk" -maxdepth 3 -type d -name include | head -1)")
+K=$(find "$T/sdk" -path "*/cppuhelper/implbase.hxx" | head -1); K=${K%/include/*}; echo "sdk : $K"
 types=$(find "$P/Resources" \( -name types.rdb -o -name offapi.rdb -o -path '*types*' -name '*.rdb' \)); echo "types : $types"
 DYLD_LIBRARY_PATH="$P/Frameworks" "$K/bin/cppumaker" -Gc -O "$T/inc" $types
 cible=$(uname -m)-apple-macos14.0

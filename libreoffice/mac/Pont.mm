@@ -5,6 +5,7 @@
 #include <map>
 #include <cppuhelper/implbase.hxx>
 #include <com/sun/star/awt/XSystemDependentWindowPeer.hpp>
+#include <com/sun/star/awt/XVclContainer.hpp>
 #include <com/sun/star/awt/XWindow.hpp>
 #include <com/sun/star/beans/PropertyValue.hpp>
 #include <com/sun/star/container/XNameAccess.hpp>
@@ -63,6 +64,15 @@ static void envoie(const uno::Reference<frame::XFrame> &f, NSString *uno) {
         auto d = p->queryDispatch(u, OUString("_self"), 0);
         if (d.is()) d->dispatch(u, {}); else NSBeep();
     } catch (const uno::Exception &e) { NSLog(@"Plume : %@", versNS(e.Message)); }
+}
+
+/// Pour la mise au point : PLUME_ARBRE=1 décrit les zones de la fenêtre.
+static void arbre(const uno::Reference<awt::XWindow> &w, int n) {
+    if (!w.is() || n > 5) return;
+    awt::Rectangle r = w->getPosSize();
+    NSLog(@"ARBRE %*s %d,%d %dx%d", n * 2, "", r.X, r.Y, r.Width, r.Height);
+    uno::Reference<awt::XVclContainer> k(w, uno::UNO_QUERY);
+    if (k.is()) for (const auto &e : k->getWindows()) arbre(e, n + 1);
 }
 
 // MARK: Thèmes
@@ -397,6 +407,9 @@ __attribute__((constructor)) static void demarre(void) {
         remplace(@selector(underPageBackgroundColor), @"plan");
         remplace(@selector(controlAccentColor), @"accent");
         remplace(@selector(selectedTextBackgroundColor), @"choix");
+        if (getenv("PLUME_ARBRE")) [NSTimer scheduledTimerWithTimeInterval:9 repeats:NO block:^(NSTimer *x) {
+            for (Fenetre *f in suivies.objectEnumerator) { NSLog(@"ARBRE fenêtre %@ contenu %@", f.module, NSStringFromRect(f.fenetre.contentView.frame)); try { arbre(f->cadre->getContainerWindow(), 0); } catch (const uno::Exception &) {} }
+        }];
         [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidFinishLaunchingNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
             [Pont applique];
             NSTimer *t = [NSTimer timerWithTimeInterval:0.3 repeats:YES block:^(NSTimer *x) { examine(); }];
