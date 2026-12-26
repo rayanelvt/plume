@@ -8,6 +8,8 @@ ICI = os.path.dirname(os.path.abspath(__file__))
 part, lucide = sys.argv[1:3]
 clair, sombre = (sys.argv[3:] + ["sukapura_svg", "sukapura_dark_svg"][len(sys.argv) - 3:])[:2]
 cfg = os.path.join(part, "config")
+# Sur Mac, la barre principale est celle d'Apple (mac/Pont.mm).
+barre_mac = os.path.isdir(os.path.join(part, "..", "MacOS"))
 
 # --- Icônes -----------------------------------------------------------------
 table = {}
@@ -92,7 +94,7 @@ def prop(n, t, v): return f'<prop oor:name="{n}" oor:type="xs:{t}"><value>{v}</v
 def composant(paquet, nom, corps): return f'<oor:component-data oor:package="org.openoffice.{paquet}" oor:name="{nom}">{corps}</oor:component-data>'
 def etat(nom, visible): return (f'<node oor:name="private:resource/toolbar/{nom}" oor:op="fuse">{prop("Visible", "boolean", str(visible).lower())}</node>')
 fenetres = "".join(
-    composant("Office.UI", f"{a}WindowState", '<node oor:name="UIElements"><node oor:name="States">' + etat("textobjectbar", False) + etat(dessinbar, False) + "</node></node>")
+    composant("Office.UI", f"{a}WindowState", '<node oor:name="UIElements"><node oor:name="States">' + etat("standardbar", not barre_mac) + etat("textobjectbar", False) + etat(dessinbar, False) + "</node></node>")
     for a, dessinbar in (("Writer", "drawbar"), ("Calc", "drawbar"), ("Impress", "toolbar")))
 commun = composant("Office", "Common",
     '<node oor:name="Misc">' + prop("FirstRun", "boolean", "false") + prop("ShowTipOfTheDay", "boolean", "false")
@@ -114,3 +116,13 @@ open(f"{part}/registry/zz-moderne.xcd", "w", encoding="utf-8").write(
     'xmlns:oor="http://openoffice.org/2001/registry">'
     + "".join(f'<dependency file="{d}"/>' for d in ("main", "writer", "calc", "impress")) + produit + commun + writer + impress + vues + fenetres + "</oor:data>\n")
 print("réglages écrits")
+
+# --- Vignettes des modèles pour l'accueil -----------------------------------
+import glob
+if barre_mac:
+    os.makedirs(f"{part}/plume/modeles", exist_ok=True)
+    for f in glob.glob(f"{part}/template/common/presnt/*.otp"):
+        with zipfile.ZipFile(f) as z:
+            if "Thumbnails/thumbnail.png" in z.namelist():
+                open(f"{part}/plume/modeles/{os.path.basename(f)[:-4]}.png", "wb").write(z.read("Thumbnails/thumbnail.png"))
+    print("modèles :", len(os.listdir(f"{part}/plume/modeles")))

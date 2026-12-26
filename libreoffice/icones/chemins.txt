@@ -8,3 +8,6 @@ sliders-horizontal: sfx2/res/symphony/sidebar-property-large 24
 swatch-book: sfx2/res/symphony/sidebar-style-large 24
 layout-template: sfx2/res/symphony/sidebar-template-large 24
 blend: sfx2/res/symphony/sidebar-transition-large 24
+download: res/savemodified_large 24
+download: res/savemodified_small 16
+download: res/savemodified_extralarge 32

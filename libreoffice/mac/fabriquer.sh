@@ -6,7 +6,7 @@ V=${VERSION:-26.8.4}; A=$(uname -m); [ "$A" = arm64 ] && A=aarch64 || A=x86-64
 D=https://download.documentfoundation.org/libreoffice/stable/$V/mac/${A/x86-64/x86_64}
 T=$(mktemp -d); mkdir -p build; rm -rf build/Plume.app
 prend() { curl -fsSL --retry 3 -o "$T/$1" "$D/$1"; echo "$(curl -fsSL "$D/$1.sha256" | cut -d' ' -f1)  $T/$1" | shasum -a 256 -c -; }
-prend "LibreOffice_${V}_MacOS_$A.dmg" & a=$!; prend "LibreOffice_${V}_MacOS_${A}_langpack_fr.dmg" & b=$!; wait $a; wait $b
+prend "LibreOffice_${V}_MacOS_$A.dmg" & a=$!; prend "LibreOffice_${V}_MacOS_${A}_langpack_fr.dmg" & b=$!; prend "LibreOffice_${V}_MacOS_${A}_sdk.dmg" & c=$!; wait $a; wait $b; wait $c
 hdiutil attach -quiet -nobrowse -mountpoint "$T/lo" "$T/LibreOffice_${V}_MacOS_$A.dmg"
 hdiutil attach -quiet -nobrowse -mountpoint "$T/fr" "$T/LibreOffice_${V}_MacOS_${A}_langpack_fr.dmg"
 ditto "$T/lo/LibreOffice.app" build/Plume.app
@@ -15,7 +15,18 @@ tarball=$(find "$T/fr" -name 'tarball.tar*' | head -1); echo "français : $tarba
 # L'archive commence par « Contents/ ».
 tar -xf "$tarball" -C build/Plume.app; touch "$P/Resources/extensions"
 ls "$P/Resources/registry" | grep -i fr
+hdiutil attach -quiet -nobrowse -mountpoint "$T/sdk" "$T/LibreOffice_${V}_MacOS_${A}_sdk.dmg"
 hdiutil detach -quiet "$T/lo"; hdiutil detach -quiet "$T/fr"
+# Barre d'outils, thèmes et accueil.
+K=$(dirname "$(find "$T/sdk" -maxdepth 3 -type d -name include | head -1)")
+types=$(find "$P/Resources" \( -name types.rdb -o -name offapi.rdb -o -path '*types*' -name '*.rdb' \)); echo "types : $types"
+DYLD_LIBRARY_PATH="$P/Frameworks" "$K/bin/cppumaker" -Gc -O "$T/inc" $types
+cible=$(uname -m)-apple-macos14.0
+clang++ -c -std=c++20 -O2 -fobjc-arc -target "$cible" -DUNX -DMACOSX -DCPPU_ENV=gcc3 -I"$K/include" -I"$T/inc" -Imac -o "$T/Pont.o" mac/Pont.mm
+swiftc -O -target "$cible" -parse-as-library -emit-library -module-name PlumeVues -import-objc-header mac/Pont.h mac/Vues.swift "$T/Pont.o" -lc++ \
+  -Xlinker -undefined -Xlinker dynamic_lookup -Xlinker -install_name -Xlinker @executable_path/../Frameworks/libplume.dylib -o "$P/Frameworks/libplume.dylib"
+hdiutil detach -quiet "$T/sdk"
+
 npm pack --silent --pack-destination "$T" lucide-static@1.96.0 > /dev/null; tar -xzf "$T"/lucide-static-*.tgz -C "$T"
 python3 moderniser.py "$P/Resources" "$T/package/icons"
 cp "$T/package/LICENSE" "$P/Resources/LICENSE-icones-Lucide.txt"
@@ -25,11 +36,11 @@ b=/usr/libexec/PlistBuddy
 $b -c "Set :CFBundleIdentifier app.plume.suite" -c "Set :CFBundleName Plume" "$P/Info.plist"
 $b -c "Add :CFBundleDisplayName string Plume" "$P/Info.plist" 2>/dev/null || $b -c "Set :CFBundleDisplayName Plume" "$P/Info.plist"
 $b -c "Delete :CFBundleIconName" "$P/Info.plist" 2>/dev/null || true
+$b -c "Set :LSMinimumSystemVersion 14.0" "$P/Info.plist"
 $b -c "Set :CFBundleIconFile Plume" "$P/Info.plist"; cp ../Resources/Plume.icns "$P/Resources/"
 grep -n UserInstallation "$P/Resources/bootstraprc"
 sed -i '' 's#^UserInstallation=.*#UserInstallation=$SYSUSERCONFIG/Plume#' "$P/Resources/bootstraprc"
 
-clang -O2 -fobjc-arc -dynamiclib -mmacosx-version-min=11.0 -framework AppKit -install_name @executable_path/../Frameworks/libplume.dylib -o "$P/Frameworks/libplume.dylib" mac/fenetres.m
 otool -l "$P/MacOS/soffice" | grep -A4 -E "LC_BUILD_VERSION" || true
 python3 mac/ajoute_dylib.py "$P/MacOS/soffice" @executable_path/../Frameworks/libplume.dylib
 rm -rf "$P/PlugIns" "$P/_CodeSignature"

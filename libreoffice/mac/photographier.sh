@@ -1,6 +1,6 @@
 #!/bin/bash
 # Ouvre l'app et recopie des captures dans le journal (GitHub Actions).
-cd "$(dirname "$0")/.."; mkdir -p captures; app=$PWD/build/Plume.app
+cd "$(dirname "$0")/.."; mkdir -p captures; app=$PWD/build/Plume.app; bin=$app/Contents/MacOS/soffice
 photo() {
   screencapture -x "captures/$1.png"
   sips -s format jpeg -s formatOptions 80 -Z 1920 "captures/$1.png" --out "captures/$1.jpg" > /dev/null
@@ -8,12 +8,27 @@ photo() {
   pgrep -x soffice > /dev/null || echo "Plume s'est arrêtée avant : $1"
 }
 touches() { osascript -e "tell application \"System Events\" to $1" || echo "(clavier simulé refusé)"; }
+clic() { osascript -e "tell application \"System Events\" to tell process \"soffice\" to click $1" 2>&1 | head -2; }
 defaults write app.plume.suite AppleLanguages -array fr-FR
 cp ../Tests/exemple.fodt /tmp/Jardin.fodt
-"$app/Contents/MacOS/soffice" --headless --convert-to docx --outdir /tmp /tmp/Jardin.fodt 2>&1 | tail -3
-open -a "$app" /tmp/Jardin.docx; sleep 14; photo texte
-touches 'keystroke "Bonjour, "'; sleep 2; photo saisie
-"$app/Contents/MacOS/soffice" --calc & sleep 8; photo tableur
-"$app/Contents/MacOS/soffice" --impress & sleep 8; photo presentation
-cp ~/Library/Logs/DiagnosticReports/soffice* captures/ 2>/dev/null && head -c 5000 captures/soffice*.ips
+"$bin" --headless --convert-to docx --outdir /tmp /tmp/Jardin.fodt 2>&1 | tail -1
+"$bin" > /tmp/plume.log 2>&1 & sleep 13; photo accueil
+"$bin" /tmp/Jardin.docx & sleep 6; photo texte
+touches 'keystroke "Bonjour, "'; sleep 1
+clic '(first button of toolbar 1 of window 1 whose description is "Thème")'; sleep 2; photo themes
+touches 'key code 53'
+"$bin" --calc & sleep 6; photo tableur
+"$bin" --impress & sleep 6; photo presentation
+pkill -x soffice; sleep 3
+defaults write app.plume.suite plume.theme sauge; open -a "$app" /tmp/Jardin.docx; sleep 9; photo sauge
+pkill -x soffice; sleep 3
+defaults write app.plume.suite plume.theme nuit; "$bin" & sleep 9; photo nuit
+grep -v Fontconfig /tmp/plume.log | head -20
+cp ~/Library/Logs/DiagnosticReports/soffice* captures/ 2>/dev/null && for f in captures/soffice*.ips; do echo "PLANTAGE $f"; python3 -I - "$f" <<'P'
+import json,sys
+j=json.loads(open(sys.argv[1]).read().split("\n",1)[1]); print(j.get("exception"),j.get("asi"))
+t=j["threads"][j.get("faultingThread",0)]
+for f in t["frames"][:22]: print(" ",j["usedImages"][f["imageIndex"]].get("name"),f.get("symbol"))
+P
+done
 exit 0
