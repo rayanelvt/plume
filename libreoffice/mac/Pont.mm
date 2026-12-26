@@ -25,8 +25,11 @@
 #include <com/sun/star/ui/XModuleUIConfigurationManagerSupplier.hpp>
 #include <com/sun/star/ui/XUIConfigurationManager.hpp>
 #include <com/sun/star/ui/XUIConfigurationPersistence.hpp>
-#include <cppuhelper/implbase.hxx>
-#include <rtl/ref.hxx>
+#include <com/sun/star/container/XIndexAccess.hpp>
+#include <com/sun/star/frame/XController.hpp>
+#include <com/sun/star/frame/XModel.hpp>
+#include <com/sun/star/text/XTextRange.hpp>
+#include <atomic>
 #include <com/sun/star/frame/XModuleManager.hpp>
 #include <com/sun/star/lang/SystemDependent.hpp>
 #include <com/sun/star/lang/XMultiComponentFactory.hpp>
@@ -82,7 +85,17 @@ static void envoie(const uno::Reference<frame::XFrame> &f, NSString *uno) {
 // MARK: Barres d'outils
 
 /// Répond « disponible ? cochée ? » pour une commande.
-struct Etat : cppu::WeakImplHelper<frame::XStatusListener> {
+struct Etat : frame::XStatusListener {
+    std::atomic<int> n{0};
+    virtual ~Etat() {}
+    uno::Any SAL_CALL queryInterface(const uno::Type &t) override {
+        if (t == cppu::UnoType<frame::XStatusListener>::get()) return uno::Any(uno::Reference<frame::XStatusListener>(this));
+        if (t == cppu::UnoType<lang::XEventListener>::get()) return uno::Any(uno::Reference<lang::XEventListener>(this));
+        if (t == cppu::UnoType<uno::XInterface>::get()) return uno::Any(uno::Reference<uno::XInterface>(static_cast<uno::XInterface *>(static_cast<frame::XStatusListener *>(this))));
+        return {};
+    }
+    void SAL_CALL acquire() noexcept override { ++n; }
+    void SAL_CALL release() noexcept override { if (!--n) delete this; }
     bool recu = false, dispo = false, coche = false;
     void SAL_CALL statusChanged(const frame::FeatureStateEvent &e) override {
         recu = true; dispo = e.IsEnabled;
@@ -90,15 +103,16 @@ struct Etat : cppu::WeakImplHelper<frame::XStatusListener> {
     }
     void SAL_CALL disposing(const lang::EventObject &) override {}
 };
-static rtl::Reference<Etat> etat(const uno::Reference<frame::XFrame> &f, NSString *uno) {
-    rtl::Reference<Etat> e(new Etat);
+struct Reponse { bool dispo, coche; };
+static Reponse etat(const uno::Reference<frame::XFrame> &f, NSString *uno) {
+    Etat *e = new Etat; uno::Reference<frame::XStatusListener> l(e); // l le garde en vie
     try {
         uno::Reference<frame::XDispatchProvider> p(f, uno::UNO_QUERY);
         util::URL u = adresse(versUno(uno));
         auto d = p.is() ? p->queryDispatch(u, OUString("_self"), 0) : uno::Reference<frame::XDispatch>();
-        if (d.is()) { uno::Reference<frame::XStatusListener> l(e.get()); d->addStatusListener(l, u); d->removeStatusListener(l, u); if (!e->recu) e->dispo = true; }
+        if (d.is()) { d->addStatusListener(l, u); d->removeStatusListener(l, u); if (!e->recu) e->dispo = true; }
     } catch (const uno::Exception &) {}
-    return e;
+    return {e->dispo, e->coche};
 }
 
 /// Les boutons de chaque application, écrits par moderniser.py.
@@ -256,6 +270,7 @@ static void garde(void) {
 + (NSView *)accueil;
 + (NSViewController *)palette;
 + (NSViewController *)personnaliser;
++ (NSViewController *)surligneur;
 @end
 
 @interface Degrade : NSView
@@ -286,6 +301,7 @@ static void garde(void) {
 @property (strong) NSView *accueil;
 @property (strong) Degrade *degrade;
 @property (strong) NSPopover *bulle;
+@property (strong) id oreille; // le feutre en main : chaque sélection à la souris est surlignée
 @end
 
 /// Fichiers demandés par le Finder et pas encore à l'écran. Gardés hors du processus : LibreOffice peut se relancer au premier démarrage.
@@ -311,6 +327,7 @@ static __weak Fenetre *cible; // la fenêtre dont on compose la barre
 - (NSArray<NSToolbarItemIdentifier> *)elements {
     if ([self.module hasSuffix:@"StartModule"]) return @[NSToolbarFlexibleSpaceItemIdentifier, @"theme"];
     NSArray *fin = @[@"theme", @"panneau"];
+    if ([self.module hasSuffix:@"TextDocument"]) fin = [@[@"feutre"] arrayByAddingObjectsFromArray:fin];
     if (boutonsDe(self.module)) fin = [([self aGroupe:@"Insérer"] ? @[@"inserer", @"plus"] : @[@"plus"]) arrayByAddingObjectsFromArray:fin];
     return [@[NSToolbarFlexibleSpaceItemIdentifier] arrayByAddingObjectsFromArray:fin];
 }
@@ -321,7 +338,7 @@ static __weak Fenetre *cible; // la fenêtre dont on compose la barre
 static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSystemSymbolName:n accessibilityDescription:d] ?: [NSImage new]; }
 
 - (NSToolbarItem *)toolbar:(NSToolbar *)t itemForItemIdentifier:(NSToolbarItemIdentifier)i willBeInsertedIntoToolbar:(BOOL)b {
-    NSDictionary *d = @{@"theme": @[@"Thème", @"paintpalette"], @"panneau": @[@"Panneau de réglages", @"sidebar.right"], @"inserer": @[@"Insérer", @"plus"], @"plus": @[@"Plus d'outils", @"ellipsis"]}[i];
+    NSDictionary *d = @{@"theme": @[@"Thème", @"paintpalette"], @"panneau": @[@"Panneau de réglages", @"sidebar.right"], @"inserer": @[@"Insérer", @"plus"], @"plus": @[@"Plus d'outils", @"ellipsis"], @"feutre": @[@"Surligneur", @"highlighter"]}[i];
     if (!d) return nil;
     NSToolbarItem *x;
     if ([i isEqual:@"inserer"] || [i isEqual:@"plus"]) {
@@ -331,7 +348,7 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
         x = m;
     } else {
         x = [[NSToolbarItem alloc] initWithItemIdentifier:i];
-        x.target = self; x.action = [i isEqual:@"theme"] ? @selector(palette:) : @selector(panneau:);
+        x.target = self; x.action = [i isEqual:@"theme"] ? @selector(palette:) : [i isEqual:@"feutre"] ? @selector(surligneur:) : @selector(panneau:);
     }
     x.label = x.toolTip = d[0];
     x.image = symbole(d[1], x.label);
@@ -366,13 +383,54 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
         NSMenuItem *x = [menu addItemWithTitle:b[@"nom"] action:@selector(lance:) keyEquivalent:@""];
         x.target = self; x.representedObject = uno; x.image = icone(b[@"cmd"]);
         auto e = etat(cadre, uno);
-        x.enabled = e->dispo; x.state = e->coche ? NSControlStateValueOn : NSControlStateValueOff;
+        x.enabled = e.dispo; x.state = e.coche ? NSControlStateValueOn : NSControlStateValueOff;
     }
 }
 - (void)lance:(NSMenuItem *)x {
     NSString *u = x.representedObject;
     dispatch_async(dispatch_get_main_queue(), ^{ envoie(self->cadre, u); }); // une fois le menu refermé
 }
+- (void)surligneur:(id)x {
+    if (self.bulle.shown) return [self.bulle close];
+    cible = self; [self montre:[NSClassFromString(@"PlumeVues") surligneur] sous:@"feutre"];
+}
+/// Peint la sélection. -1 efface. Faux si rien n'est sélectionné.
+- (BOOL)peint:(int)couleur {
+    BOOL fait = NO;
+    try {
+        auto k = cadre->getController();
+        auto m = k.is() ? k->getModel() : uno::Reference<frame::XModel>();
+        if (!m.is()) return NO;
+        uno::Reference<uno::XInterface> s = m->getCurrentSelection();
+        auto pose = [&](const uno::Reference<beans::XPropertySet> &p) {
+            sal_Int32 autre = -1;
+            try { p->getPropertyValue(OUString("CharHighlight")) >>= autre; if (autre != -1) p->setPropertyValue(OUString("CharHighlight"), uno::Any(sal_Int32(-1))); } catch (const uno::Exception &) {} // surlignage venu de Word : il cacherait le nôtre
+            p->setPropertyValue(OUString("CharBackColor"), uno::Any(sal_Int32(couleur))); fait = YES;
+        };
+        uno::Reference<container::XIndexAccess> l(s, uno::UNO_QUERY);
+        if (l.is()) for (sal_Int32 i = 0; i < l->getCount(); i++) {
+            uno::Reference<text::XTextRange> t; l->getByIndex(i) >>= t;
+            uno::Reference<beans::XPropertySet> p(t, uno::UNO_QUERY);
+            if (p.is() && !t->getString().isEmpty()) pose(p);
+        }
+        else { uno::Reference<beans::XPropertySet> p(s, uno::UNO_QUERY); if (p.is()) pose(p); } // cellules d'un tableau
+    } catch (const uno::Exception &e) { NSLog(@"Plume, surligneur : %@", versNS(e.Message)); }
+    return fait;
+}
+- (void)enMain:(BOOL)oui {
+    if (oui == (self.oreille != nil)) return;
+    if (oui) {
+        __weak Fenetre *moi = self;
+        self.oreille = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseUp | NSEventMaskKeyDown handler:^NSEvent *(NSEvent *e) {
+            if (e.window != moi.fenetre) return e;
+            if (e.type == NSEventTypeKeyDown) { if (e.keyCode == 53) { [moi enMain:NO]; return nil; } return e; }
+            dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 12), dispatch_get_main_queue(), ^{ [moi peint:Pont.feutre]; });
+            return e;
+        }];
+    } else { [NSEvent removeMonitor:self.oreille]; self.oreille = nil; }
+    for (NSToolbarItem *x in self.fenetre.toolbar.items) if ([x.itemIdentifier isEqual:@"feutre"]) x.image = symbole(oui ? @"pencil.tip.crop.circle.fill" : @"highlighter", x.label);
+}
+- (void)dealloc { if (_oreille) [NSEvent removeMonitor:_oreille]; }
 - (void)personnalise:(id)x { dispatch_async(dispatch_get_main_queue(), ^{ cible = self; [self montre:[NSClassFromString(@"PlumeVues") personnaliser] sous:@"plus"]; }); }
 - (void)montre:(NSViewController *)v sous:(NSString *)i {
     [self.bulle close];
@@ -545,6 +603,11 @@ static Fenetre *devant(void) { return cible ?: [suivies objectForKey:NSApp.mainW
     return r;
 }
 + (void)montre:(NSDictionary<NSString *, NSNumber *> *)voulu { NSString *m = devant().module; if (m) affiches(m, voulu); }
++ (int)feutre { NSNumber *n = [NSUserDefaults.standardUserDefaults objectForKey:@"plume.feutre"]; return n ? n.intValue : 0xFDE661; }
++ (void)setFeutre:(int)k { [NSUserDefaults.standardUserDefaults setInteger:k forKey:@"plume.feutre"]; }
++ (BOOL)surligne:(int)k { return [devant() peint:k]; }
++ (BOOL)enMain { return devant().oreille != nil; }
++ (void)setEnMain:(BOOL)oui { [devant() enMain:oui]; }
 + (void)commande:(NSString *)uno {
     Fenetre *x = [suivies objectForKey:NSApp.keyWindow] ?: suivies.objectEnumerator.nextObject;
     if (x) envoie(x->cadre, uno);
@@ -592,7 +655,7 @@ void PlumeDessin(void); // Dessin.mm
 __attribute__((constructor)) static void demarre(void) {
     @autoreleasepool {
         // Conversions en arrière-plan : aucune fenêtre à habiller.
-        for (NSString *a in NSProcessInfo.processInfo.arguments) if ([a containsString:@"headless"] || [a containsString:@"convert-to"]) return;
+        for (NSString *a in NSProcessInfo.processInfo.arguments) if ([a containsString:@"headless"] || [a containsString:@"convert-to"]) { if (getenv("PLUME_DESSIN")) PlumeDessin(); return; } // PLUME_DESSIN : pour vérifier le PDF
         if (getenv("PLUME_SANS")) return; // comparer avec LibreOffice seul
         PlumeDessin();
         suivies = [NSMapTable weakToStrongObjectsMapTable];

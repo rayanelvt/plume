@@ -19,4 +19,5 @@ grep -i "plume" /tmp/a1.log | grep -v ARBRE | tail -8; sed -n "/^PILE/,/^FINPILE
 quitte; open -a "$app" /tmp/Jardin.docx; sleep 9; taille; photo relance
 bouton "Thème"; photo themes; touches 'key code 53'
 "$bin" --calc & sleep 6; taille; photo tableur; bouton "Plus d'outils"; photo tableur_menu; touches 'key code 53'
+. mac/feutre.sh
 for t in creme cerisier matcha cafe foret; do quitte; defaults write app.plume.suite plume.theme $t; open -a "$app" $([ $t = matcha ] || echo /tmp/Jardin.docx); sleep 9; taille; photo t_$t; done

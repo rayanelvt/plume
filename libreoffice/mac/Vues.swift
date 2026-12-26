@@ -6,6 +6,7 @@ import SwiftUI
     @objc static func accueil() -> NSView { NSHostingView(rootView: Accueil()) }
     @objc static func palette() -> NSViewController { bulle(Palette().padding(18)) }
     @objc static func personnaliser() -> NSViewController { bulle(Atelier()) }
+    @objc static func surligneur() -> NSViewController { bulle(Feutre().padding(18)) }
     private static func bulle(_ v: some View) -> NSViewController {
         let c = NSHostingController(rootView: v)
         c.sizingOptions = .preferredContentSize
@@ -162,6 +163,102 @@ private struct Atelier: View {
             change[outils[i].id] = NSNumber(value: outils[i].visible)
         }
         if !change.isEmpty { Pont.montre(change) }
+    }
+}
+
+/// Le surligneur : une forme, une épaisseur, une couleur. Mêmes proportions que mac/Dessin.mm.
+private struct Feutre: View {
+    private static let formes = ["Rond", "Droit", "Bas du texte", "Souligné", "Vague"]
+    private static let epaisseurs = ["Fin", "Moyen", "Large"]
+    private static let couleurs: [(String, Int)] = [("Jaune", 0xFFE66D), ("Pêche", 0xFFCBA4), ("Corail", 0xFFB3AB), ("Rose", 0xFFBEDC), ("Lilas", 0xDEC8FF), ("Ciel", 0xB4DCFF), ("Menthe", 0xB2ECDC), ("Pomme", 0xCDEFA0), ("Sable", 0xE9DCC3), ("Gris", 0xDADDE3)]
+    @ObservedObject private var ambiance = Ambiance.seule
+    @State private var forme = 0
+    @State private var epaisseur = 1
+    @State private var couleur = 0xFFE66D
+    @State private var teinte = 0.14
+    @State private var enMain = Pont.enMain
+    private var code: Int { (couleur & 0xFCFCF0) | 0x010200 | (forme * 3 + epaisseur) }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Surligneur").font(.system(size: 15, weight: .semibold))
+            HStack(spacing: 8) {
+                ForEach(0..<5, id: \.self) { f in
+                    Button { forme = f; applique() } label: {
+                        VStack(spacing: 6) {
+                            Text("Abc").font(.system(size: 17, weight: .medium)).foregroundStyle(.black.opacity(0.85))
+                                .padding(.horizontal, 5).background(Trait(forme: f, epaisseur: epaisseur).fill(teint(couleur)))
+                                .frame(width: 58, height: 40).background(.white, in: .rect(cornerRadius: 10))
+                                .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(forme == f ? AnyShapeStyle(ambiance.theme.accent) : AnyShapeStyle(.primary.opacity(0.1)), lineWidth: forme == f ? 2 : 1))
+                            Text(Self.formes[f]).font(.system(size: 10)).foregroundStyle(forme == f ? .primary : .secondary).fixedSize()
+                        }
+                    }
+                    .buttonStyle(Souple()).accessibilityLabel(Self.formes[f]).accessibilityAddTraits(forme == f ? .isSelected : [])
+                }
+            }
+            Picker("Épaisseur", selection: Binding(get: { epaisseur }, set: { epaisseur = $0; applique() })) {
+                ForEach(0..<3, id: \.self) { Text(Self.epaisseurs[$0]).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden()
+            HStack(spacing: 0) {
+                ForEach(Self.couleurs, id: \.1) { nom, k in
+                    Button { couleur = k; applique() } label: {
+                        Circle().fill(teint(k)).overlay(Circle().strokeBorder(.primary.opacity(0.12))).frame(width: 22, height: 22).padding(3)
+                            .overlay(Circle().strokeBorder(ambiance.theme.accent, lineWidth: 2).opacity(couleur & 0xFCFCF0 == k & 0xFCFCF0 ? 1 : 0))
+                    }
+                    .buttonStyle(Souple()).help(nom).accessibilityLabel(nom).frame(maxWidth: .infinity)
+                }
+            }
+            HStack(spacing: 10) {
+                Text("Autre teinte").font(.system(size: 12)).foregroundStyle(.secondary)
+                Slider(value: $teinte, in: 0...1) { bouge in if !bouge { applique() } }
+                    .onChange(of: teinte) { couleur = Self.pastel(teinte) }
+                Circle().fill(teint(couleur)).overlay(Circle().strokeBorder(.primary.opacity(0.12))).frame(width: 20, height: 20)
+            }
+            Divider()
+            Toggle(isOn: Binding(get: { enMain }, set: { enMain = $0; Pont.feutre = Int32(code); Pont.enMain = $0 })) {
+                VStack(alignment: .leading, spacing: 1) {
+                    Text("Garder le feutre en main").font(.system(size: 13))
+                    Text("Glissez sur le texte pour surligner. Échap pour le poser.").font(.system(size: 11)).foregroundStyle(.secondary)
+                }
+                .frame(maxWidth: .infinity, alignment: .leading)
+            }
+            .toggleStyle(.switch).controlSize(.small)
+            Button { _ = Pont.surligne(-1) } label: { Label("Effacer le surlignage", systemImage: "eraser").font(.system(size: 13)) }.buttonStyle(.plain)
+        }
+        .frame(width: 330)
+        .tint(ambiance.theme.accent)
+        .onAppear {
+            let k = Int(Pont.feutre), c = k & 15
+            forme = min(c / 3, 4); epaisseur = c % 3
+            couleur = Self.couleurs.first { $0.1 & 0xFCFCF0 == k & 0xFCFCF0 }?.1 ?? k
+        }
+    }
+    /// Le choix sert tout de suite s'il y a du texte sélectionné, et reste pour la suite.
+    private func applique() { Pont.feutre = Int32(code); _ = Pont.surligne(Int32(code)) }
+    private func teint(_ k: Int) -> Color { Color(.sRGB, red: Double(k >> 16 & 255) / 255, green: Double(k >> 8 & 255) / 255, blue: Double(k & 255) / 255) }
+    private static func pastel(_ t: Double) -> Int {
+        let c = NSColor(colorSpace: .sRGB, hue: t, saturation: 0.34, brightness: 1, alpha: 1)
+        return Int(c.redComponent * 255) << 16 | Int(c.greenComponent * 255) << 8 | Int(c.blueComponent * 255)
+    }
+}
+
+private struct Trait: Shape {
+    let forme, epaisseur: Int
+    func path(in r: CGRect) -> Path {
+        let hauts: [[CGFloat]] = [[0.60, 0.80, 0.98], [0.60, 0.80, 1], [0.26, 0.38, 0.52], [0.07, 0.11, 0.17], [0.07, 0.10, 0.14]]
+        let h = r.height * hauts[forme][epaisseur]
+        if forme == 4 {
+            let y = r.maxY - h / 2 - 2
+            var p = Path()
+            for x in stride(from: r.minX, through: r.maxX, by: 1) {
+                let q = CGPoint(x: x, y: y + 1.2 * sin(x * 2 * .pi / 12))
+                if x == r.minX { p.move(to: q) } else { p.addLine(to: q) }
+            }
+            return p.strokedPath(StrokeStyle(lineWidth: h, lineCap: .round, lineJoin: .round))
+        }
+        let y = forme < 2 ? r.midY - h / 2 : r.maxY - r.height * (forme == 2 ? 0.07 : 0.03) - h
+        return Path(roundedRect: CGRect(x: r.minX, y: y, width: r.width, height: h), cornerRadius: forme == 1 ? 0 : min(h / 2, 6), style: .continuous)
     }
 }
 

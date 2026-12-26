@@ -22,6 +22,7 @@ CROCHETS = {
         "panneau": "__ZN4sfx27sidebar5Theme11UpdateThemeEv",
         "remplit": "__ZN12OutputDevice12SetFillColorERK5Color",
         "trace": "__ZN12OutputDevice12SetLineColorERK5Color",
+        "rectangle": "__ZN12OutputDevice8DrawRectERKN5tools9RectangleE",
         "ombre": "__ZNK3sdr7contact23ViewContactOfPageShadow40createViewIndependentPrimitive2DSequenceERN12drawinglayer11primitive2d31Primitive2DDecompositionVisitorE",
         "contour": "__ZNK3sdr7contact28ViewContactOfOuterPageBorder40createViewIndependentPrimitive2DSequenceERN12drawinglayer11primitive2d31Primitive2DDecompositionVisitorE",
         "filet": "__ZN12drawinglayer11primitive2d26PolygonHairlinePrimitive2DC1EN7basegfx10B2DPolygonERKNS2_6BColorE",
@@ -30,6 +31,7 @@ CROCHETS = {
         "rubrique": "__ZN22SvxIconChoiceCtrl_Impl10PaintEntryEP22SvxIconChoiceCtrlEntryRK5PointR12OutputDevice",
         "surBouton": "__ZNK13StyleSettings46GetDefaultActionButtonPressedRolloverTextColorEv",
     },
+    "libswlo.dylib": {"surligne": "__ZNK15SwTextPaintInfo13DrawBackBrushERK13SwLinePortion"},
     "libsdlo.dylib": {"vignette": "__ZN2sd11slidesorter4view5Theme16GetGradientColorENS2_17GradientColorTypeENS2_18GradientColorClassE"},
     "libsclo.dylib": {
         "entetes": "__ZN15ScHeaderControl5PaintER12OutputDeviceRKN5tools9RectangleE",

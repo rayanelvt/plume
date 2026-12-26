@@ -7,6 +7,7 @@
 #include <algorithm>
 #include <cmath>
 #include <cstdint>
+#include <vector>
 #include "crochets.h"
 
 NSColor *PlumeCouleur(NSString *cle); // Pont.mm
@@ -39,10 +40,11 @@ struct { Dessine dessine; Sait sait; void (*fichiers)(id, SEL, NSApplication *, 
     void (*remplit)(void *, const uint32_t *); void (*trace)(void *, const uint32_t *);
     void (*ombre)(void *, void *); void (*contour)(void *, void *); void *(*filet)(void *, void *, const double *);
     void (*branches)(void *, void *); void (*etapes)(void *, void *); void (*rubrique)(void *, void *, const void *, void *); const uint32_t *(*surBouton)(void *);
-    uint32_t (*vignette)(void *, int, int); void (*entetes)(void *, void *, const Rect *); void (*partage)(void *, void *, const Rect *); } avant;
+    uint32_t (*vignette)(void *, int, int); void (*entetes)(void *, void *, const Rect *); void (*partage)(void *, void *, const Rect *);
+    void (*rectangle)(void *, const Rect *); void (*surligne)(const void *, const void *); } avant;
 
 /// Ce que LibreOffice est en train de dessiner, quand la couleur en dépend.
-enum { RIEN, ENTETES, PARTAGE, OMBRE, CONTOUR, RUBRIQUE };
+enum { RIEN, ENTETES, PARTAGE, OMBRE, CONTOUR, RUBRIQUE, SURLIGNE };
 thread_local int lieu = RIEN;
 struct Lieu { int a = lieu; Lieu(int x) { lieu = x; } ~Lieu() { lieu = a; } };
 
@@ -335,7 +337,8 @@ uint32_t teinte(uint32_t k) {
     if (lieu == PARTAGE) return k ? 0xF5F5F7 : 0xC7C7CC;
     return std::max({r, v, b}) - std::min({r, v, b}) < 16 ? 0xF5F5F7 : 0xDCE9FB; // en-têtes : au repos, choisis
 }
-void remplit(void *o, const uint32_t *k) { uint32_t t = teinte(*k); avant.remplit(o, &t); }
+thread_local uint32_t encreFeutre = 0;
+void remplit(void *o, const uint32_t *k) { if (lieu == SURLIGNE) encreFeutre = *k; uint32_t t = teinte(*k); avant.remplit(o, &t); }
 void trace(void *o, const uint32_t *k) { uint32_t t = lieu == PARTAGE ? teinte(*k) : *k; avant.trace(o, &t); }
 void entetes(void *moi, void *o, const Rect *r) { Lieu l(ENTETES); avant.entetes(moi, o, r); }
 void partage(void *moi, void *o, const Rect *r) { Lieu l(PARTAGE); avant.partage(moi, o, r); }
@@ -357,6 +360,55 @@ uint32_t vignette(void *moi, int etat, int quoi) {
     if (sombre() || etat == 0) return avant.vignette(moi, etat, quoi);
     if (etat == 6) return quoi < 2 ? 0x9CC5F3 : avant.vignette(moi, etat, quoi);
     return etat == 3 ? 0xECECF0 : 0xD9E8FB;
+}
+
+// MARK: Le surligneur (Writer : à l'écran, à l'impression et en PDF)
+
+struct Pt { long x, y; };
+/// La forme et l'épaisseur sont écrites dans les derniers bits de la couleur (Pont.mm, `feutre`) : elles suivent le document, même en Word.
+/// Un surlignage venu d'ailleurs est peint au feutre rond.
+void surligne(const void *moi, const void *morceau) { Lieu l(SURLIGNE); encreFeutre = 0xFFFFFFFF; avant.surligne(moi, morceau); }
+void rectangle(void *o, const Rect *r) {
+    static auto poly = fonction<void (*)(void *, uint16_t, const Pt *, const void *)>("_ZN5tools7PolygonC1EtPK5PointPK9PolyFlags");
+    static auto fini = fonction<void (*)(void *)>("_ZN5tools7PolygonD1Ev");
+    static auto lisse = fonction<void (*)(void *, int)>("_ZN12OutputDevice15SetAntialiasingE17AntialiasingFlags");
+    uint32_t k = encreFeutre;
+    double L = r->g, T = r->h, R = r->d + 1, h = r->b - r->h + 1;
+    if (lieu != SURLIGNE || k >> 24 || k == 0xEDEDF0 || k == 0xC0C0C0 /* fond des champs */ || !poly || !fini || h < 4 || R <= L) return avant.rectangle(o, r);
+    int code = (k >> 16 & 3) == 1 && (k >> 8 & 3) == 2 ? k & 15 : 1, forme = std::min(code / 3, 4), e = code % 3;
+    static const double haut[5][3] = {{0.60, 0.80, 0.98}, {0.60, 0.80, 1.0}, {0.26, 0.38, 0.52}, {0.07, 0.11, 0.17}, {0.07, 0.10, 0.14}};
+    double H = h * haut[forme][e], bas = forme < 2 ? T + (h + H) / 2 : T + h * (forme == 2 ? 0.93 : 0.97), y = bas - H;
+    // Un mot en gras au milieu d'un passage est peint à part : pas de bout arrondi à la jonction.
+    static thread_local struct { void *o; double d; uint32_t k; } passe;
+    bool suite = passe.o == o && passe.k == k && std::abs(passe.d - L) <= std::max(2.0, h * 0.06);
+    passe = {o, R, k};
+    double bout = forme == 1 ? 0 : std::min(h * 0.2, H * 0.5); // les bouts débordent du texte, comme un vrai trait
+    std::vector<Pt> p;
+    auto met = [&](double a, double b) { p.push_back({std::lround(a), std::lround(b)}); };
+    if (forme == 4) {
+        double pas = h * 0.1, onde = h * 0.62, A = h * 0.045, c0 = bas - H / 2 - A;
+        int n = std::min(3000, std::max(2, (int)std::ceil((R - L) / pas)));
+        auto cy = [&](double x) { return c0 + A * std::sin(x * 2 * M_PI / onde); };
+        for (int i = 0; i <= n; i++) { double x = L + (R - L) * i / n; met(x, cy(x) - H / 2); }
+        for (int i = 1; i < 8; i++) { double a = M_PI * i / 8; met(R + H / 2 * std::sin(a), cy(R) - H / 2 * std::cos(a)); }
+        for (int i = n; i >= 0; i--) { double x = L + (R - L) * i / n; met(x, cy(x) + H / 2); }
+        if (!suite) for (int i = 1; i < 8; i++) { double a = M_PI * i / 8; met(L - H / 2 * std::sin(a), cy(L) + H / 2 * std::cos(a)); }
+    } else {
+        met(L, y); met(R, y);
+        auto cap = [&](double x, double s) { // pleine sur les côtés, douce aux coins
+            for (int i = 1; bout > 0 && i < 16; i++) {
+                double a = M_PI * i / 16, ca = std::cos(a), sa = std::sin(a);
+                met(x + s * bout * std::pow(sa, 0.75), y + H / 2 - s * H / 2 * std::copysign(std::pow(std::abs(ca), 0.75), ca));
+            }
+        };
+        cap(R, 1); met(R, bas); met(L, bas); if (!suite) cap(L, -1);
+    }
+    void *corps[4] = {};
+    poly(corps, (uint16_t)p.size(), p.data(), nullptr);
+    if (lisse) lisse(o, 1);
+    avant.polygone(o, corps);
+    if (lisse) lisse(o, 0);
+    fini(corps);
 }
 
 /// Fichiers ouverts depuis le Finder : on les note, car LibreOffice les perd à son tout premier lancement.
