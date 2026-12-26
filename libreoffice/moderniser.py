@@ -22,7 +22,7 @@ for l in open(f"{ICI}/icones/table.txt", encoding="utf-8"):
 def dessin(icone, taille, trait, couleur):
     s = open(f"{lucide}/{icone}.svg", encoding="utf-8").read()
     corps = re.search(r"<svg[^>]*>(.*)</svg>", s, re.S).group(1).strip()
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{taille}" height="{taille}" viewBox="0 0 24 24">'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{taille}" height="{taille}" viewBox="-1.2 -1.2 26.4 26.4">'
             f'<g fill="none" stroke="{couleur}" stroke-width="{trait}" stroke-linecap="round" stroke-linejoin="round">{corps}</g></svg>')
 
 # Les icônes que Lucide ne remplace pas : leurs couleurs vives passent aux gris des autres.
@@ -38,7 +38,7 @@ def sobre(chemin, svg, couleur):
 
 def petits(couleur):
     """Barre du bas : réglette de zoom et témoin d'enregistrement."""
-    sombre = couleur != "#3a3a3c"
+    sombre = couleur != "#48484a"
     svg = lambda t, c: f'<svg xmlns="http://www.w3.org/2000/svg" width="{t}" height="{t}" viewBox="0 0 {t} {t}">{c}</svg>'
     barre = f'fill="none" stroke="{"#aeaeb2" if sombre else "#6e6e73"}" stroke-width="1.3" stroke-linecap="round" stroke-linejoin="round"'
     return {"svx/res/slidezoombutton_10.svg": svg(15, f'<circle cx="7.5" cy="7.5" r="5.5" fill="{"#d1d1d6" if sombre else "#ffffff"}" stroke="{"#48484a" if sombre else "#c7c7cc"}"/>'),
@@ -56,13 +56,13 @@ def theme(nom, couleur):
         return print("thème absent :", nom)
     neuf, n = petits(couleur), 0
     for cmd, icone in table.items():
-        neuf[f"cmd/sc_{cmd}.svg"] = dessin(icone, 16, 1.7, couleur)
-        neuf[f"cmd/lc_{cmd}.svg"] = dessin(icone, 24, 1.6, couleur)
-        neuf[f"cmd/32/{cmd}.svg"] = dessin(icone, 32, 1.5, couleur)
+        neuf[f"cmd/sc_{cmd}.svg"] = dessin(icone, 16, 1.55, couleur)
+        neuf[f"cmd/lc_{cmd}.svg"] = dessin(icone, 24, 1.35, couleur)
+        neuf[f"cmd/32/{cmd}.svg"] = dessin(icone, 32, 1.25, couleur)
     for l in open(f"{ICI}/icones/chemins.txt", encoding="utf-8"):
         if ":" in l and not l.startswith("#"):
             icone, (f, t) = l.split(":")[0].strip(), l.split(":")[1].split()
-            neuf[f + ".svg"] = dessin(icone, int(t), 1.6 if int(t) < 48 else 1.1, couleur)
+            neuf[f + ".svg"] = dessin(icone, int(t), 1.4 if int(t) < 48 else 1.1, couleur)
     with zipfile.ZipFile(chemin) as a, zipfile.ZipFile(chemin + ".tmp", "w", zipfile.ZIP_DEFLATED) as b:
         for i in a.infolist():
             base = i.filename.rsplit("/", 1)[-1]
@@ -81,11 +81,22 @@ def theme(nom, couleur):
     os.replace(chemin + ".tmp", chemin)
     print(f"{nom} : {n} icônes")
 
-theme(clair, "#3a3a3c")
+theme(clair, "#48484a")
 theme(sombre, "#e5e5ea")
 
-# --- Barres du haut : même place, même ordre, moins de boutons montrés -----------
-# Ceux-ci sont masqués, pas retirés : clic droit sur la barre › Boutons visibles, et tout reste dans les menus.
+# --- Barres du haut : même place, même ordre, l'essentiel affiché ---------------
+# Trois niveaux : 0 essentiel (affiché), 1 confort, 2 complet (tout ce que LibreOffice montrait), 3 ce qu'il masquait déjà.
+# Rien n'est retiré : ce qui est masqué se retrouve dans les menus déroulants de la fenêtre (mac/Pont.mm lit barres.json).
+essentiel = {
+    "swriter/toolbar/standardbar": "Save Undo Redo FormatPaintbrush SearchDialog InsertTable InsertGraphic HyperlinkDialog InsertAnnotation",
+    "swriter/toolbar/textobjectbar": "StyleApply CharFontName FontHeight Bold Italic Underline Color CharBackColor StartPara CenterPara EndPara JustifyPara DefaultBullet DefaultNumbering LineSpacing",
+    "scalc/toolbar/standardbar": "Save Undo Redo FormatPaintbrush SearchDialog DataSort DataFilterAutoFilter InsertGraphic InsertObjectChart InsertAnnotation",
+    "scalc/toolbar/formatobjectbar": "CharFontName FontHeight Bold Italic Underline Color BackgroundColor AlignLeft AlignHorizontalCenter AlignRight WrapText ToggleMergeCells NumberFormatCurrency NumberFormatPercent SetBorderStyle",
+    "simpress/toolbar/standardbar": "Save Undo Redo FormatPaintbrush DisplayMode Presentation InsertTable InsertGraphic InsertObjectChart Text InsertDraw HyperlinkDialog",
+    "sdraw/toolbar/standardbar": "Save Undo Redo FormatPaintbrush GridVisible InsertGraphic Text ObjectAlign ObjectPosition FillShadow InsertDraw",
+    "smath/toolbar/standardbar": "Save Undo Redo",
+    "smath/toolbar/toolbar": "ZoomIn ZoomOut ZoomOptimal FormelCursor SymbolCatalogue",
+}
 masques = {
     "swriter/toolbar/standardbar": "PrintPreview ControlCodes InsertFieldCtrl CharmapControl InsertEndnote InsertBookmark InsertReferenceField TrackChangesBar Line BasicShapes",
     "swriter/toolbar/textobjectbar": "StyleUpdateByExample StyleNewByExample SuperScript SubScript SetOutline ParaspaceIncrease ParaspaceDecrease ParaLeftToRight ParaRightToLeft",
@@ -94,12 +105,42 @@ masques = {
     "simpress/toolbar/standardbar": "GridVisible GridUse CharmapControl FontworkGalleryFloater PresentationCurrentSlide",
     "sdraw/toolbar/standardbar": "ExportTo GridUse HelplinesMove CharmapControl FontworkGalleryFloater AdvancedMode ToggleObjectBezierMode GlueEditMode ExtrusionToggle",
 }
-for m, l in masques.items():
+services = {"swriter": "text.TextDocument", "scalc": "sheet.SpreadsheetDocument", "simpress": "presentation.PresentationDocument", "sdraw": "drawing.DrawingDocument", "smath": "formula.FormulaProperties"}
+noms = [l.rstrip("\n").split("|") for l in open(f"{ICI}/icones/barres.txt", encoding="utf-8") if "|" in l and l[0] != "#"]
+connus = {c: (g, n, alias or c) for g, c, n, alias in noms}
+barres = {}
+for m, l in essentiel.items():
     f = f"{cfg}/soffice.cfg/modules/{m}.xml"
-    s = open(f, encoding="utf-8").read(); k = 0
-    for b in l.split():
-        s, x = re.subn(rf'(<toolbar:toolbaritem xlink:href="\.uno:{b}")(?![^>]*toolbar:visible)', r'\1 toolbar:visible="false"', s); k += x
-    open(f, "w", encoding="utf-8").write(s); print(m, ":", k, "boutons masqués sur", len(l.split()))
+    s = open(f, encoding="utf-8").read(); app, _, barre = m.split("/"); liste = barres.setdefault("com.sun.star." + services[app], [])
+    def regle(x):
+        c = re.search(r'href="\.uno:(\w+)"', x.group(0)).group(1)
+        montre = 'toolbar:visible="false"' not in x.group(0)
+        if c not in connus:
+            assert not montre, f"{m} : {c} n'a pas de place dans les menus"
+            return x.group(0)
+        niveau = 0 if c in l.split() else 3 if not montre else 2 if c in masques.get(m, "").split() else 1
+        liste.append({"cmd": c, "nom": connus[c][1], "groupe": connus[c][0], "menu": connus[c][2], "barre": barre, "niveau": niveau})
+        t = re.sub(r'\s*toolbar:visible="[^"]*"', "", x.group(0))
+        return t if niveau == 0 else re.sub(r"\s*/>$", ' toolbar:visible="false"/>', t)
+    s = re.sub(r"<toolbar:toolbaritem\b[^>]*/>", regle, s)
+    vus = {b["cmd"] for b in liste}
+    assert not set(l.split()) - vus, f"{m} : introuvables {set(l.split()) - vus}"
+    open(f, "w", encoding="utf-8").write(s)
+ordre = list(dict.fromkeys(g for g, *_ in noms))
+for k, l in barres.items(): # une commande présente dans deux barres : on garde la plus en vue
+    vu = {}
+    for b in l:
+        if b["cmd"] not in vu or b["niveau"] < vu[b["cmd"]]["niveau"]: vu[b["cmd"]] = b
+    barres[k] = sorted(vu.values(), key=lambda b: ordre.index(b["groupe"]))
+    print(k, ":", sum(b["niveau"] == 0 for b in barres[k]), "boutons affichés,", sum(b["niveau"] > 0 for b in barres[k]), "dans les menus")
+import json
+os.makedirs(f"{part}/plume/icones", exist_ok=True)
+json.dump(barres, open(f"{part}/plume/barres.json", "w", encoding="utf-8"), ensure_ascii=False)
+sans = set()
+for b in {b["cmd"]: b for l in barres.values() for b in l}.values():
+    if i := table.get(b["cmd"].lower()): open(f"{part}/plume/icones/{b['cmd']}.svg", "w").write(dessin(i, 16, 1.5, "#000000"))
+    else: sans.add(b["cmd"])
+print("sans icône :", " ".join(sorted(sans)) or "aucun")
 
 # Resté en anglais dans la traduction française.
 f = f"{cfg}/soffice.cfg/svt/ui/querydialog.ui"

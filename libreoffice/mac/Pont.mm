@@ -14,12 +14,19 @@
 #include <com/sun/star/awt/XWindow.hpp>
 #include <com/sun/star/beans/PropertyValue.hpp>
 #include <com/sun/star/beans/XPropertySet.hpp>
+#include <com/sun/star/container/XIndexContainer.hpp>
 #include <com/sun/star/container/XNameAccess.hpp>
 #include <com/sun/star/frame/XComponentLoader.hpp>
 #include <com/sun/star/frame/XDispatchProvider.hpp>
 #include <com/sun/star/frame/XFrame.hpp>
 #include <com/sun/star/frame/XFramesSupplier.hpp>
 #include <com/sun/star/frame/XLayoutManager.hpp>
+#include <com/sun/star/frame/XStatusListener.hpp>
+#include <com/sun/star/ui/XModuleUIConfigurationManagerSupplier.hpp>
+#include <com/sun/star/ui/XUIConfigurationManager.hpp>
+#include <com/sun/star/ui/XUIConfigurationPersistence.hpp>
+#include <cppuhelper/implbase.hxx>
+#include <rtl/ref.hxx>
 #include <com/sun/star/frame/XModuleManager.hpp>
 #include <com/sun/star/lang/SystemDependent.hpp>
 #include <com/sun/star/lang/XMultiComponentFactory.hpp>
@@ -72,6 +79,86 @@ static void envoie(const uno::Reference<frame::XFrame> &f, NSString *uno) {
     } catch (const uno::Exception &e) { NSLog(@"Plume : %@", versNS(e.Message)); }
 }
 
+// MARK: Barres d'outils
+
+/// Répond « disponible ? cochée ? » pour une commande.
+struct Etat : cppu::WeakImplHelper<frame::XStatusListener> {
+    bool recu = false, dispo = false, coche = false;
+    void SAL_CALL statusChanged(const frame::FeatureStateEvent &e) override {
+        recu = true; dispo = e.IsEnabled;
+        bool b = false; coche = (e.State >>= b) && b;
+    }
+    void SAL_CALL disposing(const lang::EventObject &) override {}
+};
+static rtl::Reference<Etat> etat(const uno::Reference<frame::XFrame> &f, NSString *uno) {
+    rtl::Reference<Etat> e(new Etat);
+    try {
+        uno::Reference<frame::XDispatchProvider> p(f, uno::UNO_QUERY);
+        util::URL u = adresse(versUno(uno));
+        auto d = p.is() ? p->queryDispatch(u, OUString("_self"), 0) : uno::Reference<frame::XDispatch>();
+        if (d.is()) { uno::Reference<frame::XStatusListener> l(e.get()); d->addStatusListener(l, u); d->removeStatusListener(l, u); if (!e->recu) e->dispo = true; }
+    } catch (const uno::Exception &) {}
+    return e;
+}
+
+/// Les boutons de chaque application, écrits par moderniser.py.
+static NSArray<NSDictionary *> *boutonsDe(NSString *module) {
+    static NSDictionary *b; static dispatch_once_t un;
+    dispatch_once(&un, ^{
+        NSData *d = [NSData dataWithContentsOfURL:[NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:@"plume/barres.json"]];
+        b = d ? [NSJSONSerialization JSONObjectWithData:d options:0 error:nil] : nil;
+        if (!b) NSLog(@"Plume : barres.json illisible");
+    });
+    return module ? b[module] : nil;
+}
+static uno::Reference<ui::XUIConfigurationManager> reglages(NSString *module) {
+    auto s = service<ui::XModuleUIConfigurationManagerSupplier>("com.sun.star.ui.ModuleUIConfigurationManagerSupplier");
+    return s.is() ? s->getUIConfigurationManager(versUno(module)) : uno::Reference<ui::XUIConfigurationManager>();
+}
+/// Parcourt les barres : note ce qui est affiché, et change ce que `voulu` demande. C'est le réglage de LibreOffice lui-même (clic droit › Boutons visibles).
+static NSSet<NSString *> *affiches(NSString *module, NSDictionary<NSString *, NSNumber *> *voulu) {
+    NSMutableSet *vus = [NSMutableSet new];
+    try {
+        auto m = reglages(module);
+        if (!m.is()) return vus;
+        BOOL ecrit = NO;
+        for (NSString *barre in [NSSet setWithArray:[boutonsDe(module) valueForKey:@"barre"]]) {
+            OUString r = versUno([@"private:resource/toolbar/" stringByAppendingString:barre]);
+            if (!m->hasSettings(r)) continue;
+            uno::Reference<container::XIndexAccess> lu = m->getSettings(r, voulu != nil);
+            uno::Reference<container::XIndexContainer> x(lu, uno::UNO_QUERY);
+            BOOL change = NO;
+            for (sal_Int32 i = 0; i < lu->getCount(); i++) {
+                uno::Sequence<beans::PropertyValue> p; lu->getByIndex(i) >>= p;
+                OUString cmd; sal_Int32 rang = -1; bool vu = true;
+                for (sal_Int32 k = 0; k < p.getLength(); k++) {
+                    if (p[k].Name == "CommandURL") p[k].Value >>= cmd;
+                    if (p[k].Name == "IsVisible") { rang = k; p[k].Value >>= vu; }
+                }
+                if (!cmd.startsWith(".uno:")) continue;
+                NSString *c = [versNS(cmd) substringFromIndex:5];
+                NSNumber *v = voulu[c];
+                if (v && v.boolValue != vu && x.is()) {
+                    vu = v.boolValue;
+                    if (rang < 0) { rang = p.getLength(); p.realloc(rang + 1); p.getArray()[rang].Name = OUString("IsVisible"); }
+                    p.getArray()[rang].Value <<= vu;
+                    x->replaceByIndex(i, uno::Any(p)); change = YES;
+                }
+                if (vu) [vus addObject:c];
+            }
+            if (change) { m->replaceSettings(r, lu); ecrit = YES; }
+        }
+        uno::Reference<ui::XUIConfigurationPersistence> garde(m, uno::UNO_QUERY);
+        if (ecrit && garde.is()) garde->store();
+    } catch (const uno::Exception &e) { NSLog(@"Plume, barres : %@", versNS(e.Message)); }
+    return vus;
+}
+static NSImage *icone(NSString *cmd) {
+    NSImage *i = [[NSImage alloc] initWithContentsOfURL:[NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:[NSString stringWithFormat:@"plume/icones/%@.svg", cmd]]];
+    i.template = YES; i.size = NSMakeSize(16, 16);
+    return i;
+}
+
 /// Pour la mise au point : PLUME_ARBRE=1 décrit les zones de la fenêtre.
 static void arbre(const uno::Reference<awt::XWindow> &w, int n) {
     if (!w.is() || n > 5) return;
@@ -103,12 +190,25 @@ static NSArray *themes(void) {
         // panneau, texte, trait : seulement là où ils diffèrent
         t = @[
             @{@"id": @"clair", @"nom": @"Clair", @"fond": c(0xFAFAFC), @"plan": c(0xF5F5F7), @"panneau": c(0xF5F5F7), @"texte": c(0x1D1D1F), @"a": c(0xFFFFFF), @"b": c(0xF5F5F7), @"c": c(0xE8EDF5), @"accent": c(0x0071E3), @"choix": c(0xD3E5FB)},
+            @{@"id": @"creme", @"nom": @"Crème", @"fond": c(0xFDFBF6), @"plan": c(0xF3EEE2), @"a": c(0xF3E6CB), @"b": c(0xFBF5E6), @"c": c(0xE9DDC8), @"accent": c(0x8A6A3B), @"choix": c(0xEFE0BF)},
+            @{@"id": @"latte", @"nom": @"Latte", @"fond": c(0xFBF8F5), @"plan": c(0xF0E8E1), @"a": c(0xE3CDBB), @"b": c(0xF4E9DF), @"c": c(0xD8C3B4), @"accent": c(0x86624A), @"choix": c(0xE8D5C6)},
+            @{@"id": @"beurre", @"nom": @"Beurre", @"fond": c(0xFFFDF4), @"plan": c(0xF8F1D9), @"a": c(0xFFE9A3), @"b": c(0xFFF6D6), @"c": c(0xF9D9A8), @"accent": c(0x8A6A10), @"choix": c(0xFBE8A6)},
             @{@"id": @"rose", @"nom": @"Rose poudré", @"fond": c(0xFFFAFA), @"plan": c(0xF8EBED), @"a": c(0xFFD9DF), @"b": c(0xFBE7DD), @"c": c(0xF3D3E6), @"accent": c(0xC2456B), @"choix": c(0xF9CBD6)},
+            @{@"id": @"cerisier", @"nom": @"Cerisier", @"fond": c(0xFFFAFC), @"plan": c(0xFAEAF1), @"a": c(0xFFC9DF), @"b": c(0xFDE9F1), @"c": c(0xE9D3F2), @"accent": c(0xB8477F), @"choix": c(0xF8CCE0)},
+            @{@"id": @"peche", @"nom": @"Pêche", @"fond": c(0xFFFBF7), @"plan": c(0xF9EDE3), @"a": c(0xFFDCC2), @"b": c(0xFFECC9), @"c": c(0xFBCFCB), @"accent": c(0xB9552B), @"choix": c(0xFFD3B5)},
+            @{@"id": @"terracotta", @"nom": @"Terracotta", @"fond": c(0xFEFAF7), @"plan": c(0xF6E8E1), @"a": c(0xF2B8A2), @"b": c(0xF9E2D3), @"c": c(0xE3C2A8), @"accent": c(0xA64B32), @"choix": c(0xF5CBBB)},
             @{@"id": @"sauge", @"nom": @"Sauge", @"fond": c(0xFAFBF8), @"plan": c(0xE9EFE5), @"a": c(0xD3E2CC), @"b": c(0xEFEBD8), @"c": c(0xC6DDD3), @"accent": c(0x4A7A55), @"choix": c(0xC5DDC4)},
+            @{@"id": @"matcha", @"nom": @"Matcha", @"fond": c(0xFAFCF5), @"plan": c(0xEBF1DD), @"a": c(0xC9DB9C), @"b": c(0xF0F3DA), @"c": c(0xB7D3A8), @"accent": c(0x5C7430), @"choix": c(0xD8E5B4)},
+            @{@"id": @"menthe", @"nom": @"Menthe", @"fond": c(0xF8FCFB), @"plan": c(0xE1F1EC), @"a": c(0xB5E3D5), @"b": c(0xE6F6EE), @"c": c(0xBFE0EA), @"accent": c(0x2A7A6C), @"choix": c(0xBFE6DC)},
             @{@"id": @"lavande", @"nom": @"Lavande", @"fond": c(0xFBFAFE), @"plan": c(0xEDE9F7), @"a": c(0xDDD3F7), @"b": c(0xF6DDEB), @"c": c(0xCFDDF8), @"accent": c(0x7256B8), @"choix": c(0xD8CCF5)},
             @{@"id": @"ciel", @"nom": @"Ciel", @"fond": c(0xF9FBFE), @"plan": c(0xE6EEF6), @"a": c(0xCBE2F7), @"b": c(0xE9EFF9), @"c": c(0xCDEBEA), @"accent": c(0x2C6FAE), @"choix": c(0xBFDCF5)},
-            @{@"id": @"peche", @"nom": @"Pêche", @"fond": c(0xFFFBF7), @"plan": c(0xF9EDE3), @"a": c(0xFFDCC2), @"b": c(0xFFECC9), @"c": c(0xFBCFCB), @"accent": c(0xB9552B), @"choix": c(0xFFD3B5)},
+            @{@"id": @"brume", @"nom": @"Brume", @"fond": c(0xF9FAFB), @"plan": c(0xE9EDF1), @"a": c(0xC3D0DC), @"b": c(0xE9EDF2), @"c": c(0xD5D3E0), @"accent": c(0x52697F), @"choix": c(0xCFDAE5)},
+            @{@"id": @"lilas", @"nom": @"Lilas", @"fond": c(0xFCFAFE), @"plan": c(0xF1E9F6), @"a": c(0xE3C9F0), @"b": c(0xF8E6F2), @"c": c(0xCBC6F2), @"accent": c(0x8A54A8), @"choix": c(0xE6D0F3)},
             @{@"id": @"nuit", @"nom": @"Nuit", @"sombre": @YES, @"fond": c(0x1F1D2B), @"plan": c(0x15131F), @"a": c(0x3A2F5C), @"b": c(0x1E2A4A), @"c": c(0x51304F), @"accent": c(0xB69CFF), @"choix": c(0x4B3F78)},
+            @{@"id": @"cafe", @"nom": @"Café", @"sombre": @YES, @"fond": c(0x26201D), @"plan": c(0x1A1513), @"a": c(0x5A4032), @"b": c(0x33271F), @"c": c(0x6B4A3A), @"accent": c(0xE0B48C), @"choix": c(0x5C4434)},
+            @{@"id": @"foret", @"nom": @"Forêt", @"sombre": @YES, @"fond": c(0x1B2420), @"plan": c(0x121916), @"a": c(0x2F5140), @"b": c(0x1D332B), @"c": c(0x3E5A3C), @"accent": c(0x8FCBA5), @"choix": c(0x35543F)},
+            @{@"id": @"prune", @"nom": @"Prune", @"sombre": @YES, @"fond": c(0x2A1C26), @"plan": c(0x1D131A), @"a": c(0x64364F), @"b": c(0x37213A), @"c": c(0x7A3F4C), @"accent": c(0xF0A0C4), @"choix": c(0x643A54)},
+            @{@"id": @"graphite", @"nom": @"Graphite", @"sombre": @YES, @"fond": c(0x222224), @"plan": c(0x18181A), @"a": c(0x4A4A50), @"b": c(0x2C2C30), @"c": c(0x3C4656), @"accent": c(0x7DB4FF), @"choix": c(0x3A4F6E)},
             @{@"id": @"systeme", @"nom": @"Apple", @"a": c(0xE9EBF0), @"b": c(0xF7F7F9), @"c": c(0xDDE6F3), @"accent": NSColor.systemBlueColor},
         ];
     });
@@ -155,6 +255,7 @@ static void garde(void) {
 @interface PlumeVues : NSObject
 + (NSView *)accueil;
 + (NSViewController *)palette;
++ (NSViewController *)personnaliser;
 @end
 
 @interface Degrade : NSView
@@ -175,7 +276,7 @@ static void garde(void) {
 }
 @end
 
-@interface Fenetre : NSObject <NSToolbarDelegate> {
+@interface Fenetre : NSObject <NSToolbarDelegate, NSMenuDelegate> {
 @public
     uno::Reference<frame::XFrame> cadre;
 }
@@ -203,32 +304,87 @@ static void rattrape() {
     for (NSString *f in a[@"f"]) { NSLog(@"Plume : fichier rattrapé"); [Pont ouvre:[NSURL fileURLWithPath:f].absoluteString modele:NO]; }
 }
 
+static __weak Fenetre *cible; // la fenêtre dont on compose la barre
+
 @implementation Fenetre
 // Les boutons de LibreOffice restent dans ses propres barres, juste en dessous.
 - (NSArray<NSToolbarItemIdentifier> *)elements {
-    return [self.module hasSuffix:@"StartModule"] ? @[NSToolbarFlexibleSpaceItemIdentifier, @"theme"] : @[NSToolbarFlexibleSpaceItemIdentifier, @"theme", @"panneau"];
+    if ([self.module hasSuffix:@"StartModule"]) return @[NSToolbarFlexibleSpaceItemIdentifier, @"theme"];
+    NSArray *fin = @[@"theme", @"panneau"];
+    if (boutonsDe(self.module)) fin = [([self aGroupe:@"Insérer"] ? @[@"inserer", @"plus"] : @[@"plus"]) arrayByAddingObjectsFromArray:fin];
+    return [@[NSToolbarFlexibleSpaceItemIdentifier] arrayByAddingObjectsFromArray:fin];
 }
+- (BOOL)aGroupe:(NSString *)g { return [[boutonsDe(self.module) valueForKey:@"groupe"] containsObject:g]; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)t { return self.elements; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)t { return self.elements; }
 
 static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSystemSymbolName:n accessibilityDescription:d] ?: [NSImage new]; }
 
 - (NSToolbarItem *)toolbar:(NSToolbar *)t itemForItemIdentifier:(NSToolbarItemIdentifier)i willBeInsertedIntoToolbar:(BOOL)b {
-    BOOL theme = [i isEqual:@"theme"];
-    if (!theme && ![i isEqual:@"panneau"]) return nil;
-    NSToolbarItem *x = [[NSToolbarItem alloc] initWithItemIdentifier:i];
-    x.label = x.toolTip = theme ? @"Thème" : @"Panneau de réglages";
-    x.image = symbole(theme ? @"paintpalette" : @"sidebar.right", x.label);
-    x.target = self; x.action = theme ? @selector(palette:) : @selector(panneau:); x.bordered = YES;
+    NSDictionary *d = @{@"theme": @[@"Thème", @"paintpalette"], @"panneau": @[@"Panneau de réglages", @"sidebar.right"], @"inserer": @[@"Insérer", @"plus"], @"plus": @[@"Plus d'outils", @"ellipsis"]}[i];
+    if (!d) return nil;
+    NSToolbarItem *x;
+    if ([i isEqual:@"inserer"] || [i isEqual:@"plus"]) {
+        NSMenuToolbarItem *m = [[NSMenuToolbarItem alloc] initWithItemIdentifier:i];
+        m.menu = [[NSMenu alloc] initWithTitle:i]; m.menu.delegate = self; m.menu.autoenablesItems = NO;
+        m.showsIndicator = NO;
+        x = m;
+    } else {
+        x = [[NSToolbarItem alloc] initWithItemIdentifier:i];
+        x.target = self; x.action = [i isEqual:@"theme"] ? @selector(palette:) : @selector(panneau:);
+    }
+    x.label = x.toolTip = d[0];
+    x.image = symbole(d[1], x.label);
+    x.bordered = YES;
     return x;
+}
+/// Le menu ne montre que ce qui n'est pas déjà dans les barres. « Insérer » a son bouton, les autres groupes sont des sous-menus.
+- (void)menuNeedsUpdate:(NSMenu *)menu {
+    BOOL racine = [menu.title isEqual:@"plus"], inserer = [menu.title isEqual:@"inserer"];
+    if (!racine && menu.numberOfItems) return; // sous-menu déjà rempli
+    [menu removeAllItems];
+    NSArray *tous = boutonsDe(self.module);
+    if (racine) {
+        NSSet *la = affiches(self.module, nil);
+        for (NSString *g in [NSOrderedSet orderedSetWithArray:[tous valueForKey:@"groupe"]]) {
+            if ([g isEqual:@"Insérer"]) continue;
+            NSArray *l = [tous filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *b, id _) { return [b[@"groupe"] isEqual:g] && ![la containsObject:b[@"cmd"]]; }]];
+            if (!l.count) continue;
+            NSMenuItem *x = [menu addItemWithTitle:g action:nil keyEquivalent:@""];
+            x.submenu = [[NSMenu alloc] initWithTitle:g]; x.submenu.autoenablesItems = NO; x.submenu.delegate = self;
+            x.representedObject = l;
+        }
+        [menu addItem:NSMenuItem.separatorItem];
+        NSMenuItem *x = [menu addItemWithTitle:@"Personnaliser la barre…" action:@selector(personnalise:) keyEquivalent:@""];
+        x.target = self; x.image = symbole(@"slider.horizontal.3", nil);
+        return;
+    }
+    NSArray *l = inserer ? [tous filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"groupe == %@", @"Insérer"]]
+                         : menu.supermenu.itemArray[[menu.supermenu indexOfItemWithSubmenu:menu]].representedObject;
+    for (NSDictionary *b in l) {
+        NSString *uno = [@".uno:" stringByAppendingString:b[@"menu"]];
+        NSMenuItem *x = [menu addItemWithTitle:b[@"nom"] action:@selector(lance:) keyEquivalent:@""];
+        x.target = self; x.representedObject = uno; x.image = icone(b[@"cmd"]);
+        auto e = etat(cadre, uno);
+        x.enabled = e->dispo; x.state = e->coche ? NSControlStateValueOn : NSControlStateValueOff;
+    }
+}
+- (void)lance:(NSMenuItem *)x {
+    NSString *u = x.representedObject;
+    dispatch_async(dispatch_get_main_queue(), ^{ envoie(self->cadre, u); }); // une fois le menu refermé
+}
+- (void)personnalise:(id)x { dispatch_async(dispatch_get_main_queue(), ^{ cible = self; [self montre:[NSClassFromString(@"PlumeVues") personnaliser] sous:@"plus"]; }); }
+- (void)montre:(NSViewController *)v sous:(NSString *)i {
+    [self.bulle close];
+    self.bulle = [NSPopover new];
+    self.bulle.behavior = NSPopoverBehaviorTransient;
+    self.bulle.contentViewController = v;
+    for (NSToolbarItem *x in self.fenetre.toolbar.items) if ([x.itemIdentifier isEqual:i]) if (@available(macOS 14.0, *)) [self.bulle showRelativeToToolbarItem:x];
 }
 - (void)panneau:(id)x { envoie(cadre, @".uno:Sidebar"); }
 - (void)palette:(NSToolbarItem *)x {
     if (self.bulle.shown) return [self.bulle close];
-    self.bulle = [NSPopover new];
-    self.bulle.behavior = NSPopoverBehaviorTransient;
-    self.bulle.contentViewController = [NSClassFromString(@"PlumeVues") palette];
-    if (@available(macOS 14.0, *)) [self.bulle showRelativeToToolbarItem:x];
+    [self montre:[NSClassFromString(@"PlumeVues") palette] sous:@"theme"];
 }
 
 - (void)change:(NSString *)module {
@@ -380,6 +536,15 @@ static void examine(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC / 10), dispatch_get_main_queue(), ^{ aplatis(); for (Fenetre *x in suivies.objectEnumerator) [x range]; });
     for (Fenetre *x in suivies.objectEnumerator) [x place];
 }
+static Fenetre *devant(void) { return cible ?: [suivies objectForKey:NSApp.mainWindow] ?: [suivies objectForKey:NSApp.keyWindow] ?: suivies.objectEnumerator.nextObject; }
++ (NSArray *)boutons {
+    NSString *m = devant().module;
+    NSSet *la = affiches(m, nil);
+    NSMutableArray *r = [NSMutableArray new];
+    for (NSDictionary *b in boutonsDe(m)) { NSMutableDictionary *d = [b mutableCopy]; d[@"visible"] = @([la containsObject:b[@"cmd"]]); d[@"icone"] = icone(b[@"cmd"]); [r addObject:d]; }
+    return r;
+}
++ (void)montre:(NSDictionary<NSString *, NSNumber *> *)voulu { NSString *m = devant().module; if (m) affiches(m, voulu); }
 + (void)commande:(NSString *)uno {
     Fenetre *x = [suivies objectForKey:NSApp.keyWindow] ?: suivies.objectEnumerator.nextObject;
     if (x) envoie(x->cadre, uno);

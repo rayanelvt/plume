@@ -1,0 +1,138 @@
+# Les boutons des barres : groupe|commande|nom|commande du menu déroulant, si le bouton ouvre lui-même une liste
+Fichier|AddDirect|Nouveau document|
+Fichier|OpenFromWriter|Ouvrir…|Open
+Fichier|OpenFromCalc|Ouvrir…|Open
+Fichier|Open|Ouvrir…|
+Fichier|Save|Enregistrer|
+Fichier|SaveAs|Enregistrer sous…|
+Fichier|SendMail|Envoyer par e-mail…|
+Fichier|ExportTo|Exporter…|
+Fichier|ExportDirectToPDF|Exporter en PDF…|
+Fichier|ExportDirectToEPUB|Exporter en EPUB…|
+Fichier|Print|Imprimer…|
+Fichier|PrintPreview|Aperçu avant impression|
+Édition|Undo|Annuler|
+Édition|Redo|Rétablir|
+Édition|Cut|Couper|
+Édition|Copy|Copier|
+Édition|Paste|Coller|
+Édition|FormatPaintbrush|Copier la mise en forme|
+Édition|ResetAttributes|Effacer la mise en forme|
+Édition|SetDefault|Effacer la mise en forme|
+Édition|SearchDialog|Rechercher et remplacer…|
+Outils|SpellingAndGrammarDialog|Orthographe et grammaire…|
+Outils|SpellDialog|Orthographe…|
+Outils|SpellOnline|Vérifier pendant la frappe|
+Outils|TrackChangesBar|Suivre les modifications|TrackChanges
+Outils|HelpIndex|Aide|
+Affichage|Navigator|Navigateur|
+Affichage|ControlCodes|Marques invisibles|
+Affichage|GridVisible|Afficher la grille|
+Affichage|GridUse|Aligner sur la grille|
+Affichage|HelplinesMove|Lignes d'aide au déplacement|
+Affichage|ZoomMode|Zoom et déplacement|
+Affichage|ZoomIn|Zoom avant|
+Affichage|ZoomOut|Zoom arrière|
+Affichage|Zoom100Percent|Taille réelle|
+Affichage|ZoomOptimal|Tout afficher|
+Affichage|Draw|Actualiser|
+Affichage|FormelCursor|Curseur de formule|
+Affichage|DisplayMode|Trieuse de diapos|DiaMode
+Affichage|SlideMasterPage|Diapositive maîtresse|
+Affichage|Presentation|Lancer le diaporama|
+Affichage|PresentationCurrentSlide|Diaporama depuis cette diapo|
+Insérer|InsertTable|Tableau|
+Insérer|InsertGraphic|Image|
+Insérer|InsertAVMedia|Son ou vidéo|
+Insérer|InsertObjectChart|Diagramme|
+Insérer|InsertObjectStarMath|Formule|
+Insérer|DataDataPilotRun|Tableau croisé|
+Insérer|DrawText|Zone de texte|
+Insérer|Text|Zone de texte|
+Insérer|VerticalText|Texte vertical|
+Insérer|FontworkGalleryFloater|Texte décoratif|
+Insérer|HyperlinkDialog|Lien|
+Insérer|InsertAnnotation|Commentaire|
+Insérer|InsertPagebreak|Saut de page|
+Insérer|InsertFieldCtrl|Numéro de page|InsertPageNumberField
+Insérer|CharmapControl|Caractère spécial…|InsertSymbol
+Insérer|SymbolCatalogue|Symboles…|
+Insérer|InsertFootnote|Note de bas de page|
+Insérer|InsertEndnote|Note de fin|
+Insérer|InsertBookmark|Repère de texte…|
+Insérer|InsertReferenceField|Renvoi…|
+Insérer|EditHeaderAndFooter|En-tête et pied de page…|
+Insérer|Line|Trait|
+Insérer|BasicShapes|Rectangle|BasicShapes.rectangle
+Insérer|InsertDraw|Outils de dessin|
+Texte|StyleApply|Style|DesignerDialog
+Texte|StyleUpdateByExample|Actualiser le style|
+Texte|StyleNewByExample|Nouveau style…|
+Texte|CharFontName|Police|FontDialog
+Texte|FontHeight|Taille|FontDialog
+Texte|Grow|Agrandir le texte|
+Texte|Shrink|Réduire le texte|
+Texte|Bold|Gras|
+Texte|Italic|Italique|
+Texte|Underline|Souligné|
+Texte|Strikeout|Barré|
+Texte|SuperScript|Exposant|
+Texte|SubScript|Indice|
+Texte|SmallCaps|Petites majuscules|
+Texte|Color|Couleur du texte|
+Texte|CharBackColor|Surlignage|
+Paragraphe|StartPara|Aligner à gauche|
+Paragraphe|CenterPara|Centrer|
+Paragraphe|EndPara|Aligner à droite|
+Paragraphe|JustifyPara|Justifier|
+Paragraphe|DefaultBullet|Liste à puces|
+Paragraphe|DefaultNumbering|Liste numérotée|
+Paragraphe|SetOutline|Liste à niveaux…|BulletsAndNumberingDialog
+Paragraphe|IncrementIndent|Augmenter le retrait|
+Paragraphe|DecrementIndent|Réduire le retrait|
+Paragraphe|LineSpacing|Interligne|ParagraphDialog
+Paragraphe|ParaspaceIncrease|Plus d'espace entre paragraphes|
+Paragraphe|ParaspaceDecrease|Moins d'espace entre paragraphes|
+Paragraphe|ParaLeftToRight|De gauche à droite|
+Paragraphe|ParaRightToLeft|De droite à gauche|
+Cellules|AlignLeft|Aligner à gauche|
+Cellules|AlignHorizontalCenter|Centrer|
+Cellules|AlignRight|Aligner à droite|
+Cellules|AlignTop|Aligner en haut|
+Cellules|AlignVCenter|Centrer en hauteur|
+Cellules|AlignBottom|Aligner en bas|
+Cellules|WrapText|Renvoi à la ligne|
+Cellules|ToggleMergeCells|Fusionner et centrer|
+Cellules|MergeCells|Fusionner|
+Cellules|SplitCell|Scinder|
+Cellules|BackgroundColor|Couleur de fond|
+Cellules|SetBorderStyle|Bordures|FormatCellDialog
+Cellules|LineStyle|Style de bordure|FormatCellDialog
+Cellules|FrameLineColor|Couleur de bordure|FormatCellDialog
+Cellules|ConditionalFormatMenu|Mise en forme conditionnelle…|ConditionalFormatDialog
+Cellules|TextdirectionLeftToRight|Texte horizontal|
+Cellules|TextdirectionTopToBottom|Texte vertical|
+Nombres|NumberFormatCurrency|Monnaie|
+Nombres|NumberFormatPercent|Pourcentage|
+Nombres|NumberFormatDecimal|Nombre|
+Nombres|NumberFormatDate|Date|
+Nombres|NumberFormatIncDecimals|Ajouter une décimale|
+Nombres|NumberFormatDecDecimals|Retirer une décimale|
+Données|DataSort|Trier…|
+Données|SortAscending|Trier de A à Z|
+Données|SortDescending|Trier de Z à A|
+Données|DataFilterAutoFilter|Filtrer|
+Données|RowOperations|Insérer une ligne|InsertRowsBefore
+Données|ColumnOperations|Insérer une colonne|InsertColumnsBefore
+Données|FreezePanes|Figer lignes et colonnes|
+Données|SplitWindow|Scinder la fenêtre|
+Données|DefinePrintArea|Définir la zone d'impression|
+Objets|ObjectAlign|Aligner les objets à gauche|ObjectAlignLeft
+Objets|ObjectPosition|Mettre au premier plan|BringToFront
+Objets|DistributeSelection|Répartir…|
+Objets|FillShadow|Ombre|
+Objets|Crop|Rogner|
+Objets|AdvancedMode|Rotation|ToggleObjectRotateMode
+Objets|ToggleObjectBezierMode|Modifier les points|
+Objets|GlueEditMode|Points de colle|
+Objets|ExtrusionToggle|Effet 3D|

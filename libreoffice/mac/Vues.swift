@@ -4,8 +4,10 @@ import SwiftUI
 
 @objc(PlumeVues) @MainActor final class PlumeVues: NSObject {
     @objc static func accueil() -> NSView { NSHostingView(rootView: Accueil()) }
-    @objc static func palette() -> NSViewController {
-        let c = NSHostingController(rootView: Palette().padding(18))
+    @objc static func palette() -> NSViewController { bulle(Palette().padding(18)) }
+    @objc static func personnaliser() -> NSViewController { bulle(Atelier()) }
+    private static func bulle(_ v: some View) -> NSViewController {
+        let c = NSHostingController(rootView: v)
         c.sizingOptions = .preferredContentSize
         return c
     }
@@ -31,23 +33,135 @@ import SwiftUI
     }
 }
 
-/// Les pastilles de thème.
+/// Le nuancier : chaque thème est une petite fenêtre peinte dans ses couleurs.
 private struct Palette: View {
     @ObservedObject private var ambiance = Ambiance.seule
     var body: some View {
-        HStack(spacing: 14) {
-            ForEach(ambiance.tous) { t in
-                Button { ambiance.choisis(t) } label: {
-                    VStack(spacing: 7) {
-                        Pastille(theme: t, choisie: ambiance.id == t.id, taille: 40)
-                        Text(t.nom).font(.caption).foregroundStyle(.secondary).fixedSize()
+        VStack(alignment: .leading, spacing: 10) {
+            rangee("Clairs", ambiance.tous.filter { !$0.sombre })
+            rangee("Sombres", ambiance.tous.filter(\.sombre)).padding(.top, 8)
+        }
+    }
+    private func rangee(_ titre: String, _ l: [Ambiance.Theme]) -> some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(titre).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(84), spacing: 12), count: 5), alignment: .leading, spacing: 12) {
+                ForEach(l) { t in
+                    Button { ambiance.choisis(t) } label: {
+                        VStack(spacing: 6) {
+                            Vignette(theme: t, choisie: ambiance.id == t.id)
+                            Text(t.nom).font(.system(size: 11)).foregroundStyle(ambiance.id == t.id ? .primary : .secondary).lineLimit(1)
+                        }
+                        .contentShape(.rect)
                     }
-                    .contentShape(.rect)
+                    .buttonStyle(Souple())
+                    .accessibilityLabel(t.nom)
+                    .accessibilityAddTraits(ambiance.id == t.id ? .isSelected : [])
                 }
-                .buttonStyle(Souple())
-                .accessibilityAddTraits(ambiance.id == t.id ? .isSelected : [])
             }
         }
+    }
+}
+
+private struct Vignette: View {
+    let theme: Ambiance.Theme
+    let choisie: Bool
+    var body: some View {
+        RoundedRectangle(cornerRadius: 11)
+            .fill(LinearGradient(colors: [theme.a, theme.b, theme.c], startPoint: .topLeading, endPoint: .bottomTrailing))
+            .overlay(alignment: .bottom) {
+                VStack(alignment: .leading, spacing: 4) {
+                    Capsule().fill(theme.accent).frame(width: 18, height: 4)
+                    Capsule().fill(.primary.opacity(0.16)).frame(width: 34, height: 3)
+                    Capsule().fill(.primary.opacity(0.16)).frame(width: 26, height: 3)
+                }
+                .padding(8)
+                .frame(width: 56, height: 38, alignment: .topLeading)
+                .background(theme.fond, in: .rect(topLeadingRadius: 7, topTrailingRadius: 7))
+            }
+            .environment(\.colorScheme, theme.sombre ? .dark : .light)
+            .frame(width: 78, height: 52)
+            .clipShape(.rect(cornerRadius: 11))
+            .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(.primary.opacity(0.1)))
+            .padding(3)
+            .overlay(RoundedRectangle(cornerRadius: 14).strokeBorder(theme.accent, lineWidth: 2).opacity(choisie ? 1 : 0))
+            .animation(.easeOut(duration: 0.18), value: choisie)
+    }
+}
+
+/// Composer sa barre : un clic pose ou retire un bouton, la barre change aussitôt.
+private struct Atelier: View {
+    private struct Outil: Identifiable {
+        let id, nom, groupe: String
+        let niveau: Int
+        let icone: NSImage?
+        var visible: Bool
+    }
+    private static let niveaux = ["Essentiel", "Confort", "Complet"]
+    @ObservedObject private var ambiance = Ambiance.seule
+    @State private var outils: [Outil] = Pont.boutons.map { b in
+        Outil(id: b["cmd"] as? String ?? "", nom: (b["nom"] as? String ?? "").replacingOccurrences(of: "…", with: ""), groupe: b["groupe"] as? String ?? "",
+              niveau: b["niveau"] as? Int ?? 3, icone: b["icone"] as? NSImage, visible: b["visible"] as? Bool ?? false)
+    }
+    private var niveau: Int? { (0..<3).first { n in outils.allSatisfy { $0.visible == ($0.niveau <= n) } } }
+    private var groupes: [String] { outils.reduce(into: []) { if !$0.contains($1.groupe) { $0.append($1.groupe) } } }
+
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            VStack(alignment: .leading, spacing: 3) {
+                Text("Votre barre d'outils").font(.system(size: 15, weight: .semibold))
+                Text("Cliquez pour ajouter ou retirer. Le reste se range dans les menus.").font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            Picker("Quantité de boutons", selection: Binding(get: { niveau ?? -1 }, set: { n in regle { $0.niveau <= n } })) {
+                ForEach(0..<3, id: \.self) { Text(Self.niveaux[$0]).tag($0) }
+            }
+            .pickerStyle(.segmented).labelsHidden()
+            ScrollView {
+                VStack(alignment: .leading, spacing: 18) {
+                    ForEach(groupes, id: \.self) { g in
+                        VStack(alignment: .leading, spacing: 8) {
+                            Text(g).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                            LazyVGrid(columns: Array(repeating: GridItem(.fixed(82), spacing: 8), count: 4), alignment: .leading, spacing: 8) {
+                                ForEach(outils.filter { $0.groupe == g }) { o in tuile(o) }
+                            }
+                        }
+                    }
+                }
+                .padding(.bottom, 14)
+            }
+            .scrollIndicators(.never)
+            .frame(height: 380)
+        }
+        .padding([.horizontal, .top], 18)
+        .frame(width: 388)
+        .tint(ambiance.theme.accent)
+    }
+    private func tuile(_ o: Outil) -> some View {
+        Button { regle { $0.id == o.id ? !$0.visible : $0.visible } } label: {
+            VStack(spacing: 5) {
+                Group { if let i = o.icone { Image(nsImage: i).renderingMode(.template).resizable() } else { Image(systemName: "textformat").resizable().scaledToFit() } }
+                    .frame(width: 19, height: 19)
+                Text(o.nom).font(.system(size: 10)).lineLimit(2, reservesSpace: true).multilineTextAlignment(.center)
+            }
+            .foregroundStyle(o.visible ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
+            .padding(.horizontal, 5).padding(.top, 10).padding(.bottom, 5).frame(maxWidth: .infinity)
+            .background(o.visible ? AnyShapeStyle(ambiance.theme.accent.opacity(0.16)) : AnyShapeStyle(.primary.opacity(0.035)), in: .rect(cornerRadius: 12))
+            .overlay(alignment: .topTrailing) {
+                if o.visible { Image(systemName: "checkmark").font(.system(size: 8, weight: .bold)).foregroundStyle(ambiance.theme.accent).padding(7) }
+            }
+            .contentShape(.rect(cornerRadius: 12))
+        }
+        .buttonStyle(Souple()).help(o.nom).accessibilityLabel(o.nom)
+        .accessibilityAddTraits(o.visible ? .isSelected : [])
+        .animation(.easeOut(duration: 0.14), value: o.visible)
+    }
+    private func regle(_ veut: (Outil) -> Bool) {
+        var change: [String: NSNumber] = [:]
+        for i in outils.indices where veut(outils[i]) != outils[i].visible {
+            outils[i].visible.toggle()
+            change[outils[i].id] = NSNumber(value: outils[i].visible)
+        }
+        if !change.isEmpty { Pont.montre(change) }
     }
 }
 
@@ -111,9 +225,9 @@ private struct Accueil: View {
             creation("Dessin", "scribble.variable", "private:factory/sdraw")
 
             titre("Couleurs")
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(24), spacing: 14), count: 4), alignment: .leading, spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(24), spacing: 9), count: 5), alignment: .leading, spacing: 10) {
                 ForEach(ambiance.tous) { x in
-                    Button { ambiance.choisis(x) } label: { Pastille(theme: x, choisie: ambiance.id == x.id, taille: 20) }
+                    Button { ambiance.choisis(x) } label: { Pastille(theme: x, choisie: ambiance.id == x.id, taille: 18) }
                         .buttonStyle(Souple()).help(x.nom).accessibilityLabel(x.nom)
                         .accessibilityAddTraits(ambiance.id == x.id ? .isSelected : [])
                 }

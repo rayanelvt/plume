@@ -12,7 +12,7 @@ clic() { osascript -e "tell application \"System Events\" to tell process \"soff
 defaults write app.plume.suite AppleLanguages -array fr-FR
 cp ../Tests/exemple.fodt /tmp/Jardin.fodt
 "$bin" --headless --convert-to docx --outdir /tmp /tmp/Jardin.fodt 2>&1 | tail -1
-if [ "$1" = gestes ]; then . mac/gestes.sh; else
+if [ "$1" = gestes ]; then . mac/gestes.sh; elif [ "$1" = atelier ]; then . mac/atelier.sh; else
 defaults write com.apple.dock autohide -bool true; killall Dock
 taille() { osascript -e 'tell application "System Events" to tell process "soffice" to tell window 1' -e 'set position to {0, 30}' -e 'set size to {1024, 730}' -e 'end tell' 2>&1 | head -2; sleep 1.5; }
 menu() { clic "menu item \"$2\" of menu 1 of menu bar item \"$1\" of menu bar 1"; sleep 2; }

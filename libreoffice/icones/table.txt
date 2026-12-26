@@ -161,3 +161,26 @@ scan-search: zoommode
 maximize: zoomoptimal zoompage
 pen-line: xlinecolor framelinecolor
 text-cursor: formelcursor
+languages: smallcaps
+a-large-small: smallcaps
+pilcrow-left: textdirectiontoptobottom
+move-vertical: alignvcenter
+hash: numberformatdecimal
+vector-square: toggleobjectbeziermode
+rotate-cw: advancedmode toggleobjectrotatemode
+magnet: glueeditmode
+box: extrusiontoggle
+ruler: helplinesmove
+panels-top-left: editheaderandfooter
+square-dashed: defineprintarea
+layers: objectposition
+align-start-vertical: objectalign
+align-horizontal-distribute-center: distributeselection
+omega: symbolcatalogue
+refresh-cw: draw
+scan: zoom100percent
+grid-2x2: setborderstyle
+line-squiggle: linestyle
+type-outline: verticaltext
+text-align-start: startpara
+text-align-end: endpara

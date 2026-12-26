@@ -6,6 +6,9 @@ NS_ASSUME_NONNULL_BEGIN
 @property (class, readonly) NSArray<NSDictionary<NSString *, id> *> *themes;
 @property (class, readonly) NSString *theme;
 + (void)choisisTheme:(NSString *)ident;
+/// Les boutons des barres de la fenêtre au premier plan : cmd, nom, groupe, niveau, visible, icone.
+@property (class, readonly) NSArray<NSDictionary<NSString *, id> *> *boutons;
++ (void)montre:(NSDictionary<NSString *, NSNumber *> *)voulu;
 + (void)commande:(NSString *)uno;
 /// « private:factory/swriter » ou l'adresse d'un fichier.
 + (void)ouvre:(NSString *)url modele:(BOOL)modele;
