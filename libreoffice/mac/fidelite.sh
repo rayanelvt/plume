@@ -38,7 +38,7 @@ froid froid_neuf neuf; osascript -e 'tell application "Plume" to quit' 2>&1 | he
 pkill -9 -x soffice; sleep 1; rm -rf ~/Library/Application\ Support/Plume; "$bin" --headless --convert-to docx --outdir /tmp /tmp/Jardin.fodt > /dev/null 2>&1
 open -a "$app" --stderr /tmp/plume.log /tmp/Jardin.docx; sleep 12; taille
 souris() { /tmp/glisse $1 $2 $1 $2; sleep ${3:-2}; }
-souris 336 91; souris 479 386 1; photo main_prise; touches 'key code 53'; sleep 1
+souris 336 91; souris 479 386 1; photo main_prise
 /tmp/glisse 270 217 500 217; sleep 1; photo main_trait
 touches 'key code 53'; garde Word; contient /tmp/Jardin.docx word/document.xml 'w:fill="FDE661"' "le feutre en main surligne"
 # Le surligneur sur une sélection, puis tout annuler : le bouton Annuler doit suivre.
@@ -48,7 +48,6 @@ echo "couleurs de surlignage : $(unzip -p /tmp/Jardin.docx word/document.xml | g
 bouton() { osascript -e "tell application \"System Events\" to tell process \"soffice\" to click (first UI element of toolbar 1 of window 1 whose description is \"$1\")" > /tmp/b.log 2>&1 & sleep 2; cut -c1-200 /tmp/b.log; }
 bouton "Panneau de réglages"; souris 944 139; photo volet_page; bouton "Panneau de réglages"
 souris 998 91; touches 'keystroke "Personn"'; touches 'key code 36'; sleep 2; photo personnaliser; touches 'key code 53'; sleep 1
-touches 'keystroke "p" using command down'; sleep 4; photo imprimer; touches 'key code 53'; sleep 1
 touches 'keystroke "f" using {control down, command down}'; sleep 4; photo plein_ecran; touches 'keystroke "f" using {control down, command down}'; sleep 4; photo plein_ecran_fini
 # Une version d'avant laissait ses barres et son panneau : la mise à jour doit passer d'elle-même aux onglets.
 osascript -e 'tell application "Plume" to quit' 2>&1 | head -1; sleep 3; pkill -9 -x soffice; sleep 1
@@ -56,3 +55,4 @@ defaults read app.plume.suite | grep onglets
 for m in text.TextDocument presentation.PresentationDocument; do defaults delete app.plume.suite "plume.onglets.com.sun.star.$m"; done
 open -a "$app" --stderr /tmp/plume.log /tmp/Jardin.docx; sleep 11; photo apres_maj
 "$bin" --impress & sleep 7; taille; photo diapos
+touches 'keystroke "p" using command down'; sleep 4; photo imprimer

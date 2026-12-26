@@ -175,6 +175,7 @@ struct Feutre: View {
     @State private var couleur = 0xFFE66D
     @State private var teinte = 0.14
     @State private var enMain = Pont.enMain
+    @Environment(\.dismiss) private var ferme
     private var code: Int { (couleur & 0xFCFCF0) | 0x010200 | (forme * 3 + epaisseur) }
 
     var body: some View {
@@ -214,7 +215,7 @@ struct Feutre: View {
                 Circle().fill(teint(couleur)).overlay(Circle().strokeBorder(.primary.opacity(0.12))).frame(width: 20, height: 20)
             }
             Divider()
-            Toggle(isOn: Binding(get: { enMain }, set: { enMain = $0; Pont.feutre = Int32(code); Pont.enMain = $0 })) {
+            Toggle(isOn: Binding(get: { enMain }, set: { enMain = $0; Pont.feutre = Int32(code); Pont.enMain = $0; if $0 { ferme() } })) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Garder le feutre en main").font(.system(size: 13))
                     Text("Glissez sur le texte pour surligner. Échap pour le poser.").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)

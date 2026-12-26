@@ -364,6 +364,7 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
     x.label = x.toolTip = d[0];
     x.image = symbole(d[1], x.label);
     x.bordered = YES;
+    if (d.count == 2) x.visibilityPriority = NSToolbarItemVisibilityPriorityHigh; // Annuler est aussi dans Édition
     return x;
 }
 - (void)geste:(NSToolbarItem *)x {

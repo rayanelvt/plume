@@ -101,8 +101,11 @@ struct Place : ui::XDockingAreaAcceptor {
     auto l = self.rangement;
     static NSArray *noms = @[@"standardbar", @"textobjectbar", @"formatobjectbar", @"commontaskbar", @"tableobjectbar", @"graphicobjectbar", @"drawingobjectbar", @"drawobjectbar", @"drawtextobjectbar", @"frameobjectbar", @"slideviewtoolbar", @"slideviewobjectbar", @"toolbar", @"drawbar"];
     NSString *k = [@"plume.onglets." stringByAppendingString:self.module]; NSUserDefaults *u = NSUserDefaults.standardUserDefaults;
-    if ([u boolForKey:k]) return;
-    [u setBool:YES forKey:k];
+    // Retenu avec la date du dossier de réglages : s'il est remis à zéro, les barres reviennent, donc on recommence.
+    NSString *d = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"Plume"];
+    double ne = floor([[NSFileManager.defaultManager attributesOfItemAtPath:d error:nil][NSFileCreationDate] timeIntervalSince1970]) + 2;
+    if ([u doubleForKey:k] == ne) return;
+    [u setDouble:ne forKey:k];
     try {
         auto s = service<container::XNameAccess>("com.sun.star.ui.WindowStateConfiguration"); uno::Reference<container::XNameReplace> m;
         if (s.is()) s->getByName(versUno(self.module)) >>= m;
