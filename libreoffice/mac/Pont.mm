@@ -425,8 +425,14 @@ __attribute__((constructor)) static void demarre(void) {
         // LibreOffice a sa propre boucle : on attend que ses fenêtres existent.
         __block BOOL pret = NO;
         NSTimer *t = [NSTimer timerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *x) {
-            if (!NSApp || !NSApp.windows.count) return;
-            if (!pret) { pret = YES; [Pont applique]; }
+            if (!pret) {
+                // Créer « Desktop » trop tôt bloque le démarrage : on laisse d'abord une fenêtre s'ouvrir.
+                static int calme = 0;
+                BOOL vue = NO;
+                for (NSWindow *w in NSApp.windows) if (w.visible && (w.styleMask & NSWindowStyleMaskTitled)) vue = YES;
+                if (!vue || ++calme < 4) return;
+                pret = YES; [Pont applique];
+            }
             examine();
         }];
         [NSRunLoop.mainRunLoop addTimer:t forMode:NSRunLoopCommonModes];

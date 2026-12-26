@@ -10,7 +10,7 @@ photo() {
 # Où en est le fil principal ?
 diagnostic() {
   sample soffice 1 -file /tmp/pile.txt > /dev/null 2>&1
-  echo "--- pile"; sed -n '/Call graph/,/Thread_.*[^m]$/p' /tmp/pile.txt | cut -c1-190 | head -${1:-70}
+  echo "--- pile"; awk '/Call graph/{g=1} g' /tmp/pile.txt | cut -c1-260 | sed 's/^[ +!:|]*//' | head -90
   echo "--- fin de pile"; cat /tmp/plume.log | grep -v Fontconfig | head -20
 }
 touches() { osascript -e "tell application \"System Events\" to $1" || echo "(clavier simulé refusé)"; }

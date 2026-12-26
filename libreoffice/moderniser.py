@@ -135,3 +135,34 @@ if barre_mac:
             if "Thumbnails/thumbnail.png" in z.namelist():
                 open(f"{part}/plume/modeles/{os.path.basename(f)[:-4]}.png", "wb").write(z.read("Thumbnails/thumbnail.png"))
     print("modèles :", len(os.listdir(f"{part}/plume/modeles")))
+
+# --- Marque -----------------------------------------------------------------
+# On ne voit que Plume. La mention de LibreOffice reste dans « À propos » et les
+# fichiers de licence (MPL 2.0) ; les textes qui en parlent ne sont pas touchés.
+import struct
+def renomme_mo(f):
+    b = open(f, "rb").read()
+    e = "<" if b[:4] == b"\xde\x12\x04\x95" else ">"
+    n, o, t = struct.unpack(e + "3I", b[8:20])
+    lis = lambda d, i: (lambda l, p: b[p:p + l])(*struct.unpack(e + "2I", b[d + 8 * i:d + 8 * i + 8]))
+    ids, txt, k = [lis(o, i) for i in range(n)], [lis(t, i) for i in range(n)], 0
+    for i, x in enumerate(txt):
+        if i and b"LibreOffice" in x and not re.search(rb"OpenOffice|Document Foundation|[Ll]icen|https?:|\bdons?\b", x):
+            txt[i] = x.replace(b"LibreOffice", b"Plume"); k += 1
+    if not k: return 0
+    tete, corps = 28 + 16 * n, b""; tables = []
+    for l in (ids, txt):
+        for x in l: tables.append(struct.pack(e + "2I", len(x), tete + len(corps))); corps += x + b"\0"
+    open(f, "wb").write(b[:4] + struct.pack(e + "6I", 0, n, 28, 28 + 8 * n, 0, tete) + b"".join(tables) + corps)
+    return k
+print("textes renommés :", sum(renomme_mo(f) for f in glob.glob(f"{part}/**/LC_MESSAGES/*.mo", recursive=True) if "/fr" in f))
+for f in glob.glob(f"{part}/**/shell/logo*.svg", recursive=True) + glob.glob(f"{part}/shell/logo*.svg"):
+    c = "#e5e5ea" if "inverted" in f else "#3a3a3c"
+    open(f, "w").write(f'<svg xmlns="http://www.w3.org/2000/svg" width="300" height="80" viewBox="0 0 300 80"><text x="8" y="58" font-family="New York, Georgia, serif" font-size="54" fill="{c}">Plume</text></svg>')
+retires = "Donation|GetInvolved|WhatsNew|SendFeedback|QuestionAnswers"
+k = 0
+for f in glob.glob(f"{cfg}/soffice.cfg/modules/**/menubar.xml", recursive=True):
+    s = open(f, encoding="utf-8").read()
+    s, x = re.subn(rf'\s*<menu:menuitem menu:id="\.uno:({retires})"[^>]*/>', "", s); k += x
+    open(f, "w", encoding="utf-8").write(s)
+print("entrées du menu Aide retirées :", k)
