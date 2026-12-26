@@ -14,7 +14,6 @@
 #include <com/sun/star/awt/XWindow.hpp>
 #include <com/sun/star/beans/PropertyValue.hpp>
 #include <com/sun/star/beans/XPropertySet.hpp>
-#include <com/sun/star/container/XIndexContainer.hpp>
 #include <com/sun/star/container/XNameAccess.hpp>
 #include <com/sun/star/frame/XComponentLoader.hpp>
 #include <com/sun/star/frame/XDispatchProvider.hpp>
@@ -22,9 +21,6 @@
 #include <com/sun/star/frame/XFramesSupplier.hpp>
 #include <com/sun/star/frame/XLayoutManager.hpp>
 #include <com/sun/star/frame/XStatusListener.hpp>
-#include <com/sun/star/ui/XModuleUIConfigurationManagerSupplier.hpp>
-#include <com/sun/star/ui/XUIConfigurationManager.hpp>
-#include <com/sun/star/ui/XUIConfigurationPersistence.hpp>
 #include <com/sun/star/container/XIndexAccess.hpp>
 #include <com/sun/star/frame/XController.hpp>
 #include <com/sun/star/frame/XModel.hpp>
@@ -96,15 +92,15 @@ struct Etat : frame::XStatusListener {
     }
     void SAL_CALL acquire() noexcept override { ++n; }
     void SAL_CALL release() noexcept override { if (!--n) delete this; }
-    bool recu = false, dispo = false, coche = false;
+    bool recu = false, dispo = false, coche = false; uno::Any valeur;
     void SAL_CALL statusChanged(const frame::FeatureStateEvent &e) override {
         recu = true; dispo = e.IsEnabled;
-        bool b = false; coche = (e.State >>= b) && b;
+        bool b = false; coche = (e.State >>= b) && b; valeur = e.State;
     }
     void SAL_CALL disposing(const lang::EventObject &) override {}
 };
 struct Reponse { bool dispo, coche; };
-static Reponse etat(const uno::Reference<frame::XFrame> &f, NSString *uno) {
+static Reponse etat(const uno::Reference<frame::XFrame> &f, NSString *uno, uno::Any *valeur = nullptr) {
     Etat *e = new Etat; uno::Reference<frame::XStatusListener> l(e); // l le garde en vie
     try {
         uno::Reference<frame::XDispatchProvider> p(f, uno::UNO_QUERY);
@@ -112,6 +108,7 @@ static Reponse etat(const uno::Reference<frame::XFrame> &f, NSString *uno) {
         auto d = p.is() ? p->queryDispatch(u, OUString("_self"), 0) : uno::Reference<frame::XDispatch>();
         if (d.is()) { d->addStatusListener(l, u); d->removeStatusListener(l, u); if (!e->recu) e->dispo = true; }
     } catch (const uno::Exception &) {}
+    if (valeur) *valeur = e->valeur;
     return {e->dispo, e->coche};
 }
 
@@ -124,55 +121,6 @@ static NSArray<NSDictionary *> *boutonsDe(NSString *module) {
         if (!b) NSLog(@"Plume : barres.json illisible");
     });
     return module ? b[module] : nil;
-}
-static uno::Reference<ui::XUIConfigurationManager> reglages(NSString *module) {
-    auto s = service<ui::XModuleUIConfigurationManagerSupplier>("com.sun.star.ui.ModuleUIConfigurationManagerSupplier");
-    return s.is() ? s->getUIConfigurationManager(versUno(module)) : uno::Reference<ui::XUIConfigurationManager>();
-}
-static void barreHaute(NSString *module, BOOL montre);
-/// Parcourt les barres : note ce qui est affiché, et change ce que `voulu` demande. C'est le réglage de LibreOffice lui-même (clic droit › Boutons visibles).
-static NSSet<NSString *> *affiches(NSString *module, NSDictionary<NSString *, NSNumber *> *voulu) {
-    NSMutableSet *vus = [NSMutableSet new];
-    try {
-        auto m = reglages(module);
-        if (!m.is()) return vus;
-        BOOL ecrit = NO;
-        for (NSString *barre in [NSSet setWithArray:[boutonsDe(module) valueForKey:@"barre"]]) {
-            OUString r = versUno([@"private:resource/toolbar/" stringByAppendingString:barre]);
-            if (!m->hasSettings(r)) continue;
-            uno::Reference<container::XIndexAccess> lu = m->getSettings(r, voulu != nil);
-            uno::Reference<container::XIndexContainer> x(lu, uno::UNO_QUERY);
-            BOOL change = NO;
-            for (sal_Int32 i = 0; i < lu->getCount(); i++) {
-                uno::Sequence<beans::PropertyValue> p; lu->getByIndex(i) >>= p;
-                OUString cmd; sal_Int32 rang = -1; bool vu = true;
-                for (sal_Int32 k = 0; k < p.getLength(); k++) {
-                    if (p[k].Name == "CommandURL") p[k].Value >>= cmd;
-                    if (p[k].Name == "IsVisible") { rang = k; p[k].Value >>= vu; }
-                }
-                if (!cmd.startsWith(".uno:")) continue;
-                NSString *c = [versNS(cmd) substringFromIndex:5];
-                NSNumber *v = voulu[c];
-                if (v && v.boolValue != vu && x.is()) {
-                    vu = v.boolValue;
-                    if (rang < 0) { rang = p.getLength(); p.realloc(rang + 1); p.getArray()[rang].Name = OUString("IsVisible"); }
-                    p.getArray()[rang].Value <<= vu;
-                    x->replaceByIndex(i, uno::Any(p)); change = YES;
-                }
-                if (vu) [vus addObject:c];
-            }
-            if (change) { m->replaceSettings(r, lu); ecrit = YES; }
-            // Une barre vide ne prend pas de place ; elle revient dès qu'on y remet un bouton.
-            if ([barre isEqual:@"standardbar"]) {
-                BOOL plein = NO;
-                for (NSDictionary *d in boutonsDe(module)) if ([d[@"barre"] isEqual:barre] && [vus containsObject:d[@"cmd"]]) plein = YES;
-                barreHaute(module, plein);
-            }
-        }
-        uno::Reference<ui::XUIConfigurationPersistence> garde(m, uno::UNO_QUERY);
-        if (ecrit && garde.is()) garde->store();
-    } catch (const uno::Exception &e) { NSLog(@"Plume, barres : %@", versNS(e.Message)); }
-    return vus;
 }
 static NSImage *icone(NSString *cmd) {
     NSImage *i = [[NSImage alloc] initWithContentsOfURL:[NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:[NSString stringWithFormat:@"plume/icones/%@.svg", cmd]]];
@@ -204,6 +152,15 @@ static void plante(int n) {
 // MARK: Thèmes
 
 static NSColor *c(unsigned h) { return [NSColor colorWithSRGBRed:(h >> 16 & 255) / 255.0 green:(h >> 8 & 255) / 255.0 blue:(h & 255) / 255.0 alpha:1]; }
+static NSColor *mele(NSColor *a, NSColor *b, CGFloat n) { return [a blendedColorWithFraction:n ofColor:b]; }
+/// Un thème composé par la personne : une couleur et un fond suffisent, le reste en découle.
+static NSDictionary *compose(NSDictionary *d) {
+    NSColor *k = c([d[@"accent"] unsignedIntValue]), *f = c([d[@"fond"] unsignedIntValue]); BOOL nuit = [d[@"sombre"] boolValue];
+    NSMutableDictionary *r = [@{@"id": d[@"id"], @"nom": d[@"nom"], @"perso": @YES, @"fond": f, @"plan": nuit ? mele(f, NSColor.blackColor, 0.35) : mele(mele(f, k, 0.06), NSColor.blackColor, 0.02),
+        @"a": mele(f, k, nuit ? 0.35 : 0.3), @"b": mele(f, k, 0.08), @"c": mele(f, k, 0.2), @"accent": k, @"choix": mele(f, k, nuit ? 0.35 : 0.25)} mutableCopy];
+    if (nuit) r[@"sombre"] = @YES;
+    return r;
+}
 static NSArray *themes(void) {
     static NSArray *t; static dispatch_once_t un;
     dispatch_once(&un, ^{
@@ -237,6 +194,14 @@ static NSArray *themes(void) {
             @{@"id": @"lagon", @"nom": @"Lagon", @"fond": c(0xF7FCFD), @"plan": c(0xDFF0F3), @"a": c(0xA6DDE6), @"b": c(0xE0F4F3), @"c": c(0xB5D3F2), @"accent": c(0x14717F), @"choix": c(0xB5E0E7)},
             @{@"id": @"pervenche", @"nom": @"Pervenche", @"fond": c(0xFAFAFF), @"plan": c(0xE9EAF9), @"a": c(0xC3C8F8), @"b": c(0xE9E8FB), @"c": c(0xD2DCFB), @"accent": c(0x4F58BE), @"choix": c(0xCDD1F8)},
             @{@"id": @"mauve", @"nom": @"Mauve", @"fond": c(0xFCFAFC), @"plan": c(0xF1E8F0), @"a": c(0xDDBFD9), @"b": c(0xF5E6EF), @"c": c(0xD3C4DE), @"accent": c(0x84507E), @"choix": c(0xE6CDE2)},
+            @{@"id": @"sable", @"nom": @"Sable", @"fond": c(0xFCFAF7), @"plan": c(0xF1ECE4), @"a": c(0xE8D9C3), @"b": c(0xF7F0E6), @"c": c(0xDDD0C0), @"accent": c(0x7A6248), @"choix": c(0xE8DBC9)},
+            @{@"id": @"porcelaine", @"nom": @"Porcelaine", @"fond": c(0xFAFCFE), @"plan": c(0xEAF0F6), @"a": c(0xD5E3F0), @"b": c(0xF2F7FB), @"c": c(0xDCE6EA), @"accent": c(0x3F6C93), @"choix": c(0xCADDEE)},
+            @{@"id": @"hortensia", @"nom": @"Hortensia", @"fond": c(0xFAFAFE), @"plan": c(0xEAECF7), @"a": c(0xC9D3F2), @"b": c(0xEFE6F5), @"c": c(0xBFDDF0), @"accent": c(0x5A62A8), @"choix": c(0xD3D8F4)},
+            @{@"id": @"figue", @"nom": @"Figue", @"fond": c(0xFDFAFB), @"plan": c(0xF3E9ED), @"a": c(0xDDBCC9), @"b": c(0xF5E8EA), @"c": c(0xCDBBD6), @"accent": c(0x7E3F5C), @"choix": c(0xEBCDD8)},
+            @{@"id": @"pistache", @"nom": @"Pistache", @"fond": c(0xFBFDF8), @"plan": c(0xEDF4E4), @"a": c(0xCFE3B4), @"b": c(0xF4F6E2), @"c": c(0xBEDCC4), @"accent": c(0x4F7A3A), @"choix": c(0xD5E8C2)},
+            @{@"id": @"guimauve", @"nom": @"Guimauve", @"fond": c(0xFFFBFD), @"plan": c(0xF9EDF4), @"a": c(0xFFD3E6), @"b": c(0xE9E3FB), @"c": c(0xCDE7F7), @"accent": c(0xA8508C), @"choix": c(0xF7D3E6)},
+            @{@"id": @"cannelle", @"nom": @"Cannelle", @"fond": c(0xFDFAF7), @"plan": c(0xF4EAE1), @"a": c(0xE5BF9C), @"b": c(0xF7E8D8), @"c": c(0xD6B39F), @"accent": c(0x8C4F27), @"choix": c(0xEFD2B8)},
+            @{@"id": @"glacier", @"nom": @"Glacier", @"fond": c(0xF8FCFE), @"plan": c(0xE4F1F7), @"a": c(0xBCE1F0), @"b": c(0xEAF6FA), @"c": c(0xC6D6F2), @"accent": c(0x22708F), @"choix": c(0xC1E2EF)},
             @{@"id": @"nuit", @"nom": @"Nuit", @"sombre": @YES, @"fond": c(0x1F1D2B), @"plan": c(0x15131F), @"a": c(0x3A2F5C), @"b": c(0x1E2A4A), @"c": c(0x51304F), @"accent": c(0xB69CFF), @"choix": c(0x4B3F78)},
             @{@"id": @"cafe", @"nom": @"Café", @"sombre": @YES, @"fond": c(0x26201D), @"plan": c(0x1A1513), @"a": c(0x5A4032), @"b": c(0x33271F), @"c": c(0x6B4A3A), @"accent": c(0xE0B48C), @"choix": c(0x5C4434)},
             @{@"id": @"foret", @"nom": @"Forêt", @"sombre": @YES, @"fond": c(0x1B2420), @"plan": c(0x121916), @"a": c(0x2F5140), @"b": c(0x1D332B), @"c": c(0x3E5A3C), @"accent": c(0x8FCBA5), @"choix": c(0x35543F)},
@@ -251,10 +216,17 @@ static NSArray *themes(void) {
             @{@"id": @"cuivre", @"nom": @"Cuivre", @"sombre": @YES, @"fond": c(0x2A1C16), @"plan": c(0x1B110D), @"a": c(0x70402A), @"b": c(0x3C261C), @"c": c(0x7E4F35), @"accent": c(0xF0A985), @"choix": c(0x664030)},
             @{@"id": @"ambre", @"nom": @"Ambre", @"sombre": @YES, @"fond": c(0x272014), @"plan": c(0x1A150C), @"a": c(0x66501E), @"b": c(0x3A2F18), @"c": c(0x7A5426), @"accent": c(0xEDC46A), @"choix": c(0x5C4A22)},
             @{@"id": @"kaki", @"nom": @"Kaki", @"sombre": @YES, @"fond": c(0x22231A), @"plan": c(0x151610), @"a": c(0x4C5030), @"b": c(0x2F321F), @"c": c(0x5C5836), @"accent": c(0xCBD08E), @"choix": c(0x4C5032)},
+            @{@"id": @"aurore", @"nom": @"Aurore", @"sombre": @YES, @"fond": c(0x171C2B), @"plan": c(0x0F131E), @"a": c(0x2B5A5E), @"b": c(0x1E2A47), @"c": c(0x5A3A72), @"accent": c(0x86E0C6), @"choix": c(0x2E5560)},
+            @{@"id": @"velours", @"nom": @"Velours", @"sombre": @YES, @"fond": c(0x241626), @"plan": c(0x180E1A), @"a": c(0x5A2A5E), @"b": c(0x331C3A), @"c": c(0x7A2F55), @"accent": c(0xE29BE8), @"choix": c(0x57305C)},
+            @{@"id": @"expresso", @"nom": @"Expresso", @"sombre": @YES, @"fond": c(0x1E1B19), @"plan": c(0x13110F), @"a": c(0x4A3E36), @"b": c(0x2A2521), @"c": c(0x5A4538), @"accent": c(0xD9BFA6), @"choix": c(0x4C4037)},
             @{@"id": @"systeme", @"nom": @"Apple", @"a": c(0xE9EBF0), @"b": c(0xF7F7F9), @"c": c(0xDDE6F3), @"accent": NSColor.systemBlueColor},
         ];
     });
-    return t;
+    NSArray *siens = [NSUserDefaults.standardUserDefaults arrayForKey:@"plume.siens"];
+    if (!siens.count) return t;
+    NSMutableArray *l = [t mutableCopy];
+    for (NSDictionary *d in siens) [l addObject:compose(d)];
+    return l;
 }
 static NSDictionary *actuel;
 static NSColor *PlumeTrait;
@@ -297,8 +269,13 @@ static void garde(void) {
 @interface PlumeVues : NSObject
 + (NSView *)accueil;
 + (NSViewController *)palette;
-+ (NSViewController *)personnaliser;
-+ (NSViewController *)surligneur;
+@end
+/// La barre à onglets, le panneau, le pied et la petite barre de sélection (Ruban.swift).
+@interface PlumeRuban : NSObject
+- (instancetype)initWithDoc:(id<Doc>)d;
+- (NSView *)onglets; - (NSView *)ruban; - (NSView *)volet; - (NSView *)pied; - (NSView *)gestes;
+- (void)actualise; - (void)bascule;
++ (BOOL)connait:(NSString *)module;
 @end
 
 @interface Degrade : NSView
@@ -319,12 +296,17 @@ static void garde(void) {
 }
 @end
 
-@interface Fenetre : NSObject <NSToolbarDelegate, NSMenuDelegate> {
+@interface Fenetre : NSObject <NSToolbarDelegate, Doc> {
 @public
     uno::Reference<frame::XFrame> cadre;
 }
 @property (weak) NSWindow *fenetre;
 @property (copy) NSString *module, *vu;
+@property (strong) PlumeRuban *ruban;
+@property (strong) NSView *volet, *pied;
+@property (strong) NSPanel *bulleGestes;
+@property (strong) NSTitlebarAccessoryViewController *rangee;
+@property int reserve; // largeur du panneau
 @property int fois;
 @property (strong) NSView *accueil;
 @property (strong) Degrade *degrade;
@@ -350,34 +332,16 @@ static void rattrape() {
 }
 
 static NSMapTable<NSWindow *, Fenetre *> *suivies;
-/// La barre d'origine de LibreOffice, au-dessus de celle du texte : montrée seulement si on y a mis des boutons.
-static void barreHaute(NSString *module, BOOL montre) {
-    for (Fenetre *x in suivies.objectEnumerator) if ([x.module isEqual:module]) try {
-        uno::Reference<beans::XPropertySet> p(x->cadre, uno::UNO_QUERY); uno::Reference<frame::XLayoutManager> l;
-        if (p.is()) p->getPropertyValue(OUString("LayoutManager")) >>= l;
-        OUString r("private:resource/toolbar/standardbar");
-        if (!l.is() || bool(l->isElementVisible(r)) == bool(montre)) continue;
-        if (montre) { l->createElement(r); l->showElement(r); } else l->hideElement(r);
-    } catch (const uno::Exception &e) { NSLog(@"Plume, barre : %@", versNS(e.Message)); }
-}
-
-static __weak Fenetre *cible; // la fenêtre dont on compose la barre
+@interface Fenetre (Document)
+- (void)dispose; - (void)range1; - (void)ouvreVolet:(BOOL)oui; - (void)bientot; - (void)relit; - (void)rangeGestes;
+@end
 
 @implementation Fenetre
-// Les boutons de LibreOffice restent dans ses propres barres, juste en dessous.
 - (NSArray<NSToolbarItemIdentifier> *)elements {
     if ([self.module hasSuffix:@"StartModule"]) return @[NSToolbarFlexibleSpaceItemIdentifier, @"theme"];
-    // Quelques gestes, en trois groupes : revenir en arrière ; ajouter ; régler. Tout le reste est dans les menus.
-    NSMutableArray *l = [NSMutableArray arrayWithArray:@[NSToolbarFlexibleSpaceItemIdentifier, @"annuler", @"retablir", NSToolbarSpaceItemIdentifier]];
-    BOOL ecran = [self.module hasSuffix:@"PresentationDocument"];
-    if ([self aGroupe:@"Insérer"]) [l addObject:@"inserer"];
-    if (ecran) [l addObjectsFromArray:@[@"diapo", @"lecture"]];
-    if ([self.module hasSuffix:@"TextDocument"]) [l addObjectsFromArray:@[@"feutre", @"commentaire"]];
-    if (boutonsDe(self.module)) [l addObject:@"plus"];
-    [l addObjectsFromArray:@[NSToolbarSpaceItemIdentifier, @"theme", @"panneau"]];
-    return l;
+    if (self.ruban) return @[NSToolbarFlexibleSpaceItemIdentifier, @"onglets", NSToolbarFlexibleSpaceItemIdentifier, @"annuler", @"retablir", NSToolbarSpaceItemIdentifier, @"theme", @"panneau"];
+    return @[NSToolbarFlexibleSpaceItemIdentifier, @"annuler", @"retablir", NSToolbarSpaceItemIdentifier, @"theme", @"panneau"];
 }
-- (BOOL)aGroupe:(NSString *)g { return [[boutonsDe(self.module) valueForKey:@"groupe"] containsObject:g]; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)t { return self.elements; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarAllowedItemIdentifiers:(NSToolbar *)t { return self.elements; }
 
@@ -386,88 +350,28 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
 }
 
 - (NSToolbarItem *)toolbar:(NSToolbar *)t itemForItemIdentifier:(NSToolbarItemIdentifier)i willBeInsertedIntoToolbar:(BOOL)b {
-    NSArray<NSString *> *d = @{@"theme": @[@"Thème", @"paintpalette"], @"panneau": @[@"Panneau de réglages", @"sidebar.right"], @"inserer": @[@"Insérer", @"plus"], @"plus": @[@"Plus d'outils", @"ellipsis"], @"feutre": @[@"Surligneur", @"highlighter"],
-        @"annuler": @[@"Annuler", @"arrow.uturn.backward", @".uno:Undo"], @"retablir": @[@"Rétablir", @"arrow.uturn.forward", @".uno:Redo"], @"commentaire": @[@"Commentaire", @"text.bubble", @".uno:InsertAnnotation"],
-        @"diapo": @[@"Nouvelle diapositive", @"plus.rectangle.on.rectangle", @".uno:InsertPage"], @"lecture": @[@"Lancer le diaporama", @"play", @".uno:Presentation"]}[i];
-    if (!d) return nil;
-    NSToolbarItem *x;
-    if ([i isEqual:@"inserer"] || [i isEqual:@"plus"]) {
-        NSMenuToolbarItem *m = [[NSMenuToolbarItem alloc] initWithItemIdentifier:i];
-        m.menu = [[NSMenu alloc] initWithTitle:i]; m.menu.delegate = self; m.menu.autoenablesItems = NO;
-        m.showsIndicator = NO;
-        x = m;
-    } else {
-        x = [[NSToolbarItem alloc] initWithItemIdentifier:i];
-        x.target = self; x.action = [i isEqual:@"theme"] ? @selector(palette:) : [i isEqual:@"feutre"] ? @selector(surligneur:) : d.count > 2 ? @selector(geste:) : @selector(panneau:);
+    if ([i isEqual:@"onglets"]) {
+        NSToolbarItem *x = [[NSToolbarItem alloc] initWithItemIdentifier:i];
+        x.view = self.ruban.onglets; x.label = @"Onglets"; x.visibilityPriority = NSToolbarItemVisibilityPriorityHigh;
+        return x;
     }
+    NSArray<NSString *> *d = @{@"theme": @[@"Thème", @"paintpalette"], @"panneau": @[@"Panneau de réglages", @"sidebar.right"],
+        @"annuler": @[@"Annuler", @"arrow.uturn.backward", @".uno:Undo"], @"retablir": @[@"Rétablir", @"arrow.uturn.forward", @".uno:Redo"]}[i];
+    if (!d) return nil;
+    NSToolbarItem *x = [[NSToolbarItem alloc] initWithItemIdentifier:i];
+    x.target = self; x.action = [i isEqual:@"theme"] ? @selector(palette:) : d.count > 2 ? @selector(geste:) : @selector(panneau:);
     x.label = x.toolTip = d[0];
     x.image = symbole(d[1], x.label);
     x.bordered = YES;
     return x;
 }
 - (void)geste:(NSToolbarItem *)x {
-    NSString *u = @{@"annuler": @".uno:Undo", @"retablir": @".uno:Redo", @"commentaire": @".uno:InsertAnnotation", @"diapo": @".uno:InsertPage", @"lecture": @".uno:Presentation"}[x.itemIdentifier];
+    NSString *u = @{@"annuler": @".uno:Undo", @"retablir": @".uno:Redo"}[x.itemIdentifier];
     if (u) dispatch_async(dispatch_get_main_queue(), ^{ envoie(self->cadre, u); });
 }
 - (BOOL)validateToolbarItem:(NSToolbarItem *)x {
     NSString *i = x.itemIdentifier;
     return [i isEqual:@"annuler"] ? etat(cadre, @".uno:Undo").dispo : [i isEqual:@"retablir"] ? etat(cadre, @".uno:Redo").dispo : YES;
-}
-/// Une seule fois par application : l'allure épurée remplace celle d'une version précédente. Ensuite, les choix de la personne restent.
-- (void)epure {
-    if (!boutonsDe(self.module)) return;
-    NSString *k = [@"plume.epure." stringByAppendingString:self.module]; NSUserDefaults *u = NSUserDefaults.standardUserDefaults;
-    if ([u boolForKey:k]) { affiches(self.module, nil); return; }
-    [u setBool:YES forKey:k];
-    NSMutableDictionary *v = [NSMutableDictionary new];
-    for (NSDictionary *b in boutonsDe(self.module)) v[b[@"cmd"]] = @([b[@"niveau"] intValue] == 0);
-    affiches(self.module, v);
-    if ([self.module hasSuffix:@"PresentationDocument"]) try { // nouvelle diapositive : dans la barre de la fenêtre ; le reste : menu Diapo
-        uno::Reference<beans::XPropertySet> p(cadre, uno::UNO_QUERY); uno::Reference<frame::XLayoutManager> l;
-        if (p.is()) p->getPropertyValue(OUString("LayoutManager")) >>= l;
-        if (l.is()) l->hideElement(OUString("private:resource/toolbar/commontaskbar"));
-    } catch (const uno::Exception &) {}
-    if (etat(cadre, @".uno:Sidebar").coche) envoie(cadre, @".uno:Sidebar");
-}
-/// Le menu ne montre que ce qui n'est pas déjà dans les barres. « Insérer » a son bouton, les autres groupes sont des sous-menus.
-- (void)menuNeedsUpdate:(NSMenu *)menu {
-    BOOL racine = [menu.title isEqual:@"plus"], inserer = [menu.title isEqual:@"inserer"];
-    if (!racine && menu.numberOfItems) return; // sous-menu déjà rempli
-    [menu removeAllItems];
-    if (racine || inserer) [menu addItemWithTitle:@"" action:nil keyEquivalent:@""].hidden = YES; // un bouton à menu avale sa première ligne
-    NSArray *tous = boutonsDe(self.module);
-    if (racine) {
-        NSSet *la = affiches(self.module, nil);
-        for (NSString *g in [NSOrderedSet orderedSetWithArray:[tous valueForKey:@"groupe"]]) {
-            if ([g isEqual:@"Insérer"]) continue;
-            NSArray *l = [tous filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSDictionary *b, id _) { return [b[@"groupe"] isEqual:g] && ![la containsObject:b[@"cmd"]]; }]];
-            if (!l.count) continue;
-            NSMenuItem *x = [menu addItemWithTitle:g action:nil keyEquivalent:@""];
-            x.submenu = [[NSMenu alloc] initWithTitle:g]; x.submenu.autoenablesItems = NO; x.submenu.delegate = self;
-            x.representedObject = l;
-        }
-        [menu addItem:NSMenuItem.separatorItem];
-        NSMenuItem *x = [menu addItemWithTitle:@"Personnaliser la barre…" action:@selector(personnalise:) keyEquivalent:@""];
-        x.target = self; x.image = symbole(@"slider.horizontal.3", nil);
-        return;
-    }
-    NSArray *l = inserer ? [tous filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"groupe == %@", @"Insérer"]]
-                         : menu.supermenu.itemArray[[menu.supermenu indexOfItemWithSubmenu:menu]].representedObject;
-    for (NSDictionary *b in l) {
-        NSString *uno = [@".uno:" stringByAppendingString:b[@"menu"]];
-        NSMenuItem *x = [menu addItemWithTitle:b[@"nom"] action:@selector(lance:) keyEquivalent:@""];
-        x.target = self; x.representedObject = uno; x.image = icone(b[@"cmd"]);
-        auto e = etat(cadre, uno);
-        x.enabled = e.dispo; x.state = e.coche ? NSControlStateValueOn : NSControlStateValueOff;
-    }
-}
-- (void)lance:(NSMenuItem *)x {
-    NSString *u = x.representedObject;
-    dispatch_async(dispatch_get_main_queue(), ^{ envoie(self->cadre, u); }); // une fois le menu refermé
-}
-- (void)surligneur:(id)x {
-    if (self.bulle.shown) return [self.bulle close];
-    cible = self; [self montre:[NSClassFromString(@"PlumeVues") surligneur] sous:@"feutre"];
 }
 /// Peint la sélection. -1 efface. Faux si rien n'est sélectionné.
 - (BOOL)peint:(int)couleur {
@@ -503,10 +407,9 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
             return e;
         }];
     } else { [NSEvent removeMonitor:self.oreille]; self.oreille = nil; }
-    for (NSToolbarItem *x in self.fenetre.toolbar.items) if ([x.itemIdentifier isEqual:@"feutre"]) x.image = symbole(oui ? @"pencil.tip.crop.circle.fill" : @"highlighter", x.label);
+    [self bientot];
 }
 - (void)dealloc { if (_echap) [NSEvent removeMonitor:_echap]; if (_oreille) [NSEvent removeMonitor:_oreille]; }
-- (void)personnalise:(id)x { dispatch_async(dispatch_get_main_queue(), ^{ cible = self; [self montre:[NSClassFromString(@"PlumeVues") personnaliser] sous:@"plus"]; }); }
 - (void)montre:(NSViewController *)v sous:(NSString *)i {
     [self.bulle close];
     self.bulle = [NSPopover new];
@@ -521,7 +424,7 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
     }
     for (NSToolbarItem *x in self.fenetre.toolbar.items) if ([x.itemIdentifier isEqual:i]) if (@available(macOS 14.0, *)) [self.bulle showRelativeToToolbarItem:x];
 }
-- (void)panneau:(id)x { envoie(cadre, @".uno:Sidebar"); }
+- (void)panneau:(id)x { if (self.ruban) [self.ruban bascule]; else envoie(cadre, @".uno:Sidebar"); }
 - (void)palette:(NSToolbarItem *)x {
     if (self.bulle.shown) return [self.bulle close];
     [self montre:[NSClassFromString(@"PlumeVues") palette] sous:@"theme"];
@@ -533,10 +436,25 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
     f.titlebarAppearsTransparent = YES;
     f.titlebarSeparatorStyle = NSTitlebarSeparatorStyleNone;
     f.toolbarStyle = NSWindowToolbarStyleUnifiedCompact;
+    [self rangeGestes]; self.bulleGestes = nil;
+    [self.volet removeFromSuperview]; [self.pied removeFromSuperview]; self.volet = self.pied = nil; self.reserve = 0;
+    self.ruban = [NSClassFromString(@"PlumeRuban") connait:module] ? [[NSClassFromString(@"PlumeRuban") alloc] initWithDoc:self] : nil;
     NSToolbar *t = [[NSToolbar alloc] initWithIdentifier:[@"plume." stringByAppendingString:module]];
     t.delegate = self; t.displayMode = NSToolbarDisplayModeIconOnly;
+    if (self.ruban) t.centeredItemIdentifiers = [NSSet setWithObject:@"onglets"];
     NSRect avant = f.frame;
     f.toolbar = t;
+    if (self.rangee) { [self.rangee removeFromParentViewController]; self.rangee = nil; }
+    if (self.ruban) {
+        NSTitlebarAccessoryViewController *a = [NSTitlebarAccessoryViewController new];
+        a.view = self.ruban.ruban; a.view.frame = NSMakeRect(0, 0, f.frame.size.width, 44); a.layoutAttribute = NSLayoutAttributeBottom; a.fullScreenMinHeight = 44;
+        [f addTitlebarAccessoryViewController:a]; self.rangee = a;
+        self.volet = self.ruban.volet; self.pied = self.ruban.pied;
+        self.volet.autoresizingMask = NSViewMinXMargin | NSViewHeightSizable;
+        self.pied.autoresizingMask = NSViewWidthSizable | (f.contentView.flipped ? NSViewMinYMargin : NSViewMaxYMargin);
+        self.volet.hidden = self.pied.hidden = YES;
+        [f.contentView addSubview:self.volet]; [f.contentView addSubview:self.pied];
+    }
     // La barre agrandit la fenêtre : on la garde dans l'écran.
     if (f.screen && !(f.styleMask & NSWindowStyleMaskFullScreen)) avant = NSIntersectionRect(avant, f.screen.visibleFrame);
     if (!NSIsEmptyRect(avant) && !NSEqualRects(avant, f.frame)) [f setFrame:avant display:YES];
@@ -562,7 +480,7 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
         f.titleVisibility = NSWindowTitleVisible;
         [NSAnimationContext runAnimationGroup:^(NSAnimationContext *x) { x.duration = 0.25; a.animator.alphaValue = 0; } completionHandler:^{ [a removeFromSuperview]; }];
     }
-    if (!debut) [self performSelector:@selector(epure) withObject:nil afterDelay:0.15];
+    if (self.ruban) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 7), dispatch_get_main_queue(), ^{ [self range1]; [self ouvreVolet:NO]; [self relit]; });
     [self performSelector:@selector(range) withObject:nil afterDelay:0.3];
 }
 /// Demande à LibreOffice de replacer ses barres sous la nôtre.
@@ -579,6 +497,7 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
         uno::Reference<frame::XLayoutManager> l;
         if (p.is()) p->getPropertyValue(OUString("LayoutManager")) >>= l;
         if (l.is()) l->doLayout();
+        [self dispose];
         uno::Reference<awt::XWindowPeer> w(cadre->getContainerWindow(), uno::UNO_QUERY);
         if (w.is()) w->invalidate(awt::InvalidateStyle::CHILDREN | awt::InvalidateStyle::UPDATE);
     } catch (const uno::Exception &) {}
@@ -593,6 +512,8 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
     f.backgroundColor = NSColor.windowBackgroundColor;
 }
 @end
+
+#import "Document.h"
 
 /// Le panneau de droite grise ses titres : on les met à plat, comme dans Pages.
 static void aplatis(void) {
@@ -668,6 +589,15 @@ static void examine(void) {
     [NSUserDefaults.standardUserDefaults setObject:ident forKey:@"plume.theme"];
     [self applique];
 }
++ (NSString *)compose:(NSString *)nom accent:(int)k fond:(int)f sombre:(BOOL)nuit {
+    NSUserDefaults *u = NSUserDefaults.standardUserDefaults; NSString *i = [@"siens." stringByAppendingString:NSUUID.UUID.UUIDString];
+    [u setObject:[([u arrayForKey:@"plume.siens"] ?: @[]) arrayByAddingObject:@{@"id": i, @"nom": nom, @"accent": @(k), @"fond": @(f), @"sombre": @(nuit)}] forKey:@"plume.siens"];
+    return i;
+}
++ (void)oublie:(NSString *)i {
+    NSUserDefaults *u = NSUserDefaults.standardUserDefaults;
+    [u setObject:[[u arrayForKey:@"plume.siens"] filteredArrayUsingPredicate:[NSPredicate predicateWithFormat:@"id != %@", i]] forKey:@"plume.siens"];
+}
 + (void)applique {
     NSApp.appearance = apparence();
     SEL s = NSSelectorFromString(@"systemColorsChanged:");
@@ -675,15 +605,7 @@ static void examine(void) {
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 5 * NSEC_PER_SEC / 10), dispatch_get_main_queue(), ^{ aplatis(); for (Fenetre *x in suivies.objectEnumerator) [x range]; });
     for (Fenetre *x in suivies.objectEnumerator) [x place];
 }
-static Fenetre *devant(void) { return cible ?: [suivies objectForKey:NSApp.mainWindow] ?: [suivies objectForKey:NSApp.keyWindow] ?: suivies.objectEnumerator.nextObject; }
-+ (NSArray *)boutons {
-    NSString *m = devant().module;
-    NSSet *la = affiches(m, nil);
-    NSMutableArray *r = [NSMutableArray new];
-    for (NSDictionary *b in boutonsDe(m)) { NSMutableDictionary *d = [b mutableCopy]; d[@"visible"] = @([la containsObject:b[@"cmd"]]); d[@"icone"] = icone(b[@"cmd"]); [r addObject:d]; }
-    return r;
-}
-+ (void)montre:(NSDictionary<NSString *, NSNumber *> *)voulu { NSString *m = devant().module; if (m) affiches(m, voulu); }
+static Fenetre *devant(void) { return [suivies objectForKey:NSApp.mainWindow] ?: [suivies objectForKey:NSApp.keyWindow] ?: suivies.objectEnumerator.nextObject; }
 + (int)feutre { NSNumber *n = [NSUserDefaults.standardUserDefaults objectForKey:@"plume.feutre"]; return n ? n.intValue : 0xFDE661; }
 + (void)setFeutre:(int)k { [NSUserDefaults.standardUserDefaults setInteger:k forKey:@"plume.feutre"]; }
 + (BOOL)surligne:(int)k { return [devant() peint:k]; }
@@ -768,7 +690,7 @@ __attribute__((constructor)) static void demarre(void) {
                 BOOL vue = NO;
                 for (NSWindow *w in NSApp.windows) if (w.visible && (w.styleMask & NSWindowStyleMaskTitled)) vue = YES;
                 if (!vue || ++calme < 4) return;
-                pret = YES; [Pont applique]; aplatis();
+                pret = YES; [Pont applique]; aplatis(); ecoute();
                 if (getenv("PLUME_ARBRE")) for (int n : {SIGSEGV, SIGABRT, SIGBUS, SIGTRAP, SIGILL}) suite = signal(n, plante);
             }
             examine();

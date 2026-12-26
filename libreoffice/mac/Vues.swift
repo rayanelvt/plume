@@ -5,26 +5,34 @@ import SwiftUI
 @objc(PlumeVues) @MainActor final class PlumeVues: NSObject {
     @objc static func accueil() -> NSView { NSHostingView(rootView: Accueil()) }
     @objc static func palette() -> NSViewController { bulle(Palette().padding(18)) }
-    @objc static func personnaliser() -> NSViewController { bulle(Atelier()) }
-    @objc static func surligneur() -> NSViewController { bulle(Feutre().padding(18)) }
-    private static func bulle(_ v: some View) -> NSViewController {
+        private static func bulle(_ v: some View) -> NSViewController {
         let c = NSHostingController(rootView: v)
         c.sizingOptions = .preferredContentSize
         return c
     }
 }
 
-@MainActor private final class Ambiance: ObservableObject {
+@MainActor final class Ambiance: ObservableObject {
     static let seule = Ambiance()
     struct Theme: Identifiable {
         let id, nom: String
         let a, b, c, accent, fond, plan: Color
-        let sombre: Bool
+        let sombre, perso: Bool
     }
-    let tous: [Theme] = Pont.themes.map { t in
+    @Published private(set) var tous = Ambiance.lit()
+    private static func lit() -> [Theme] { Pont.themes.map { t in
         func c(_ k: String) -> Color { Color(nsColor: t[k] as? NSColor ?? .gray) }
         return Theme(id: t["id"] as! String, nom: t["nom"] as! String, a: c("a"), b: c("b"), c: c("c"), accent: c("accent"),
-                     fond: t["fond"] == nil ? Color(nsColor: .windowBackgroundColor) : c("fond"), plan: t["plan"] == nil ? Color(nsColor: .underPageBackgroundColor) : c("plan"), sombre: t["sombre"] != nil)
+                     fond: t["fond"] == nil ? Color(nsColor: .windowBackgroundColor) : c("fond"), plan: t["plan"] == nil ? Color(nsColor: .underPageBackgroundColor) : c("plan"), sombre: t["sombre"] != nil, perso: t["perso"] != nil)
+    } }
+    func compose(_ nom: String, accent: Int, fond: Int, sombre: Bool) {
+        let i = Pont.compose(nom, accent: Int32(accent), fond: Int32(fond), sombre: sombre)
+        tous = Self.lit()
+        if let t = tous.first(where: { $0.id == i }) { choisis(t) }
+    }
+    func oublie(_ t: Theme) {
+        if id == t.id { choisis(tous[0]) }
+        Pont.oublie(t.id); tous = Self.lit()
     }
     @Published private(set) var id = Pont.theme
     var theme: Theme { tous.first { $0.id == id } ?? tous[0] }
@@ -34,13 +42,28 @@ import SwiftUI
     }
 }
 
-/// Le nuancier : chaque thème est une petite fenêtre peinte dans ses couleurs.
+/// Le nuancier : chaque thème est une petite fenêtre peinte dans ses couleurs. Les siens d'abord.
 private struct Palette: View {
     @ObservedObject private var ambiance = Ambiance.seule
+    @State private var cree = false
     var body: some View {
-        VStack(alignment: .leading, spacing: 10) {
-            rangee("Clairs", ambiance.tous.filter { !$0.sombre })
-            rangee("Sombres", ambiance.tous.filter(\.sombre)).padding(.top, 8)
+        if cree { Composeur { cree = false } } else {
+            VStack(alignment: .leading, spacing: 14) {
+                HStack {
+                    Text("Thème").font(.system(size: 15, weight: .semibold)); Spacer()
+                    Button { cree = true } label: { Label("Créer le mien", systemImage: "plus").font(.system(size: 12, weight: .medium)).padding(.horizontal, 11).frame(height: 26).background(.tint.opacity(0.13), in: .capsule).foregroundStyle(.tint) }.buttonStyle(Souple())
+                }
+                ScrollView {
+                    VStack(alignment: .leading, spacing: 18) {
+                        if ambiance.tous.contains(where: \.perso) { rangee("Les miens", ambiance.tous.filter(\.perso)) }
+                        rangee("Clairs", ambiance.tous.filter { !$0.sombre && !$0.perso })
+                        rangee("Sombres", ambiance.tous.filter { $0.sombre && !$0.perso })
+                    }
+                    .padding(4)
+                }
+                .scrollIndicators(.never).frame(height: 440)
+            }
+            .tint(ambiance.theme.accent)
         }
     }
     private func rangee(_ titre: String, _ l: [Ambiance.Theme]) -> some View {
@@ -58,6 +81,7 @@ private struct Palette: View {
                     .buttonStyle(Souple())
                     .accessibilityLabel(t.nom)
                     .accessibilityAddTraits(ambiance.id == t.id ? .isSelected : [])
+                    .contextMenu { if t.perso { Button("Supprimer ce thème", role: .destructive) { ambiance.oublie(t) } } }
                 }
             }
         }
@@ -90,84 +114,58 @@ private struct Vignette: View {
     }
 }
 
-/// Composer sa barre : un clic pose ou retire un bouton, la barre change aussitôt.
-private struct Atelier: View {
-    private struct Outil: Identifiable {
-        let id, nom, groupe: String
-        let niveau: Int
-        let icone: NSImage?
-        var visible: Bool
-    }
-    private static let niveaux = ["Essentiel", "Confort", "Complet"]
+/// Son propre thème : une couleur, sa force, un fond. L'aperçu suit chaque geste.
+private struct Composeur: View {
+    let fini: () -> Void
     @ObservedObject private var ambiance = Ambiance.seule
-    @State private var outils: [Outil] = Pont.boutons.map { b in
-        Outil(id: b["cmd"] as? String ?? "", nom: (b["nom"] as? String ?? "").replacingOccurrences(of: "…", with: ""), groupe: b["groupe"] as? String ?? "",
-              niveau: b["niveau"] as? Int ?? 3, icone: b["icone"] as? NSImage, visible: b["visible"] as? Bool ?? false)
+    @State private var nom = ""
+    @State private var teinte = 0.58
+    @State private var force = 0.45
+    @State private var fond = 1
+    private var sombre: Bool { fond == 3 }
+    private func code(_ s: Double, _ b: Double) -> Int {
+        let c = NSColor(colorSpace: .sRGB, hue: teinte, saturation: s, brightness: b, alpha: 1)
+        return Int(c.redComponent * 255) << 16 | Int(c.greenComponent * 255) << 8 | Int(c.blueComponent * 255)
     }
-    private var niveau: Int? { (0..<3).first { n in outils.allSatisfy { $0.visible == ($0.niveau <= n) } } }
-    private var groupes: [String] { outils.reduce(into: []) { if !$0.contains($1.groupe) { $0.append($1.groupe) } } }
-
+    private var accent: Int { sombre ? code(0.2 + force * 0.4, 0.95) : code(0.3 + force * 0.6, 0.6 - force * 0.1) }
+    private var papier: Int { [0xFFFFFF, code(0.012 + force * 0.02, 0.995), code(0.05 + force * 0.07, 0.985), code(0.15 + force * 0.3, 0.15)][fond] }
+    private func teint(_ k: Int) -> Color { Color(.sRGB, red: Double(k >> 16 & 255) / 255, green: Double(k >> 8 & 255) / 255, blue: Double(k & 255) / 255) }
     var body: some View {
-        VStack(alignment: .leading, spacing: 14) {
-            VStack(alignment: .leading, spacing: 3) {
-                Text("Votre barre d'outils").font(.system(size: 15, weight: .semibold))
-                Text("Cliquez pour ajouter ou retirer. Le reste se range dans les menus.").font(.system(size: 12)).foregroundStyle(.secondary)
+        VStack(alignment: .leading, spacing: 18) {
+            HStack {
+                Button { fini() } label: { Label("Thèmes", systemImage: "chevron.left").font(.system(size: 12)) }.buttonStyle(.plain).foregroundStyle(.secondary)
+                Spacer(); Text("Mon thème").font(.system(size: 15, weight: .semibold)); Spacer(); Color.clear.frame(width: 60, height: 1)
             }
-            Picker("Quantité de boutons", selection: Binding(get: { niveau ?? -1 }, set: { n in regle { $0.niveau <= n } })) {
-                ForEach(0..<3, id: \.self) { Text(Self.niveaux[$0]).tag($0) }
-            }
-            .pickerStyle(.segmented).labelsHidden()
-            ScrollView {
-                VStack(alignment: .leading, spacing: 18) {
-                    ForEach(groupes, id: \.self) { g in
-                        VStack(alignment: .leading, spacing: 8) {
-                            Text(g).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-                            LazyVGrid(columns: Array(repeating: GridItem(.fixed(82), spacing: 8), count: 4), alignment: .leading, spacing: 8) {
-                                ForEach(outils.filter { $0.groupe == g }) { o in tuile(o) }
-                            }
-                        }
-                    }
+            VStack(spacing: 0) {
+                HStack(spacing: 6) {
+                    ForEach([0xFF5F57, 0xFEBC2E, 0x28C840], id: \.self) { Circle().fill(teint($0)).frame(width: 8, height: 8) }
+                    Spacer()
+                    Capsule().fill(teint(accent).opacity(0.2)).frame(width: 54, height: 14); Capsule().fill(teint(accent)).frame(width: 34, height: 14)
                 }
-                .padding(.bottom, 14)
+                .padding(10).background(teint(papier))
+                RoundedRectangle(cornerRadius: 3).fill(.white).frame(width: 150).padding(.top, 14)
+                    .overlay(alignment: .top) { VStack(alignment: .leading, spacing: 6) { Capsule().fill(teint(accent)).frame(width: 60, height: 6); ForEach([110, 118, 84], id: \.self) { Capsule().fill(.black.opacity(0.13)).frame(width: $0, height: 4) } }.padding(.top, 28) }
+                    .frame(maxWidth: .infinity).background(teint(papier).overlay(teint(accent).opacity(sombre ? 0.05 : 0.08)))
             }
-            .scrollIndicators(.never)
-            .frame(height: 380)
-        }
-        .padding([.horizontal, .top], 18)
-        .frame(width: 388)
-        .tint(ambiance.theme.accent)
-    }
-    private func tuile(_ o: Outil) -> some View {
-        Button { regle { $0.id == o.id ? !$0.visible : $0.visible } } label: {
-            VStack(spacing: 5) {
-                Group { if let i = o.icone { Image(nsImage: i).renderingMode(.template).resizable() } else { Image(systemName: "textformat").resizable().scaledToFit() } }
-                    .frame(width: 19, height: 19)
-                Text(o.nom).font(.system(size: 10)).lineLimit(2, reservesSpace: true).multilineTextAlignment(.center)
+            .frame(height: 150).clipShape(.rect(cornerRadius: 14, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.primary.opacity(0.1)))
+            VStack(alignment: .leading, spacing: 6) { Text("Couleur").font(.system(size: 12)).foregroundStyle(.secondary); Arcenciel(valeur: $teinte) }
+            VStack(alignment: .leading, spacing: 6) { Text("Intensité").font(.system(size: 12)).foregroundStyle(.secondary); Slider(value: $force).controlSize(.small).accessibilityLabel("Intensité") }
+            Picker("Fond", selection: $fond) { ForEach(Array(["Blanc", "Doux", "Teinté", "Sombre"].enumerated()), id: \.offset) { Text($1).tag($0) } }.pickerStyle(.segmented).labelsHidden()
+            HStack {
+                TextField("Nom du thème", text: $nom).textFieldStyle(.roundedBorder)
+                Button("Enregistrer") {
+                    let n = nom.trimmingCharacters(in: .whitespaces)
+                    ambiance.compose(n.isEmpty ? "Mon thème \(ambiance.tous.filter(\.perso).count + 1)" : n, accent: accent, fond: papier, sombre: sombre); fini()
+                }
+                .buttonStyle(.borderedProminent)
             }
-            .foregroundStyle(o.visible ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
-            .padding(.horizontal, 5).padding(.top, 10).padding(.bottom, 5).frame(maxWidth: .infinity)
-            .background(o.visible ? AnyShapeStyle(ambiance.theme.accent.opacity(0.16)) : AnyShapeStyle(.primary.opacity(0.035)), in: .rect(cornerRadius: 12))
-            .overlay(alignment: .topTrailing) {
-                if o.visible { Image(systemName: "checkmark").font(.system(size: 8, weight: .bold)).foregroundStyle(ambiance.theme.accent).padding(7) }
-            }
-            .contentShape(.rect(cornerRadius: 12))
         }
-        .buttonStyle(Souple()).help(o.nom).accessibilityLabel(o.nom)
-        .accessibilityAddTraits(o.visible ? .isSelected : [])
-        .animation(.easeOut(duration: 0.14), value: o.visible)
-    }
-    private func regle(_ veut: (Outil) -> Bool) {
-        var change: [String: NSNumber] = [:]
-        for i in outils.indices where veut(outils[i]) != outils[i].visible {
-            outils[i].visible.toggle()
-            change[outils[i].id] = NSNumber(value: outils[i].visible)
-        }
-        if !change.isEmpty { Pont.montre(change) }
+        .frame(width: 330).tint(teint(accent))
     }
 }
 
 /// Le surligneur : une forme, une épaisseur, une couleur. Mêmes proportions que mac/Dessin.mm.
-private struct Feutre: View {
+struct Feutre: View {
     private static let formes = ["Rond", "Droit", "Bas du texte", "Souligné", "Vague"]
     private static let epaisseurs = ["Fin", "Moyen", "Large"]
     private static let couleurs: [(String, Int)] = [("Jaune", 0xFFE66D), ("Pêche", 0xFFCBA4), ("Corail", 0xFFB3AB), ("Rose", 0xFFBEDC), ("Lilas", 0xDEC8FF), ("Ciel", 0xB4DCFF), ("Menthe", 0xB2ECDC), ("Pomme", 0xCDEFA0), ("Sable", 0xE9DCC3), ("Gris", 0xDADDE3)]
@@ -537,7 +535,7 @@ private struct Fiche: View {
 }
 
 /// S'assombrit à peine au clic.
-private struct Souple: ButtonStyle {
+struct Souple: ButtonStyle {
     func makeBody(configuration: Configuration) -> some View { Corps(c: configuration) }
     private struct Corps: View {
         let c: ButtonStyleConfiguration

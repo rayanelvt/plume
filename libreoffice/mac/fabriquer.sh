@@ -25,7 +25,7 @@ cible=$(uname -m)-apple-macos14.0
 rtl=$(find "$T/sdk" -path "*/rtl/ustring.hxx" | head -1); echo "entêtes : $rtl"
 python3 mac/crochets.py "$P/Frameworks" "$T/inc/crochets.h"
 for f in Pont Dessin; do clang++ -c -std=c++20 -O2 -fobjc-arc -target "$cible" -DUNX -DMACOSX -DCPPU_ENV=gcc3 -I"${rtl%/rtl/*}" -I"$T/inc" -Imac -o "$T/$f.o" mac/$f.mm; done
-swiftc -O -target "$cible" -parse-as-library -emit-library -module-name PlumeVues -import-objc-header mac/Pont.h mac/Vues.swift "$T/Pont.o" "$T/Dessin.o" -lc++ \
+swiftc -O -target "$cible" -parse-as-library -emit-library -module-name PlumeVues -import-objc-header mac/Pont.h mac/Vues.swift mac/Ruban.swift "$T/Pont.o" "$T/Dessin.o" -lc++ \
   -Xlinker -undefined -Xlinker dynamic_lookup -Xlinker -install_name -Xlinker @executable_path/../Frameworks/libplume.dylib -o "$P/Frameworks/libplume.dylib"
 hdiutil detach -quiet "$T/sdk"
 

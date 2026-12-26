@@ -158,7 +158,7 @@ bool dessine(int type, int part, const Rect *z, int e, const Valeur *v, CGContex
                 if (actif && (e & (APPUI | SURVOL))) plein(r, x, [NSColor colorWithWhite:0 alpha:(e & APPUI) ? 0.2 : 0.05]); if (actif) relache(r, x, e & APPUI, cadre); return true; }
             bool plat = b && b->plat, mis = v->etat == 1;
             if (!plat) { if (actif) pose(r, x, sombre() ? [NSColor colorWithWhite:1 alpha:0.12] : NSColor.whiteColor); else plein(r, x, encre(0.03)); bord(r, x, encre(0.08)); }
-            if (mis) plein(r, x, accent(0.16));
+            if (mis) plein(r, x, encre(0.09)); // comme dans Word : un gris calme, pas une pastille bleue
             if (actif && (e & (APPUI | SURVOL))) plein(r, x, encre((e & APPUI) ? ENFONCE : 0.035));
             if (actif) relache(r, x, e & APPUI, cadre);
             return true;
@@ -417,7 +417,8 @@ void *choisi(void *moi, int genre, const uint32_t *k, void *zones, bool trait, b
 }
 uint32_t teinteChoisie() { // posée à 30 % : voir TransparentSelectionPercent dans moderniser.py
     NSColor *k = [NSColor.controlAccentColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
-    return rvb(sombre() ? [k blendedColorWithFraction:0.3 ofColor:NSColor.blackColor] : k);
+    // Plus gris que la couleur du thème : le texte choisi se voit sans crier.
+    return rvb(sombre() ? [k blendedColorWithFraction:0.3 ofColor:NSColor.blackColor] : [k blendedColorWithFraction:0.42 ofColor:[NSColor colorWithSRGBRed:0.45 green:0.48 blue:0.54 alpha:1]]);
 }
 /// Les lignes choisies des listes : arrondies, comme dans le Finder.
 struct Ligne : Lieu { uint32_t a = encreFeutre; Ligne(int x) : Lieu(x) { encreFeutre = 0xFFFFFFFF; } ~Ligne() { encreFeutre = a; } };

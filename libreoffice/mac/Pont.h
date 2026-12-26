@@ -1,14 +1,30 @@
 #import <AppKit/AppKit.h>
 NS_ASSUME_NONNULL_BEGIN
+/// Un document ouvert, vu par la barre à onglets et le panneau. Les commandes sont celles de LibreOffice, sans « .uno: ».
+@protocol Doc <NSObject>
+@property (readonly, copy, nullable) NSString *module;
+/// cmd, nom, groupe, niveau
+@property (readonly) NSArray<NSDictionary<NSString *, id> *> *boutons;
+- (NSString *)nomDe:(NSString *)cmd NS_SWIFT_NAME(nom(de:));
+- (nullable NSImage *)dessinDe:(NSString *)cmd NS_SWIFT_NAME(dessin(de:));
+/// dispo, coche, valeur
+- (NSDictionary<NSString *, NSDictionary<NSString *, id> *> *)lis:(NSArray<NSString *> *)cmds NS_SWIFT_NAME(lis(_:));
+- (void)lance:(NSString *)cmd avec:(NSDictionary<NSString *, id> *)a NS_SWIFT_NAME(lance(_:avec:));
+/// genre (« », tableau, image, forme), choisi, zoom, paragraphe, page.*
+@property (readonly) NSDictionary<NSString *, id> *situation;
+@property (readonly) NSArray<NSDictionary<NSString *, id> *> *styles;
+- (void)pose:(NSDictionary<NSString *, id> *)a sur:(NSString *)quoi NS_SWIFT_NAME(pose(_:sur:));
+- (void)ouvreVolet:(BOOL)oui NS_SWIFT_NAME(ouvreVolet(_:));
+@end
 /// Relie les vues Apple au moteur de LibreOffice.
 @interface Pont : NSObject
 /// id, nom, a, b, c (dégradé), accent : couleurs NSColor.
 @property (class, readonly) NSArray<NSDictionary<NSString *, id> *> *themes;
 @property (class, readonly) NSString *theme;
 + (void)choisisTheme:(NSString *)ident;
-/// Les boutons des barres de la fenêtre au premier plan : cmd, nom, groupe, niveau, visible, icone.
-@property (class, readonly) NSArray<NSDictionary<NSString *, id> *> *boutons;
-+ (void)montre:(NSDictionary<NSString *, NSNumber *> *)voulu;
+/// Un thème à soi : une couleur, un fond. Rend son identifiant.
++ (NSString *)compose:(NSString *)nom accent:(int)k fond:(int)f sombre:(BOOL)nuit NS_SWIFT_NAME(compose(_:accent:fond:sombre:));
++ (void)oublie:(NSString *)ident;
 /// Le surligneur : la couleur, avec la forme et l'épaisseur dans ses derniers bits (rouge …01, vert …10, bleu : forme × 3 + épaisseur).
 @property (class) int feutre;
 @property (class) BOOL enMain;

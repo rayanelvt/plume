@@ -144,6 +144,13 @@ for m, l in essentiel.items():
     vus = {b["cmd"] for b in liste}
     assert not set(l.split()) - vus, f"{m} : introuvables {set(l.split()) - vus}"
     open(f, "w", encoding="utf-8").write(s)
+# Dans Diapo et Dessin, les outils du texte étaient dans une barre qui apparaissait et disparaissait : ils ont leur place fixe.
+for a in ("simpress", "sdraw"):
+    l = barres["com.sun.star." + services[a]]; la = {b["cmd"] for b in l}
+    essentiels = "CharFontName FontHeight Bold Italic Underline Color StartPara CenterPara EndPara DefaultBullet DefaultNumbering LineSpacing FillColor XLineColor".split()
+    for b in l: b["niveau"] = max(b["niveau"], 1)
+    for c in essentiels + "Strikeout SuperScript SubScript Grow Shrink CharBackColor JustifyPara IncrementIndent DecrementIndent ParaspaceIncrease ParaspaceDecrease".split():
+        if c not in la: l.append({"cmd": c, "nom": connus[c][1], "groupe": connus[c][0], "menu": connus[c][2], "barre": "", "niveau": 0 if c in essentiels else 1})
 ordre = list(dict.fromkeys(g for g, *_ in noms))
 for k, l in barres.items(): # une commande présente dans deux barres : on garde la plus en vue
     vu = {}
@@ -154,6 +161,8 @@ for k, l in barres.items(): # une commande présente dans deux barres : on garde
 import json
 os.makedirs(f"{part}/plume/icones", exist_ok=True)
 json.dump(barres, open(f"{part}/plume/barres.json", "w", encoding="utf-8"), ensure_ascii=False)
+import shutil
+shutil.copy(f"{ICI}/icones/ruban.json", f"{part}/plume/ruban.json") # la barre à onglets (mac/Ruban.swift)
 sans = set()
 for b in {b["cmd"]: b for l in barres.values() for b in l}.values():
     if i := table.get(b["cmd"].lower()): open(f"{part}/plume/icones/{b['cmd']}.svg", "w").write(dessin(i, 16, 1.3, "#000000", 1.6))
@@ -229,6 +238,47 @@ if barre_mac:
             else: k = s.rindex("</menu:menupopup>", a, b); s = s[:k] + "<menu:menuseparator/>\n" + t + "\n" + s[k:]
         assert s.count("menu:id=") == avant
         open(f, "w", encoding="utf-8").write(s)
+    # Les menus suivent la même logique que les onglets : ajouter, mettre en forme, la page, relire, regarder.
+    # On déplace, on ne retire rien : le compte est vérifié à la fin.
+    import xml.etree.ElementTree as ET
+    M = "{http://openoffice.org/2001/menu}"; ET.register_namespace("menu", M[1:-1])
+    def u(i): return ".uno:" + i
+    plans = {
+        "swriter": ([("page", "Page", "PageDialog TitlePageDialog - InsertHeaderFooterMenu PageNumberWizard FormatColumns Watermark - BreaksMenu InsertPagebreak - ThemeDialog ChapterNumberingDialog LineNumberingDialog FootnoteDialog".split()),
+                     ("relire", "Révision", "SpellingAndGrammarDialog SpellOnline ThesaurusDialog LanguageMenu Hyphenate - WordCountDialog AccessibilityCheck AccessibilityCheckOnline - ChangesMenu EditCommentsMenu - CompareDocuments MergeDocuments ProtectMenu".split())],
+                    "PickList EditMenu InsertMenu FormatMenu page TableMenu relire ToolsMenu ViewMenu".split()),
+        "scalc": ([("relire", "Révision", "SpellDialog SpellOnline ThesaurusDialog LanguageMenu Hyphenate - ChangesMenu SheetCommentMenu - CompareDocuments MergeDocuments".split())],
+                  "PickList EditMenu InsertMenu FormatMenu SheetMenu DataMenu relire ToolsMenu ViewMenu".split()),
+        "simpress": ([("relire", "Révision", "SpellDialog SpellOnline ThesaurusDialog LanguageMenu Hyphenation".split())],
+                     "PickList EditMenu InsertMenu FormatMenu SlideMenu SlideShowMenu TableMenu relire ToolsMenu ViewMenu".split()),
+    }
+    for m, (neufs, suite) in plans.items():
+        f = f"{cfg}/soffice.cfg/modules/{m}/menubar/menubar.xml"
+        x = ET.parse(f); racine = x.getroot(); ids = lambda: sorted(e.get(M + "id") for e in racine.iter() if e.get(M + "id") and e.get(M + "id").startswith(".uno:"))
+        avant = ids(); perdus = []
+        for cle, nom, l in neufs:
+            menu = ET.SubElement(racine, M + "menu", {M + "id": f"plume:{cle}", M + "label": nom}); pop = ET.SubElement(menu, M + "menupopup")
+            for i in l:
+                if i == "-":
+                    if len(pop) and pop[-1].tag != M + "menuseparator": ET.SubElement(pop, M + "menuseparator")
+                    continue
+                pere = {e: p for p in racine.iter() for e in p}
+                e = next((e for e in racine.iter() if e.get(M + "id") == u(i)), None)
+                if e is None: perdus.append(i); continue
+                pere[e].remove(e); e.tail = "\n"; pop.append(e)
+            if len(pop) and pop[-1].tag == M + "menuseparator": pop.remove(pop[-1])
+        for p in racine.iter(M + "menupopup"): # traits en double ou au bord
+            for e in list(p):
+                l = list(p); k = l.index(e)
+                if e.tag == M + "menuseparator" and (k == 0 or k == len(l) - 1 or l[k - 1].tag == M + "menuseparator"): p.remove(e)
+        tetes = {e.get(M + "id"): e for e in racine}
+        rang = [tetes[k] for i in suite if (k := f"plume:{i}" if f"plume:{i}" in tetes else u(i)) in tetes]
+        reste = [e for e in racine if e not in rang]
+        for e in list(racine): racine.remove(e)
+        racine.extend(rang + reste)
+        assert ids() == avant, m
+        x.write(f, encoding="UTF-8", xml_declaration=True)
+        print(m, "menus :", " ".join(e.get(M + "id").split(":")[1] for e in racine), "| absents :", " ".join(perdus) or "aucun")
     print("panneau et menus allégés")
 
 # --- Vignettes des modèles pour l'accueil -----------------------------------
