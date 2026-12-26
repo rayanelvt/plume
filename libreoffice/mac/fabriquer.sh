@@ -18,11 +18,12 @@ ls "$P/Resources/registry" | grep -i fr
 hdiutil attach -quiet -nobrowse -mountpoint "$T/sdk" "$T/LibreOffice_${V}_MacOS_${A}_sdk.dmg"
 hdiutil detach -quiet "$T/lo"; hdiutil detach -quiet "$T/fr"
 # Barre d'outils, thèmes et accueil.
-K=$(find "$T/sdk" -path "*/cppuhelper/implbase.hxx" | head -1); K=${K%/include/*}; echo "sdk : $K"
+K=$(find "$T/sdk" -name cppumaker | head -1); K=${K%/bin/*}; echo "sdk : $K"; ls "$K" "$K/include" | tr "\n" " "
 types=$(find "$P/Resources" \( -name types.rdb -o -name offapi.rdb -o -path '*types*' -name '*.rdb' \)); echo "types : $types"
 DYLD_LIBRARY_PATH="$P/Frameworks" "$K/bin/cppumaker" -Gc -O "$T/inc" $types
 cible=$(uname -m)-apple-macos14.0
-clang++ -c -std=c++20 -O2 -fobjc-arc -target "$cible" -DUNX -DMACOSX -DCPPU_ENV=gcc3 -I"$K/include" -I"$T/inc" -Imac -o "$T/Pont.o" mac/Pont.mm
+rtl=$(find "$T/sdk" -path "*/rtl/ustring.hxx" | head -1); echo "entêtes : $rtl"
+clang++ -c -std=c++20 -O2 -fobjc-arc -target "$cible" -DUNX -DMACOSX -DCPPU_ENV=gcc3 -I"${rtl%/rtl/*}" -I"$T/inc" -Imac -o "$T/Pont.o" mac/Pont.mm
 swiftc -O -target "$cible" -parse-as-library -emit-library -module-name PlumeVues -import-objc-header mac/Pont.h mac/Vues.swift "$T/Pont.o" -lc++ \
   -Xlinker -undefined -Xlinker dynamic_lookup -Xlinker -install_name -Xlinker @executable_path/../Frameworks/libplume.dylib -o "$P/Frameworks/libplume.dylib"
 hdiutil detach -quiet "$T/sdk"

@@ -3,7 +3,7 @@
 #import <objc/runtime.h>
 #import <dlfcn.h>
 #include <map>
-#include <cppuhelper/implbase.hxx>
+#include <atomic>
 #include <com/sun/star/awt/XSystemDependentWindowPeer.hpp>
 #include <com/sun/star/awt/XVclContainer.hpp>
 #include <com/sun/star/awt/XWindow.hpp>
@@ -144,7 +144,17 @@ static void remplace(SEL s, NSString *cle) {
 
 static NSArray *const kStyle = @[@".uno:Bold", @".uno:Italic", @".uno:Underline"];
 
-struct Ecoute : cppu::WeakImplHelper<frame::XStatusListener> {
+struct Ecoute : frame::XStatusListener {
+    std::atomic<int> n{0};
+    virtual ~Ecoute() {}
+    void SAL_CALL acquire() noexcept override { ++n; }
+    void SAL_CALL release() noexcept override { if (--n == 0) delete this; }
+    uno::Any SAL_CALL queryInterface(const uno::Type &t) override {
+        if (t == cppu::UnoType<uno::XInterface>::get()) { uno::Reference<uno::XInterface> r(static_cast<uno::XInterface *>(static_cast<frame::XStatusListener *>(this))); return uno::Any(r); }
+        if (t == cppu::UnoType<lang::XEventListener>::get()) return uno::Any(uno::Reference<lang::XEventListener>(this));
+        if (t == cppu::UnoType<frame::XStatusListener>::get()) return uno::Any(uno::Reference<frame::XStatusListener>(this));
+        return {};
+    }
     __weak Fenetre *f;
     explicit Ecoute(Fenetre *x) : f(x) {}
     void SAL_CALL statusChanged(const frame::FeatureStateEvent &e) override {
