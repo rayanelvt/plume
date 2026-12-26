@@ -14,7 +14,6 @@ P
 unzip -p /tmp/Feutre.docx word/document.xml | grep -o 'w:shd[^>]*' | sort | uniq -c
 defaults write app.plume.suite plume.theme clair; open -a "$app" --stderr /tmp/f.log /tmp/Feutre.docx; sleep 11; taille; photo feutre
 quitte; open -a "$app" --stderr /tmp/f.log /tmp/Jardin.docx; sleep 11; taille
-bouton "Surligneur"; touches 'key code 53'; sleep 1
 touches 'key code 125'; for i in 1 2 3; do touches 'key code 124 using {shift down, option down}'; done; sleep 1
 bouton "Surligneur"; photo feutre_choix
 souris 831 160

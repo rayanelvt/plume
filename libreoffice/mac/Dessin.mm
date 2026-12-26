@@ -377,17 +377,19 @@ void rectangle(void *o, const Rect *r) {
     double L = r->g, T = r->h, R = r->d + 1, h = r->b - r->h + 1;
     if (lieu != SURLIGNE || k >> 24 || k == 0xEDEDF0 || k == 0xC0C0C0 /* fond des champs */ || !poly || !fini || h < 4 || R <= L) return avant.rectangle(o, r);
     int code = (k >> 16 & 3) == 1 && (k >> 8 & 3) == 2 ? k & 15 : 1, forme = std::min(code / 3, 4), e = code % 3;
-    static const double haut[5][3] = {{0.60, 0.80, 0.98}, {0.60, 0.80, 1.0}, {0.26, 0.38, 0.52}, {0.07, 0.11, 0.17}, {0.07, 0.10, 0.14}};
+    static const double haut[5][3] = {{0.60, 0.80, 0.98}, {0.60, 0.80, 1.0}, {0.26, 0.38, 0.52}, {0.07, 0.11, 0.17}, {0.09, 0.13, 0.18}};
     double H = h * haut[forme][e], bas = forme < 2 ? T + (h + H) / 2 : T + h * (forme == 2 ? 0.93 : 0.97), y = bas - H;
     // Un mot en gras au milieu d'un passage est peint à part : pas de bout arrondi à la jonction.
-    static thread_local struct { void *o; double d; uint32_t k; } passe;
-    bool suite = passe.o == o && passe.k == k && std::abs(passe.d - L) <= std::max(2.0, h * 0.06);
-    passe = {o, R, k};
+    static thread_local struct { void *o; double g, h, d; uint32_t k; bool suite; } passe;
+    bool meme = passe.o == o && passe.k == k;
+    // LibreOffice peint parfois deux fois le même morceau : la réponse reste alors celle du premier passage.
+    bool suite = meme && (passe.g == L && passe.h == T ? passe.suite : std::abs(passe.d - L) <= std::max(2.0, h * 0.1));
+    passe = {o, L, T, R, k, suite};
     double bout = forme == 1 ? 0 : std::min(h * 0.2, H * 0.5); // les bouts débordent du texte, comme un vrai trait
     std::vector<Pt> p;
     auto met = [&](double a, double b) { p.push_back({std::lround(a), std::lround(b)}); };
     if (forme == 4) {
-        double pas = h * 0.1, onde = h * 0.62, A = h * 0.045, c0 = bas - H / 2 - A;
+        double pas = h * 0.1, onde = h * 0.62, A = h * 0.055, c0 = bas - H / 2 - A;
         int n = std::min(3000, std::max(2, (int)std::ceil((R - L) / pas)));
         auto cy = [&](double x) { return c0 + A * std::sin(x * 2 * M_PI / onde); };
         for (int i = 0; i <= n; i++) { double x = L + (R - L) * i / n; met(x, cy(x) - H / 2); }

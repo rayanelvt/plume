@@ -301,6 +301,7 @@ static void garde(void) {
 @property (strong) NSView *accueil;
 @property (strong) Degrade *degrade;
 @property (strong) NSPopover *bulle;
+@property (strong) id echap; // Échap ferme la bulle ouverte
 @property (strong) id oreille; // le feutre en main : chaque sélection à la souris est surlignée
 @end
 
@@ -430,13 +431,20 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
     } else { [NSEvent removeMonitor:self.oreille]; self.oreille = nil; }
     for (NSToolbarItem *x in self.fenetre.toolbar.items) if ([x.itemIdentifier isEqual:@"feutre"]) x.image = symbole(oui ? @"pencil.tip.crop.circle.fill" : @"highlighter", x.label);
 }
-- (void)dealloc { if (_oreille) [NSEvent removeMonitor:_oreille]; }
+- (void)dealloc { if (_echap) [NSEvent removeMonitor:_echap]; if (_oreille) [NSEvent removeMonitor:_oreille]; }
 - (void)personnalise:(id)x { dispatch_async(dispatch_get_main_queue(), ^{ cible = self; [self montre:[NSClassFromString(@"PlumeVues") personnaliser] sous:@"plus"]; }); }
 - (void)montre:(NSViewController *)v sous:(NSString *)i {
     [self.bulle close];
     self.bulle = [NSPopover new];
     self.bulle.behavior = NSPopoverBehaviorTransient;
     self.bulle.contentViewController = v;
+    if (!self.echap) {
+        __weak Fenetre *moi = self;
+        self.echap = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskKeyDown handler:^NSEvent *(NSEvent *e) {
+            if (e.keyCode != 53 || !moi.bulle.shown) return e;
+            [moi.bulle close]; return nil;
+        }];
+    }
     for (NSToolbarItem *x in self.fenetre.toolbar.items) if ([x.itemIdentifier isEqual:i]) if (@available(macOS 14.0, *)) [self.bulle showRelativeToToolbarItem:x];
 }
 - (void)panneau:(id)x { envoie(cadre, @".uno:Sidebar"); }
