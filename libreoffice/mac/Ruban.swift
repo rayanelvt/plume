@@ -26,6 +26,11 @@ private final class Hote: NSHostingView<AnyView> { // la petite barre répond au
     override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
     override var mouseDownCanMoveWindow: Bool { false }
 }
+private extension View { // une bulle qu'Échap referme toujours, même quand la main est au texte
+    func bulle<C: View>(_ la: Binding<Bool>, @ViewBuilder _ c: @escaping () -> C) -> some View {
+        popover(isPresented: la, arrowEdge: .bottom, content: c).onReceive(NotificationCenter.default.publisher(for: Notification.Name("PlumeEchap"))) { _ in la.wrappedValue = false }
+    }
+}
 private struct Teinte: ViewModifier {
     @ObservedObject private var ambiance = Ambiance.seule
     func body(content: Content) -> some View {
@@ -238,7 +243,7 @@ private struct Bouton: View {
             .buttonStyle(Touche(active: o.genre == .bouton && vie.coche(o.id), serre: !texte))
             .disabled(o.genre != .menu && !vie.dispo(o.id))
             .background(Ancre(a: a)).help(nom).accessibilityLabel(nom)
-            .popover(isPresented: $ouvert, arrowEdge: .bottom) { Nuancier(titre: nom) { vie.fais(o.id, ["\(o.id):long": $0]); ouvert = false } }
+            .bulle( $ouvert) { Nuancier(titre: nom) { vie.fais(o.id, ["\(o.id):long": $0]); ouvert = false } }
         }
     }
     private func etiquette(_ nom: String, _ texte: Bool) -> some View {
@@ -324,7 +329,7 @@ private struct Special: View {
             }
         }
         .buttonStyle(Touche(serre: !ecrit)).background(Ancre(a: a)).help(nom).accessibilityLabel(nom)
-        .popover(isPresented: $ouvert, arrowEdge: .bottom) {
+        .bulle( $ouvert) {
             if quoi == "@tableau" { Quadrille { c, l in ouvert = false; vie.fais("InsertTable", ["Columns:long": c, "Rows:long": l]) } plus: { ouvert = false; vie.fais("InsertTable") } }
             else { Formes(vie: vie) { ouvert = false; vie.fais($0) } }
         }
@@ -460,7 +465,7 @@ private struct BoutonPolice: View {
             HStack(spacing: 4) { Text(f.isEmpty ? "Plusieurs polices" : f).font(.system(size: 12)).lineLimit(1); Spacer(minLength: 2); Chevron() }.frame(width: large.map { $0 - 16 }).frame(maxWidth: large == nil ? .infinity : nil)
         }
         .buttonStyle(Champ()).help("Police").accessibilityLabel("Police").accessibilityValue(f)
-        .popover(isPresented: $ouvert, arrowEdge: .bottom) { ChoixPolice(vie: vie) { ouvert = false } }
+        .bulle( $ouvert) { ChoixPolice(vie: vie) { ouvert = false } }
     }
 }
 private struct Champ: ButtonStyle { // un champ calme : pas de cadre, un fond à peine teinté
@@ -492,7 +497,7 @@ private struct BoutonEncre: View {
             VStack(spacing: 1) { Text("A").font(.system(size: 13, weight: .medium)); Capsule().fill(k < 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(couleur(k))).frame(width: 13, height: 2.5) }
         }
         .buttonStyle(Touche()).help("Couleur du texte").accessibilityLabel("Couleur du texte")
-        .popover(isPresented: $ouvert, arrowEdge: .bottom) { Nuancier(titre: "Couleur du texte") { vie.fais("Color", ["Color:long": $0]); ouvert = false } }
+        .bulle( $ouvert) { Nuancier(titre: "Couleur du texte") { vie.fais("Color", ["Color:long": $0]); ouvert = false } }
     }
 }
 private let francais = Locale(identifier: "fr_FR")
@@ -503,7 +508,7 @@ private struct BoutonFeutre: View {
     var body: some View {
         Button { ouvert.toggle() } label: { Image(systemName: vie.feutreEnMain ? "pencil.tip.crop.circle.fill" : "highlighter").font(.system(size: 13)) }
             .buttonStyle(Touche(active: vie.feutreEnMain)).help("Surligneur").accessibilityLabel("Surligneur")
-            .popover(isPresented: $ouvert, arrowEdge: .bottom) { Feutre().padding(18) }
+            .bulle( $ouvert) { Feutre().padding(18) }
     }
 }
 private struct BoutonInterligne: View {
@@ -631,7 +636,7 @@ private struct BoutonStyles: View { // toujours visible, même dans une fenêtre
     var body: some View {
             Button { vie.relitStyles(); ouvert.toggle() } label: { HStack(spacing: 4) { Text("Styles").font(.system(size: 12)); Chevron() } }
                 .buttonStyle(Touche(serre: false)).help("Tous les styles")
-                .popover(isPresented: $ouvert, arrowEdge: .bottom) { TousStyles(vie: vie) { ouvert = false } }
+                .bulle( $ouvert) { TousStyles(vie: vie) { ouvert = false } }
     }
 }
 private struct Puce: ButtonStyle {
@@ -702,7 +707,7 @@ private struct Suite: View {
             m.montre(sous: v)
         } label: { Image(systemName: "ellipsis").font(.system(size: 13)) }
         .buttonStyle(Touche()).background(Ancre(a: a)).help("Plus d'outils").accessibilityLabel("Plus d'outils")
-        .popover(isPresented: $compose, arrowEdge: .bottom) { Atelier(vie: vie) }
+        .bulle( $compose) { Atelier(vie: vie) }
     }
 }
 /// Composer sa barre : un clic pose ou retire un outil, la barre change aussitôt.

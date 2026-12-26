@@ -260,7 +260,12 @@ struct Place : ui::XDockingAreaAcceptor {
 }
 /// Relit l'état du document un court instant après un geste.
 - (void)bientot { [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(relit) object:nil]; [self performSelector:@selector(relit) withObject:nil afterDelay:0.12 inModes:@[NSRunLoopCommonModes]]; }
-- (void)relit { if (self.ruban && self.fenetre.visible) [self.ruban actualise]; }
+- (void)relit {
+    if (!self.ruban || !self.fenetre.visible) return;
+    [self.ruban actualise];
+    // Plein écran : pas de petite fenêtre flottante, on en sort par Affichage › Plein écran ou son raccourci.
+    try { auto l = self.rangement; OUString r = versUno(@"private:resource/toolbar/fullscreenbar"); if (l.is() && l->isElementVisible(r)) l->hideElement(r); } catch (const uno::Exception &) {}
+}
 
 /// Du texte vient d'être choisi à la souris : les gestes les plus utiles apparaissent juste au-dessus, comme dans Word.
 - (void)gestes:(NSPoint)p {
@@ -282,6 +287,9 @@ struct Place : ui::XDockingAreaAcceptor {
 static void ecoute(void) {
     static NSPoint debut;
     [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown | NSEventMaskLeftMouseUp | NSEventMaskKeyDown | NSEventMaskKeyUp | NSEventMaskScrollWheel handler:^NSEvent *(NSEvent *e) {
+        if (e.type == NSEventTypeKeyDown && e.keyCode == 53) for (NSWindow *w in NSApp.windows) if (w.visible && [w.className containsString:@"Popover"]) {
+            [NSNotificationCenter.defaultCenter postNotificationName:@"PlumeEchap" object:nil]; return nil;
+        }
         Fenetre *x = [suivies objectForKey:e.window];
         if (!x.ruban) return e;
         if (e.type == NSEventTypeLeftMouseDown) debut = e.locationInWindow;
