@@ -11,6 +11,7 @@
 
 NSColor *PlumeCouleur(NSString *cle); // Pont.mm
 void PlumePanneau(void);
+void PlumeAttente(NSArray<NSString *> *);
 
 // MARK: Ce que LibreOffice nous passe (vcl/salnativewidgets.hxx, tools/gen.hxx)
 
@@ -34,7 +35,7 @@ using Bouton = void (*)(void *, void *, unsigned long, uint16_t);
 using Polygone = void (*)(void *, const void *);
 using Couleurs = uint32_t (*)(int, int);
 using Panneau = void (*)(void *);
-struct { Dessine dessine; Sait sait; Poignee poignee; Symbole symbole; Selection selection; Bouton bouton; Polygone polygone; Couleurs couleurs; Panneau panneau;
+struct { Dessine dessine; Sait sait; void (*fichiers)(id, SEL, NSApplication *, NSArray *); Poignee poignee; Symbole symbole; Selection selection; Bouton bouton; Polygone polygone; Couleurs couleurs; Panneau panneau;
     void (*remplit)(void *, const uint32_t *); void (*trace)(void *, const uint32_t *);
     void (*ombre)(void *, void *); void (*contour)(void *, void *); void *(*filet)(void *, void *, const double *);
     void (*branches)(void *, void *); void (*etapes)(void *, void *); void (*rubrique)(void *, void *, const void *, void *); const uint32_t *(*surBouton)(void *);
@@ -357,6 +358,9 @@ uint32_t vignette(void *moi, int etat, int quoi) {
     if (etat == 6) return quoi < 2 ? 0x9CC5F3 : avant.vignette(moi, etat, quoi);
     return etat == 3 ? 0xECECF0 : 0xD9E8FB;
 }
+
+/// Fichiers ouverts depuis le Finder : on les note, car LibreOffice les perd à son tout premier lancement.
+void fichiers(id moi, SEL s, NSApplication *a, NSArray *f) { PlumeAttente(f); avant.fichiers(moi, s, a, f); }
 
 /// Inscrit nos fonctions dans les fentes, dès que LibreOffice charge chaque fichier.
 void branche(const mach_header *t, intptr_t) {

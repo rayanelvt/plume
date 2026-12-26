@@ -101,6 +101,11 @@ for m, l in masques.items():
         s, x = re.subn(rf'(<toolbar:toolbaritem xlink:href="\.uno:{b}")(?![^>]*toolbar:visible)', r'\1 toolbar:visible="false"', s); k += x
     open(f, "w", encoding="utf-8").write(s); print(m, ":", k, "boutons masqués sur", len(l.split()))
 
+# Resté en anglais dans la traduction française.
+f = f"{cfg}/soffice.cfg/svt/ui/querydialog.ui"
+s = open(f, encoding="utf-8").read(); assert "Do not show again" in s
+open(f, "w", encoding="utf-8").write(s.replace("Do not show again", "Ne plus demander"))
+
 # Barre du bas : l'essentiel. La langue, le style de page… restent dans les menus.
 for m, retires in {"swriter": "StateAccessibilityCheck PageStyleName LanguageStatus InsertMode SelectionMode Signature Size ViewLayout",
                    "scalc": "StatusPageStyle StatusSelectionMode PageStyleName LanguageStatus InsertMode SelectionMode StatusSelectionModeExt Signature",

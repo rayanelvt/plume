@@ -187,6 +187,22 @@ static void garde(void) {
 @property (strong) NSPopover *bulle;
 @end
 
+/// Fichiers demandés par le Finder et pas encore à l'écran. Gardés hors du processus : LibreOffice peut se relancer au premier démarrage.
+void PlumeAttente(NSArray<NSString *> *f) {
+    NSUserDefaults *u = NSUserDefaults.standardUserDefaults;
+    if (f.count) { NSLog(@"Plume : %lu fichier(s) demandé(s)", f.count); [u setObject:@{@"f": f, @"d": NSDate.date} forKey:@"plume.attente"]; }
+    else if ([u objectForKey:@"plume.attente"]) [u removeObjectForKey:@"plume.attente"];
+}
+static NSDate *depart = NSDate.date;
+/// L'accueil est là alors qu'un document était demandé au lancement : on l'ouvre.
+static void rattrape() {
+    NSDictionary *a = [NSUserDefaults.standardUserDefaults dictionaryForKey:@"plume.attente"];
+    if (!a || -depart.timeIntervalSinceNow > 40) return;
+    PlumeAttente(nil);
+    if (-[a[@"d"] timeIntervalSinceNow] > 60) return;
+    for (NSString *f in a[@"f"]) { NSLog(@"Plume : fichier rattrapé"); [Pont ouvre:[NSURL fileURLWithPath:f].absoluteString modele:NO]; }
+}
+
 @implementation Fenetre
 // Les boutons de LibreOffice restent dans ses propres barres, juste en dessous.
 - (NSArray<NSToolbarItemIdentifier> *)elements {
@@ -236,6 +252,8 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
     [self place];
 
     BOOL debut = [module hasSuffix:@"StartModule"];
+    if (!debut) PlumeAttente(nil);
+    else dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 2 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ if ([self.module isEqual:module]) rattrape(); });
     if (debut && !self.accueil) {
         self.accueil = [NSClassFromString(@"PlumeVues") accueil];
         // Toute la fenêtre, barre de titre comprise : la colonne de gauche passe sous les pastilles.

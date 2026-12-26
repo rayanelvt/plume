@@ -10,6 +10,7 @@ CROCHETS = {
     "libvclplug_osxlo.dylib": {
         "dessine": "__ZN23AquaGraphicsBackendBase24performDrawNativeControlE11ControlType11ControlPartRKN5tools9RectangleE12ControlStateRK16ImplControlValueP9CGContextP12AquaSalFrame",
         "sait": "__ZN15AquaSalGraphics24isNativeControlSupportedE11ControlType11ControlPart",
+        "fichiers": "-[VCL_NSApplication application:openFiles:]",
     },
     "libmergedlo.dylib": {
         "poignee": "__ZN11SplitWindow12ImplDrawGripER12OutputDeviceRKN5tools9RectangleEbb",

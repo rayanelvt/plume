@@ -62,3 +62,5 @@ table: res/tipoftheday_c 64
 pen-tool: res/tipoftheday_d 64
 presentation: res/tipoftheday_i 64
 file-text: res/tipoftheday_w 64
+file-text: res/query 64
+triangle-alert: res/warn 64

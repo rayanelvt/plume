@@ -30,6 +30,6 @@ contient /tmp/Expo.pptx ppt/slides/slide1.xml "Le jardin" "le texte reste"
 contient /tmp/Expo.pptx ppt/slides/slide2.xml "<p:sld" "la diapositive ajoutée est enregistrée"
 grep "Terminating\|reason" /tmp/plume.log
 # Double-clic sur un fichier quand l'app est fermée : le document doit s'ouvrir, pas l'accueil.
-froid() { pkill -9 -x soffice; sleep 2; [ "$2" = neuf ] && rm -rf ~/Library/Application\ Support/Plume; open -a "$app" --stderr /tmp/froid.log /tmp/Jardin.docx; sleep 12; photo "$1"
+froid() { pkill -9 -x soffice; sleep 2; [ "$2" = neuf ] && rm -rf ~/Library/Application\ Support/Plume; open -a "$app" --stderr /tmp/$1.log /tmp/Jardin.docx; sleep 12; photo "$1"
   osascript -e 'tell application "System Events" to tell process "soffice" to get name of windows' | sed "s/^/FENÊTRES $1 : /"; }
-froid froid_connu; froid froid_neuf neuf
+froid froid_neuf neuf; osascript -e 'tell application "Plume" to quit' 2>&1 | head -1; sleep 3; froid froid_connu; grep -H 'Plume :' /tmp/froid_*.log | head
