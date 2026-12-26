@@ -321,15 +321,6 @@ private struct Accueil: View {
             creation("Présentation", "play.rectangle", "private:factory/simpress")
             creation("Dessin", "scribble.variable", "private:factory/sdraw")
 
-            titre("Couleurs")
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(20), spacing: 5), count: 7), alignment: .leading, spacing: 5) {
-                ForEach(ambiance.tous) { x in
-                    Button { ambiance.choisis(x) } label: { Pastille(theme: x, choisie: ambiance.id == x.id, taille: 14) }
-                        .buttonStyle(Souple()).help(x.nom).accessibilityLabel(x.nom)
-                        .accessibilityAddTraits(ambiance.id == x.id ? .isSelected : [])
-                }
-            }
-            .padding(.leading, 10).padding(.top, 4)
             Spacer(minLength: 0)
         }
         .padding(.horizontal, 10)

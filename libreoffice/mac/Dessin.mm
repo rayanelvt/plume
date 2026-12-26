@@ -51,6 +51,7 @@ struct { Dessine dessine; Sait sait; void (*fichiers)(id, SEL, NSApplication *, 
     void (*ligneArbre)(void *, void *, long, void *); void (*ligneIcone)(void *, void *, long, long, void *); void (*ligneListe)(void *, void *, int); void (*fondVignette)(const void *, void *, void *, const void *);
     void (*branches)(void *, void *); void (*etapes)(void *, void *); void (*rubrique)(void *, void *, const void *, void *); const uint32_t *(*surBouton)(void *);
     uint32_t (*vignette)(void *, int, int); void (*entetes)(void *, void *, const Rect *); void (*partage)(void *, void *, const Rect *);
+    void (*bordure)(void *, void *); void (*bordures)(void *, void *); void (*separe)(void *, const long *, const long *, bool); void (*bas)(void *, void *, const Rect *);
     void (*rectangle)(void *, const Rect *); void (*surligne)(const void *, const void *); } avant;
 
 /// Ce que LibreOffice est en train de dessiner, quand la couleur en dépend.
@@ -100,7 +101,7 @@ void chevron(NSPoint m, CGFloat t, int sens, NSColor *k, CGFloat e = 1.5) {
 }
 void champ(NSRect r, int e, CGFloat x = 6) {
     plein(r, x, (e & ACTIF) ? surface() : encre(0.03));
-    if (e & FOCUS) { halo(r, x); bord(r, x, accent(0.9)); } else bord(r, x, encre((e & ACTIF) ? 0.12 : 0.06));
+    if (e & FOCUS) { halo(r, x); bord(r, x, accent(0.9)); } else bord(r, x, encre((e & ACTIF) ? 0.09 : 0.05));
 }
 uint32_t rvb(NSColor *k) { NSColor *s = [k colorUsingColorSpace:NSColorSpace.sRGBColorSpace]; return uint32_t(std::lround(s.redComponent * 255)) << 16 | uint32_t(std::lround(s.greenComponent * 255)) << 8 | uint32_t(std::lround(s.blueComponent * 255)); }
 /// L'accent, adouci sur le fond : la teinte de tout ce qui est choisi.
@@ -261,8 +262,7 @@ bool dessine(int type, int part, const Rect *z, int e, const Valeur *v, CGContex
                 relache(r, x, e & APPUI, cadre);
                 return true;
             }
-            if (part == 107) { plein(NSMakeRect(std::floor(NSMidX(r)), NSMidY(r) - 7, 1, 14), 0, encre(0.09)); return true; }
-            if (part == 106) { plein(NSMakeRect(NSMidX(r) - 7, std::floor(NSMidY(r)), 14, 1), 0, encre(0.09)); return true; }
+            if (part == 107 || part == 106) return true; // entre deux groupes : l'espace suffit
             break;
         case 121: // menus dessinés par LibreOffice
             if (part != 1 && part != 250 && part != 4000) break;
@@ -281,8 +281,8 @@ bool dessine(int type, int part, const Rect *z, int e, const Valeur *v, CGContex
             return true;
         case PLUME:
             if (part == CHEVRON) {
-                NSColor *k = [NSColor colorWithSRGBRed:(v->nombre >> 16 & 255) / 255.0 green:(v->nombre >> 8 & 255) / 255.0 blue:(v->nombre & 255) / 255.0 alpha:0.62];
-                chevron(NSMakePoint(NSMidX(r), NSMidY(r)), std::min({7.0, r.size.width, r.size.height + 2}), v->etat, k);
+                NSColor *k = [NSColor colorWithSRGBRed:(v->nombre >> 16 & 255) / 255.0 green:(v->nombre >> 8 & 255) / 255.0 blue:(v->nombre & 255) / 255.0 alpha:0.4];
+                chevron(NSMakePoint(NSMidX(r), NSMidY(r)), std::min({6.0, r.size.width, r.size.height + 2}), v->etat, k);
             } else if (part == SELECTION) { // etat : coins ronds ; nombre : 1 mis, 2 survol, 4 appui
                 CGFloat x = v->etat ? 7 : 6; bool mis = v->nombre & 1;
                 if (mis) plein(r, x, accent(sombre() ? 0.3 : 0.16));
@@ -314,19 +314,14 @@ bool natif(void *sortie, int part, const Rect *r, int etat, long nombre) {
     return f && vide && f(sortie, PLUME, part, r, ACTIF, &v, &vide, &libre);
 }
 
-/// La poignée du panneau : une barrette claire au lieu d'un bloc noir.
+/// La poignée du panneau : rien à voir, on tire son bord comme partout sur Mac.
 void poignee(void *moi, void *sortie, const Rect *r, bool h, bool g) {
     static auto trait = fonction<void (*)(void *)>("_ZN12OutputDevice12SetLineColorEv");
     static auto fond = fonction<void (*)(void *, const uint32_t *)>("_ZN12OutputDevice12SetFillColorERK5Color");
     static auto carre = fonction<void (*)(void *, const Rect *)>("_ZN12OutputDevice8DrawRectERKN5tools9RectangleE");
-    static auto oblong = fonction<void (*)(void *, const Rect *, unsigned long, unsigned long)>("_ZN12OutputDevice8DrawRectERKN5tools9RectangleEmm");
-    if (!trait || !fond || !carre || !oblong) return avant.poignee(moi, sortie, r, h, g);
-    uint32_t a = rvb(NSColor.windowBackgroundColor), b = rvb(PlumeCouleur(@"trait") ?: NSColor.systemGrayColor);
+    if (!trait || !fond || !carre) return avant.poignee(moi, sortie, r, h, g);
+    uint32_t a = rvb(NSColor.windowBackgroundColor);
     trait(sortie); fond(sortie, &a); carre(sortie, r);
-    Rect p = *r; bool debout = p.b - p.h > p.d - p.g;
-    if (debout) { long m = (p.h + p.b) / 2, n = std::min(18L, (p.b - p.h) / 2), x = (p.g + p.d) / 2; p = {x - 1, m - n, x + 1, m + n}; }
-    else { long m = (p.g + p.d) / 2, n = std::min(18L, (p.d - p.g) / 2), y = (p.h + p.b) / 2; p = {m - n, y - 1, m + n, y + 1}; }
-    fond(sortie, &b); oblong(sortie, &p, 1, 1);
 }
 
 void symbole(void **moi, const Rect *r, uint16_t s, const uint32_t *k, int options) {
@@ -387,6 +382,17 @@ void entetes(void *moi, void *o, const Rect *r) { Lieu l(ENTETES); avant.entetes
 void partage(void *moi, void *o, const Rect *r) { Lieu l(PARTAGE); avant.partage(moi, o, r); }
 void contour(void *, void *) {} // le trait autour de la feuille (Draw, Impress) : son ombre suffit
 void marges(void *, void *) {} // le cadre des marges, à l'intérieur : les règles les montrent déjà
+void bordure(void *, void *) {} // les traits autour des panneaux
+void bordures(void *, void *) {}
+void separe(void *moi, const long *a, const long *b, bool debout) { if (!debout) avant.separe(moi, a, b, debout); } // entre deux mots de la barre du bas
+/// La barre du bas : sans le trait qui la coupait de la page.
+void bas(void *moi, void *o, const Rect *r) {
+    static auto ligne = fonction<void (*)(void *, const long *, const long *)>("_ZN12OutputDevice8DrawLineERK5PointS2_");
+    avant.bas(moi, o, r);
+    if (!ligne || r->h > 0) return;
+    uint32_t k = rvb(NSColor.windowBackgroundColor); long a[2] = {r->g, 0}, b[2] = {r->d, 0};
+    avant.trace(o, &k); ligne(o, a, b);
+}
 void branches(void *, void *) {} // les traits d'arborescence : le retrait et les chevrons suffisent
 void etapes(void *, void *) {} // le titre souligné des assistants et son trait noir
 void rubrique(void *moi, void *e, const void *p, void *o) { Lieu l(RUBRIQUE); avant.rubrique(moi, e, p, o); }

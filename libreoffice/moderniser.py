@@ -19,10 +19,11 @@ for l in open(f"{ICI}/icones/table.txt", encoding="utf-8"):
         for c in cmds.split():
             table[c] = icone.strip()
 
-def dessin(icone, taille, trait, couleur):
+def dessin(icone, taille, trait, couleur, air=1.2):
+    """air : la marge autour du tracé ; les barres en ont davantage, pour des signes plus fins et plus espacés."""
     s = open(f"{lucide}/{icone}.svg", encoding="utf-8").read()
     corps = re.search(r"<svg[^>]*>(.*)</svg>", s, re.S).group(1).strip()
-    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{taille}" height="{taille}" viewBox="-1.2 -1.2 26.4 26.4">'
+    return (f'<svg xmlns="http://www.w3.org/2000/svg" width="{taille}" height="{taille}" viewBox="{-air} {-air} {24 + 2 * air} {24 + 2 * air}">'
             f'<g fill="none" stroke="{couleur}" stroke-width="{trait}" stroke-linecap="round" stroke-linejoin="round">{corps}</g></svg>')
 
 # Les icônes que Lucide ne remplace pas : leurs couleurs vives passent aux gris des autres.
@@ -61,6 +62,7 @@ def petits(couleur):
             "svx/res/slidezoomout_10.svg": svg(15, f'<path {barre} d="M3.5 7.5h8"/>'),
             "sw/res/page-shadow-mask.png": ombre(0.6 if sombre else 0.3, None),
             "svx/res/pageshadow35x35.png": ombre(0.6 if sombre else 0.3, 255), # LibreOffice inverse ses couleurs
+            "svx/res/markers.png": open(f"{ICI}/icones/poignees.png", "rb").read(),
             "svx/res/doc_modified_no.svg": svg(16, f'<path {barre} d="M4 8.5l2.7 2.7L12 5.5"/>'),
             "svx/res/doc_modified_yes.svg": svg(16, '<circle cx="8" cy="8" r="3" fill="#ff9500"/>'),
             "svx/res/doc_modified_feedback.svg": svg(16, '<circle cx="8" cy="8" r="3" fill="#aeaeb2"/>')}
@@ -72,7 +74,7 @@ def theme(nom, couleur):
     neuf, n = petits(couleur), 0
     for cmd, icone in table.items():
         neuf[f"cmd/sc_{cmd}.svg"] = dessin(icone, 16, 1.55, couleur)
-        neuf[f"cmd/lc_{cmd}.svg"] = dessin(icone, 24, 1.35, couleur)
+        neuf[f"cmd/lc_{cmd}.svg"] = dessin(icone, 24, 1.6, couleur, 3.6)
         neuf[f"cmd/32/{cmd}.svg"] = dessin(icone, 32, 1.25, couleur)
     for l in open(f"{ICI}/icones/chemins.txt", encoding="utf-8"):
         if ":" in l and not l.startswith("#"):
@@ -133,7 +135,8 @@ for m, l in essentiel.items():
         if c not in connus:
             assert not montre, f"{m} : {c} n'a pas de place dans les menus"
             return x.group(0)
-        niveau = 0 if c in l.split() else 3 if not montre else 2 if c in masques.get(m, "").split() else 1
+        # Les boutons du haut sont dans la barre de la fenêtre (mac/Pont.mm) ou ses menus : une seule rangée ici. « Confort » les remet.
+        niveau = (1 if barre_mac and barre == "standardbar" else 0) if c in l.split() else 3 if not montre else 2 if c in masques.get(m, "").split() else 1
         liste.append({"cmd": c, "nom": connus[c][1], "groupe": connus[c][0], "menu": connus[c][2], "barre": barre, "niveau": niveau})
         t = re.sub(r'\s*toolbar:visible="[^"]*"', "", x.group(0))
         return t if niveau == 0 else re.sub(r"\s*/>$", ' toolbar:visible="false"/>', t)
@@ -176,18 +179,19 @@ def prop(n, t, v): return f'<prop oor:name="{n}" oor:type="xs:{t}"><value>{v}</v
 def composant(paquet, nom, corps): return f'<oor:component-data oor:package="org.openoffice.{paquet}" oor:name="{nom}">{corps}</oor:component-data>'
 def etat(nom, visible): return (f'<node oor:name="private:resource/toolbar/{nom}" oor:op="fuse">{prop("Visible", "boolean", str(visible).lower())}</node>')
 fenetres = "".join(
-    composant("Office.UI", f"{a}WindowState", '<node oor:name="UIElements"><node oor:name="States">' + etat("standardbar", True) + etat("textobjectbar", True) + etat(dessinbar, False) + "</node></node>")
+    composant("Office.UI", f"{a}WindowState", '<node oor:name="UIElements"><node oor:name="States">' + etat("standardbar", not barre_mac) + etat("textobjectbar", True) + etat(dessinbar, False) + "</node></node>")
     for a, dessinbar in (("Writer", "drawbar"), ("Calc", "drawbar"), ("Impress", "toolbar")))
 commun = composant("Office", "Common",
+    '<node oor:name="I18N"><node oor:name="CJK">' + prop("CJKFont", "boolean", "false") + '</node><node oor:name="CTL">' + prop("CTLFont", "boolean", "false") + "</node></node>" # les langues d'Asie et de droite à gauche : Réglages › Langues
     '<node oor:name="Drawinglayer">' + prop("TransparentSelectionPercent", "short", 70) + "</node>"
         '<node oor:name="Misc">' + prop("FirstRun", "boolean", "false") + prop("ShowTipOfTheDay", "boolean", "false")
     + prop("SymbolSet", "short", 1) + prop("SidebarIconSize", "short", 1)
     + (prop("SymbolStyle", "string", clair) if "sukapura" not in clair else "") + "</node>")
 # Les coins gris aux marges : masqués, le menu Affichage les remet.
 writer = composant("Office", "Writer", '<node oor:name="Content"><node oor:name="Display">' + prop("TextBoundaries", "boolean", "false") + '</node></node><node oor:name="Layout"><node oor:name="Window">' + prop("HorizontalRuler", "boolean", "false") + prop("VerticalRuler", "boolean", "false") + "</node></node>")
-# Le panneau de réglages est ouvert dès le premier lancement.
+# Le panneau de réglages : ouvert dès le premier lancement, sauf sur Mac où il a son bouton.
 def panneau(m): return (f'<node oor:name="{m}/10336" oor:op="fuse"><node oor:name="UserData">'
-                        + '<prop oor:name="Data" oor:type="xs:string" oor:op="fuse"><value>V2,V,0,AL:(5,16,0/0/420/700,420;700)</value></prop></node>' + prop("Visible", "boolean", "true") + "</node>")
+                        + '<prop oor:name="Data" oor:type="xs:string" oor:op="fuse"><value>V2,V,0,AL:(5,16,0/0/420/700,420;700)</value></prop></node>' + prop("Visible", "boolean", str(not barre_mac).lower()) + "</node>")
 vues = composant("Office", "Views", '<node oor:name="Windows">' + "".join(panneau(m) for m in ("swriter", "scalc", "simpress")) + "</node>")
 impress = composant("Office", "Impress", '<node oor:name="Misc"><node oor:name="NewDoc">' + prop("AutoPilot", "boolean", "false") + "</node></node>")
 version = re.search(r'ooSetupVersion"[^>]*>\s*<value>([^<]+)', open(f"{part}/registry/main.xcd", encoding="utf-8").read()).group(1)
@@ -200,6 +204,32 @@ open(f"{part}/registry/zz-moderne.xcd", "w", encoding="utf-8").write(
     'xmlns:oor="http://openoffice.org/2001/registry">'
     + "".join(f'<dependency file="{d}"/>' for d in ("main", "writer", "calc", "impress")) + produit + commun + writer + impress + vues + fenetres + "</oor:data>\n")
 print("réglages écrits")
+
+# --- Panneau de réglages : son nom, et c'est tout. Le bouton de la fenêtre l'ouvre et le ferme. ---
+if barre_mac:
+    f = f"{cfg}/soffice.cfg/sfx/ui/deck.ui"
+    s = open(f, encoding="utf-8").read()
+    for i in ("grip", "btn_help", "btn_close"):
+        s, n = re.subn(rf'(<object class="Gtk\w+" id="{i}">\s*<property name="visible">)True', r"\1False", s); assert n == 1, i
+    open(f, "w", encoding="utf-8").write(s)
+
+    # Barre des menus : Styles rejoint Format, Formulaire rejoint Outils.
+    def bloc(s, i):
+        a = s.index(f'<menu:menu menu:id=".uno:{i}"'); p = a; n = 0
+        for m in re.finditer(r"<menu:menu\b[^>]*?(/)?>|</menu:menu>", s[a:]):
+            n += -1 if m.group(0)[1] == "/" else 0 if m.group(1) else 1
+            if n == 0: return a, a + m.end()
+    for m, l in {"swriter": (("FormatStylesMenu", "FormatMenu"), ("FormatFormMenu", "ToolsMenu")), "scalc": (("FormatStylesMenu", "FormatMenu"),)}.items():
+        f = f"{cfg}/soffice.cfg/modules/{m}/menubar/menubar.xml"
+        s = open(f, encoding="utf-8").read(); avant = s.count("menu:id=")
+        for i, dans in l:
+            a, b = bloc(s, i); t = s[a:b]; s = s[:a] + s[b:]
+            a, b = bloc(s, dans)
+            if dans == "FormatMenu": k = s.index("<menu:menupopup>", a) + len("<menu:menupopup>"); s = s[:k] + "\n" + t + "\n<menu:menuseparator/>" + s[k:]
+            else: k = s.rindex("</menu:menupopup>", a, b); s = s[:k] + "<menu:menuseparator/>\n" + t + "\n" + s[k:]
+        assert s.count("menu:id=") == avant
+        open(f, "w", encoding="utf-8").write(s)
+    print("panneau et menus allégés")
 
 # --- Vignettes des modèles pour l'accueil -----------------------------------
 import glob

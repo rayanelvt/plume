@@ -129,6 +129,7 @@ static uno::Reference<ui::XUIConfigurationManager> reglages(NSString *module) {
     auto s = service<ui::XModuleUIConfigurationManagerSupplier>("com.sun.star.ui.ModuleUIConfigurationManagerSupplier");
     return s.is() ? s->getUIConfigurationManager(versUno(module)) : uno::Reference<ui::XUIConfigurationManager>();
 }
+static void barreHaute(NSString *module, BOOL montre);
 /// Parcourt les barres : note ce qui est affiché, et change ce que `voulu` demande. C'est le réglage de LibreOffice lui-même (clic droit › Boutons visibles).
 static NSSet<NSString *> *affiches(NSString *module, NSDictionary<NSString *, NSNumber *> *voulu) {
     NSMutableSet *vus = [NSMutableSet new];
@@ -161,6 +162,12 @@ static NSSet<NSString *> *affiches(NSString *module, NSDictionary<NSString *, NS
                 if (vu) [vus addObject:c];
             }
             if (change) { m->replaceSettings(r, lu); ecrit = YES; }
+            // Une barre vide ne prend pas de place ; elle revient dès qu'on y remet un bouton.
+            if ([barre isEqual:@"standardbar"]) {
+                BOOL plein = NO;
+                for (NSDictionary *d in boutonsDe(module)) if ([d[@"barre"] isEqual:barre] && [vus containsObject:d[@"cmd"]]) plein = YES;
+                barreHaute(module, plein);
+            }
         }
         uno::Reference<ui::XUIConfigurationPersistence> garde(m, uno::UNO_QUERY);
         if (ecrit && garde.is()) garde->store();
@@ -203,7 +210,7 @@ static NSArray *themes(void) {
         // fond : barres et panneaux ; plan : derrière la page ; a, b, c : dégradé
         // panneau, texte, trait : seulement là où ils diffèrent
         t = @[
-            @{@"id": @"clair", @"nom": @"Clair", @"fond": c(0xFAFAFC), @"plan": c(0xF5F5F7), @"panneau": c(0xF5F5F7), @"texte": c(0x1D1D1F), @"a": c(0xFFFFFF), @"b": c(0xF5F5F7), @"c": c(0xE8EDF5), @"accent": c(0x0071E3), @"choix": c(0xD3E5FB)},
+            @{@"id": @"clair", @"nom": @"Clair", @"fond": c(0xFAFAFC), @"plan": c(0xF5F5F7), @"panneau": c(0xFAFAFC), @"texte": c(0x1D1D1F), @"a": c(0xFFFFFF), @"b": c(0xF5F5F7), @"c": c(0xE8EDF5), @"accent": c(0x0071E3), @"choix": c(0xD3E5FB)},
             @{@"id": @"creme", @"nom": @"Crème", @"fond": c(0xFDFBF6), @"plan": c(0xF3EEE2), @"a": c(0xF3E6CB), @"b": c(0xFBF5E6), @"c": c(0xE9DDC8), @"accent": c(0x8A6A3B), @"choix": c(0xEFE0BF)},
             @{@"id": @"latte", @"nom": @"Latte", @"fond": c(0xFBF8F5), @"plan": c(0xF0E8E1), @"a": c(0xE3CDBB), @"b": c(0xF4E9DF), @"c": c(0xD8C3B4), @"accent": c(0x86624A), @"choix": c(0xE8D5C6)},
             @{@"id": @"beurre", @"nom": @"Beurre", @"fond": c(0xFFFDF4), @"plan": c(0xF8F1D9), @"a": c(0xFFE9A3), @"b": c(0xFFF6D6), @"c": c(0xF9D9A8), @"accent": c(0x8A6A10), @"choix": c(0xFBE8A6)},
@@ -342,16 +349,33 @@ static void rattrape() {
     for (NSString *f in a[@"f"]) { NSLog(@"Plume : fichier rattrapé"); [Pont ouvre:[NSURL fileURLWithPath:f].absoluteString modele:NO]; }
 }
 
+static NSMapTable<NSWindow *, Fenetre *> *suivies;
+/// La barre d'origine de LibreOffice, au-dessus de celle du texte : montrée seulement si on y a mis des boutons.
+static void barreHaute(NSString *module, BOOL montre) {
+    for (Fenetre *x in suivies.objectEnumerator) if ([x.module isEqual:module]) try {
+        uno::Reference<beans::XPropertySet> p(x->cadre, uno::UNO_QUERY); uno::Reference<frame::XLayoutManager> l;
+        if (p.is()) p->getPropertyValue(OUString("LayoutManager")) >>= l;
+        OUString r("private:resource/toolbar/standardbar");
+        if (!l.is() || bool(l->isElementVisible(r)) == bool(montre)) continue;
+        if (montre) { l->createElement(r); l->showElement(r); } else l->hideElement(r);
+    } catch (const uno::Exception &e) { NSLog(@"Plume, barre : %@", versNS(e.Message)); }
+}
+
 static __weak Fenetre *cible; // la fenêtre dont on compose la barre
 
 @implementation Fenetre
 // Les boutons de LibreOffice restent dans ses propres barres, juste en dessous.
 - (NSArray<NSToolbarItemIdentifier> *)elements {
     if ([self.module hasSuffix:@"StartModule"]) return @[NSToolbarFlexibleSpaceItemIdentifier, @"theme"];
-    NSArray *fin = @[@"theme", @"panneau"];
-    if ([self.module hasSuffix:@"TextDocument"]) fin = [@[@"feutre"] arrayByAddingObjectsFromArray:fin];
-    if (boutonsDe(self.module)) fin = [([self aGroupe:@"Insérer"] ? @[@"inserer", @"plus"] : @[@"plus"]) arrayByAddingObjectsFromArray:fin];
-    return [@[NSToolbarFlexibleSpaceItemIdentifier] arrayByAddingObjectsFromArray:fin];
+    // Quelques gestes, en trois groupes : revenir en arrière ; ajouter ; régler. Tout le reste est dans les menus.
+    NSMutableArray *l = [NSMutableArray arrayWithArray:@[NSToolbarFlexibleSpaceItemIdentifier, @"annuler", @"retablir", NSToolbarSpaceItemIdentifier]];
+    BOOL ecran = [self.module hasSuffix:@"PresentationDocument"];
+    if ([self aGroupe:@"Insérer"]) [l addObject:@"inserer"];
+    if (ecran) [l addObjectsFromArray:@[@"diapo", @"lecture"]];
+    if ([self.module hasSuffix:@"TextDocument"]) [l addObjectsFromArray:@[@"feutre", @"commentaire"]];
+    if (boutonsDe(self.module)) [l addObject:@"plus"];
+    [l addObjectsFromArray:@[NSToolbarSpaceItemIdentifier, @"theme", @"panneau"]];
+    return l;
 }
 - (BOOL)aGroupe:(NSString *)g { return [[boutonsDe(self.module) valueForKey:@"groupe"] containsObject:g]; }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)t { return self.elements; }
@@ -360,7 +384,9 @@ static __weak Fenetre *cible; // la fenêtre dont on compose la barre
 static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSystemSymbolName:n accessibilityDescription:d] ?: [NSImage new]; }
 
 - (NSToolbarItem *)toolbar:(NSToolbar *)t itemForItemIdentifier:(NSToolbarItemIdentifier)i willBeInsertedIntoToolbar:(BOOL)b {
-    NSArray<NSString *> *d = @{@"theme": @[@"Thème", @"paintpalette"], @"panneau": @[@"Panneau de réglages", @"sidebar.right"], @"inserer": @[@"Insérer", @"plus"], @"plus": @[@"Plus d'outils", @"ellipsis"], @"feutre": @[@"Surligneur", @"highlighter"]}[i];
+    NSArray<NSString *> *d = @{@"theme": @[@"Thème", @"paintpalette"], @"panneau": @[@"Panneau de réglages", @"sidebar.right"], @"inserer": @[@"Insérer", @"plus"], @"plus": @[@"Plus d'outils", @"ellipsis"], @"feutre": @[@"Surligneur", @"highlighter"],
+        @"annuler": @[@"Annuler", @"arrow.uturn.backward", @".uno:Undo"], @"retablir": @[@"Rétablir", @"arrow.uturn.forward", @".uno:Redo"], @"commentaire": @[@"Commentaire", @"text.bubble", @".uno:InsertAnnotation"],
+        @"diapo": @[@"Nouvelle diapositive", @"plus.rectangle.on.rectangle", @".uno:InsertPage"], @"lecture": @[@"Lancer le diaporama", @"play", @".uno:Presentation"]}[i];
     if (!d) return nil;
     NSToolbarItem *x;
     if ([i isEqual:@"inserer"] || [i isEqual:@"plus"]) {
@@ -370,12 +396,31 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
         x = m;
     } else {
         x = [[NSToolbarItem alloc] initWithItemIdentifier:i];
-        x.target = self; x.action = [i isEqual:@"theme"] ? @selector(palette:) : [i isEqual:@"feutre"] ? @selector(surligneur:) : @selector(panneau:);
+        x.target = self; x.action = [i isEqual:@"theme"] ? @selector(palette:) : [i isEqual:@"feutre"] ? @selector(surligneur:) : d.count > 2 ? @selector(geste:) : @selector(panneau:);
     }
     x.label = x.toolTip = d[0];
     x.image = symbole(d[1], x.label);
     x.bordered = YES;
     return x;
+}
+- (void)geste:(NSToolbarItem *)x {
+    NSString *u = @{@"annuler": @".uno:Undo", @"retablir": @".uno:Redo", @"commentaire": @".uno:InsertAnnotation", @"diapo": @".uno:InsertPage", @"lecture": @".uno:Presentation"}[x.itemIdentifier];
+    if (u) dispatch_async(dispatch_get_main_queue(), ^{ envoie(self->cadre, u); });
+}
+- (BOOL)validateToolbarItem:(NSToolbarItem *)x {
+    NSString *i = x.itemIdentifier;
+    return [i isEqual:@"annuler"] ? etat(cadre, @".uno:Undo").dispo : [i isEqual:@"retablir"] ? etat(cadre, @".uno:Redo").dispo : YES;
+}
+/// Une seule fois par application : l'allure épurée remplace celle d'une version précédente. Ensuite, les choix de la personne restent.
+- (void)epure {
+    if (!boutonsDe(self.module)) return;
+    NSString *k = [@"plume.epure." stringByAppendingString:self.module]; NSUserDefaults *u = NSUserDefaults.standardUserDefaults;
+    if ([u boolForKey:k]) { affiches(self.module, nil); return; }
+    [u setBool:YES forKey:k];
+    NSMutableDictionary *v = [NSMutableDictionary new];
+    for (NSDictionary *b in boutonsDe(self.module)) v[b[@"cmd"]] = @([b[@"niveau"] intValue] == 0);
+    affiches(self.module, v);
+    if (etat(cadre, @".uno:Sidebar").coche) envoie(cadre, @".uno:Sidebar");
 }
 /// Le menu ne montre que ce qui n'est pas déjà dans les barres. « Insérer » a son bouton, les autres groupes sont des sous-menus.
 - (void)menuNeedsUpdate:(NSMenu *)menu {
@@ -509,6 +554,7 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
         f.titleVisibility = NSWindowTitleVisible;
         [NSAnimationContext runAnimationGroup:^(NSAnimationContext *x) { x.duration = 0.25; a.animator.alphaValue = 0; } completionHandler:^{ [a removeFromSuperview]; }];
     }
+    if (!debut) [self performSelector:@selector(epure) withObject:nil afterDelay:0.15];
     [self performSelector:@selector(range) withObject:nil afterDelay:0.3];
 }
 /// Demande à LibreOffice de replacer ses barres sous la nôtre.
@@ -539,8 +585,6 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
     f.backgroundColor = NSColor.windowBackgroundColor;
 }
 @end
-
-static NSMapTable<NSWindow *, Fenetre *> *suivies;
 
 /// Le panneau de droite grise ses titres : on les met à plat, comme dans Pages.
 static void aplatis(void) {

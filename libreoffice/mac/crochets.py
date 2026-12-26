@@ -14,6 +14,10 @@ CROCHETS = {
     },
     "libmergedlo.dylib": {
         "poignee": "__ZN11SplitWindow12ImplDrawGripER12OutputDeviceRKN5tools9RectangleEbb",
+        "bordure": "__ZN11SplitWindow14ImplDrawBorderER12OutputDevice",
+        "bordures": "__ZN11SplitWindow18ImplDrawBorderLineER12OutputDevice",
+        "separe": "__ZN14DecorationView13DrawSeparatorERK5PointS2_b",
+        "bas": "__ZN9StatusBar5PaintER12OutputDeviceRKN5tools9RectangleE",
         "symbole": "__ZN14DecorationView10DrawSymbolERKN5tools9RectangleE10SymbolTypeRK5Color15DrawSymbolFlags",
         "selection": "__ZN12OutputDevice23DrawSelectionBackgroundERKN5tools9RectangleE5ColortbbbPKS4_lS6_",
         "bouton": "__ZN7ToolBox12ImplDrawItemER12OutputDevicemt",
