@@ -1,0 +1,10 @@
+# icône Lucide : fichier du thème, taille
+accessibility: sfx2/res/symphony/sidebar-a11y-large 24
+sparkles: sfx2/res/symphony/sidebar-animation-large 24
+sigma: sfx2/res/symphony/sidebar-functions-large 24
+images: sfx2/res/symphony/sidebar-gallery-large 24
+compass: sfx2/res/symphony/sidebar-navigator-large 24
+sliders-horizontal: sfx2/res/symphony/sidebar-property-large 24
+swatch-book: sfx2/res/symphony/sidebar-style-large 24
+layout-template: sfx2/res/symphony/sidebar-template-large 24
+blend: sfx2/res/symphony/sidebar-transition-large 24

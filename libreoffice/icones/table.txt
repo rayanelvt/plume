@@ -142,3 +142,14 @@ file-cog: pagedialog setdocumentproperties
 notebook-pen: notesmode
 layout-grid: diamode
 list-collapse: outlinemode
+paintbrush-vertical: designerdialog
+file-search: inspectordeck
+plus: stylenewbyexample
+refresh-cw: styleupdatebyexample
+move-vertical: cellvertcenter alignverticalcenter commonalignverticalcenter alignmiddle
+droplet: shadowed fillshadow
+pilcrow-left: pararighttoleft
+pilcrow-right: paralefttoright textdirectionlefttoright
+corner-down-left: insertlinebreak hangingindent
+diamond: basicshapes.diamond diamond diamond_unfilled
+image-plus: compressgraphic

@@ -13,7 +13,7 @@ cp ../Tests/exemple.fodt /tmp/Jardin.fodt
 "$app/Contents/MacOS/soffice" --headless --convert-to docx --outdir /tmp /tmp/Jardin.fodt 2>&1 | tail -3
 open -a "$app" /tmp/Jardin.docx; sleep 14; photo texte
 touches 'keystroke "Bonjour, "'; sleep 2; photo saisie
-open -a "$app" --args --calc; sleep 1; "$app/Contents/MacOS/soffice" --calc & sleep 8; photo tableur
+"$app/Contents/MacOS/soffice" --calc & sleep 8; photo tableur
 "$app/Contents/MacOS/soffice" --impress & sleep 8; photo presentation
 cp ~/Library/Logs/DiagnosticReports/soffice* captures/ 2>/dev/null && head -c 5000 captures/soffice*.ips
 exit 0

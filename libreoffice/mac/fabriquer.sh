@@ -12,7 +12,9 @@ hdiutil attach -quiet -nobrowse -mountpoint "$T/fr" "$T/LibreOffice_${V}_MacOS_$
 ditto "$T/lo/LibreOffice.app" build/Plume.app
 P=$PWD/build/Plume.app/Contents
 tarball=$(find "$T/fr" -name 'tarball.tar*' | head -1); echo "français : $tarball"
-tar -xf "$tarball" -C "$P"
+# L'archive commence par « Contents/ ».
+tar -xf "$tarball" -C build/Plume.app; touch "$P/Resources/extensions"
+ls "$P/Resources/registry" | grep -i fr
 hdiutil detach -quiet "$T/lo"; hdiutil detach -quiet "$T/fr"
 npm pack --silent --pack-destination "$T" lucide-static@1.96.0 > /dev/null; tar -xzf "$T"/lucide-static-*.tgz -C "$T"
 python3 moderniser.py "$P/Resources" "$T/package/icons"

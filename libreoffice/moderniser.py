@@ -32,6 +32,10 @@ def theme(nom, couleur):
         neuf[f"cmd/sc_{cmd}.svg"] = dessin(icone, 16, 1.7, couleur)
         neuf[f"cmd/lc_{cmd}.svg"] = dessin(icone, 24, 1.6, couleur)
         neuf[f"cmd/32/{cmd}.svg"] = dessin(icone, 32, 1.5, couleur)
+    for l in open(f"{ICI}/icones/chemins.txt", encoding="utf-8"):
+        if ":" in l and not l.startswith("#"):
+            icone, (f, t) = l.split(":")[0].strip(), l.split(":")[1].split()
+            neuf[f + ".svg"] = dessin(icone, int(t), 1.6, couleur)
     with zipfile.ZipFile(chemin) as a, zipfile.ZipFile(chemin + ".tmp", "w", zipfile.ZIP_DEFLATED) as b:
         for i in a.infolist():
             base = i.filename.rsplit("/", 1)[-1]
@@ -97,10 +101,14 @@ commun = composant("Office", "Common",
 writer = composant("Office", "Writer", '<node oor:name="Layout"><node oor:name="Window">' + prop("HorizontalRuler", "boolean", "false") + prop("VerticalRuler", "boolean", "false") + "</node></node>")
 # Le panneau de réglages est ouvert dès le premier lancement.
 def panneau(m): return (f'<node oor:name="{m}/10336" oor:op="fuse"><node oor:name="UserData">'
-                        + '<prop oor:name="Data" oor:type="xs:string" oor:op="fuse"><value>V2,V,0,AL:(5,16,0/0/320/700,320;700)</value></prop></node>' + prop("Visible", "boolean", "true") + "</node>")
+                        + '<prop oor:name="Data" oor:type="xs:string" oor:op="fuse"><value>V2,V,0,AL:(5,16,0/0/420/700,420;700)</value></prop></node>' + prop("Visible", "boolean", "true") + "</node>")
 vues = composant("Office", "Views", '<node oor:name="Windows">' + "".join(panneau(m) for m in ("swriter", "scalc", "simpress")) + "</node>")
-impress = composant("Office", "Impress", '<node oor:name="Misc"><node oor:name="New">' + prop("AutoPilot", "boolean", "false") + "</node></node>")
-produit = f'<oor:component-data oor:package="org.openoffice" oor:name="Setup"><node oor:name="Product">{prop("ooName", "string", "Plume")}</node></oor:component-data>'
+impress = composant("Office", "Impress", '<node oor:name="Misc"><node oor:name="NewDoc">' + prop("AutoPilot", "boolean", "false") + "</node></node>")
+version = re.search(r'ooSetupVersion"[^>]*>\s*<value>([^<]+)', open(f"{part}/registry/main.xcd", encoding="utf-8").read()).group(1)
+print("version", version)
+produit = ('<oor:component-data oor:package="org.openoffice" oor:name="Setup"><node oor:name="Product">'
+           + prop("ooName", "string", "Plume") + prop("ooSetupLastVersion", "string", version)
+           + prop("WhatsNew", "boolean", "false") + "</node></oor:component-data>")
 open(f"{part}/registry/zz-moderne.xcd", "w", encoding="utf-8").write(
     '<?xml version="1.0"?>\n<oor:data xmlns:xs="http://www.w3.org/2001/XMLSchema" xmlns:xsi="http://www.w3.org/2001/XMLSchema-instance" '
     'xmlns:oor="http://openoffice.org/2001/registry">'

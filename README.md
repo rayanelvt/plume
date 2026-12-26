@@ -1,37 +1,15 @@
 # Plume
 
-Une app Mac native (SwiftUI et AppKit) pour les documents texte, avec le moteur de LibreOffice.
-Elle ouvre et enregistre docx, odt, doc, rtf et txt ; les classeurs et présentations s'ouvrent avec des réglages de base.
+**LibreOffice complet, avec une interface plus moderne pour Mac.**
 
-## Installer
+Plume part du LibreOffice officiel et garde toutes ses fonctions (texte, tableur, présentations,
+dessin, formules, bases). Ce qui change : icônes fines, une seule barre d'outils courte, réglages dans le
+panneau de droite, barre de titre fondue dans la fenêtre, français inclus. Son profil est séparé :
+un LibreOffice déjà installé n'est pas modifié.
 
-Il faut macOS 14 ou plus récent, [LibreOffice 26.8 ou plus récent](https://fr.libreoffice.org/telecharger/) dans Applications, et Xcode 16 ou ses outils (`xcode-select --install`).
+- `libreoffice/moderniser.py` : icônes, barres et réglages d'origine
+- `libreoffice/mac/fabriquer.sh` : télécharge LibreOffice et produit `Plume.app`
+- `Sources/` : le premier essai, une petite application autour du moteur (mis de côté)
 
-```bash
-Scripts/construire.sh
-```
-
-```bash
-open build/Plume.app
-```
-
-La version 26.8 est obligatoire : c'est la première dont la version Mac est compilée avec `--enable-headless`.
-
-## Organisation
-
-- `Sources/CMoteur` : pont C vers LibreOfficeKit. `LibreOfficeKit/` contient ses en-têtes d'origine, sans modification.
-- `Sources/Plume/Moteur.swift` : chargement du moteur, file d'exécution, documents.
-- `Sources/Plume/Session.swift` : état et commandes d'un document.
-- `Sources/Plume/VuePage.swift` : affichage par tuiles, clavier, souris, presse-papiers.
-- `Sources/Plume/Interface.swift` : barre d'outils, barre flottante, pages, réglages.
-- `Sources/Plume/Accueil.swift` : écran d'accueil et documents récents.
-- `Sources/Plume/Menus.swift` : barre des menus et clic droit.
-- `Tests/moteur/essai.c` : essai du moteur, qui se lance aussi sous Linux :
-
-```bash
-mkdir -p /tmp/essai && cc -ISources/CMoteur/include -ISources/CMoteur -o /tmp/essai/essai Tests/moteur/essai.c Sources/CMoteur/CMoteur.c -ldl -lpthread && /tmp/essai/essai /usr/lib/libreoffice/program /tmp/essai
-```
-
-## Licence
-
-MPL 2.0 (voir `LICENSE`). Plume n'est ni un produit de The Document Foundation ni approuvé par elle.
+Plume est dérivé de LibreOffice (The Document Foundation, licence MPL 2.0) sans lui être affilié.
+Icônes : Lucide (licence ISC).
