@@ -30,7 +30,7 @@ traits = {"0040dd", "007aff", "0078f6", "007d1b", "d70015", "c93400", "0071a4", 
 aplats = {"51cdfb", "ff9500", "28cd41", "ffcc00", "ffe014", "ff9f0a", "28d74b", "31de4b", "ff453a", "ff3b30", "ff6482", "ff6961", "55bef0", "60c0f0", "83d4fb"}
 parlantes = re.compile(r"colou?r|graf(red|green|blue)|delete|reject|accept|gradient|record", re.I) # là, la couleur dit quelque chose
 def sobre(chemin, svg, couleur):
-    if not re.match(r"(cmd|cui|sw/res|svx/res/symphony)/.*\.svg$|cmd/.*\.svg$", chemin) or parlantes.search(chemin): return svg
+    if not re.match(r"(cmd|cui|sw/res|svx/res)/.*\.svg$", chemin) or parlantes.search(chemin): return svg
     def gris(m):
         c = m.group(1).lower(); c = c if len(c) == 6 else "".join(2 * x for x in c)
         return couleur if c in traits else "#aeaeb2" if c in aplats else m.group(0)
@@ -44,6 +44,8 @@ def petits(couleur):
     return {"svx/res/slidezoombutton_10.svg": svg(15, f'<circle cx="7.5" cy="7.5" r="5.5" fill="{"#d1d1d6" if sombre else "#ffffff"}" stroke="{"#48484a" if sombre else "#c7c7cc"}"/>'),
             "svx/res/slidezoomin_10.svg": svg(15, f'<path {barre} d="M3.5 7.5h8M7.5 3.5v8"/>'),
             "svx/res/slidezoomout_10.svg": svg(15, f'<path {barre} d="M3.5 7.5h8"/>'),
+            # Ombre des feuilles de Draw et Impress : quatre voiles superposés (LibreOffice ne sait pas flouter un SVG).
+            "svx/res/pageshadow35x35.svg": svg(35, "".join(f'<rect x="{8 - n}" y="{9 - n}" width="{19 + 2 * n}" height="{19 + 2 * n}" rx="{n}" fill="#000000" fill-opacity="{0.09 if sombre else 0.028}"/>' for n in range(1, 5))),
             "svx/res/doc_modified_no.svg": svg(16, f'<path {barre} d="M4 8.5l2.7 2.7L12 5.5"/>'),
             "svx/res/doc_modified_yes.svg": svg(16, '<circle cx="8" cy="8" r="3" fill="#ff9500"/>'),
             "svx/res/doc_modified_feedback.svg": svg(16, '<circle cx="8" cy="8" r="3" fill="#aeaeb2"/>')}
@@ -60,7 +62,7 @@ def theme(nom, couleur):
     for l in open(f"{ICI}/icones/chemins.txt", encoding="utf-8"):
         if ":" in l and not l.startswith("#"):
             icone, (f, t) = l.split(":")[0].strip(), l.split(":")[1].split()
-            neuf[f + ".svg"] = dessin(icone, int(t), 1.6, couleur)
+            neuf[f + ".svg"] = dessin(icone, int(t), 1.6 if int(t) < 48 else 1.1, couleur)
     with zipfile.ZipFile(chemin) as a, zipfile.ZipFile(chemin + ".tmp", "w", zipfile.ZIP_DEFLATED) as b:
         for i in a.infolist():
             base = i.filename.rsplit("/", 1)[-1]
@@ -101,8 +103,8 @@ for m, l in masques.items():
 
 # Barre du bas : l'essentiel. La langue, le style de page… restent dans les menus.
 for m, retires in {"swriter": "StateAccessibilityCheck PageStyleName LanguageStatus InsertMode SelectionMode Signature Size ViewLayout",
-                   "scalc": "PageStyleName LanguageStatus InsertMode SelectionMode StatusSelectionModeExt Signature",
-                   "simpress": "PageStyleName LanguageStatus Signature Size Context"}.items():
+                   "scalc": "StatusPageStyle StatusSelectionMode PageStyleName LanguageStatus InsertMode SelectionMode StatusSelectionModeExt Signature",
+                   "simpress": "LayoutStatus PageStyleName LanguageStatus Signature Size Context", "sdraw": "LayoutStatus Context Scale Signature ZoomPage"}.items():
     f = f"{cfg}/soffice.cfg/modules/{m}/statusbar/statusbar.xml"
     s = open(f, encoding="utf-8").read()
     for r in retires.split(): s = re.sub(rf'\s*<statusbar:statusbaritem xlink:href="\.uno:{r}"[^>]*/>', "", s)

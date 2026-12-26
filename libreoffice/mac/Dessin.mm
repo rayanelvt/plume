@@ -37,7 +37,7 @@ using Panneau = void (*)(void *);
 struct { Dessine dessine; Sait sait; Poignee poignee; Symbole symbole; Selection selection; Bouton bouton; Polygone polygone; Couleurs couleurs; Panneau panneau;
     void (*remplit)(void *, const uint32_t *); void (*trace)(void *, const uint32_t *);
     void (*ombre)(void *, void *); void (*contour)(void *, void *); void *(*filet)(void *, void *, const double *);
-    void (*etapes)(void *, void *); void (*rubrique)(void *, void *, const void *, void *); const uint32_t *(*surBouton)(void *);
+    void (*branches)(void *, void *); void (*etapes)(void *, void *); void (*rubrique)(void *, void *, const void *, void *); const uint32_t *(*surBouton)(void *);
     uint32_t (*vignette)(void *, int, int); void (*entetes)(void *, void *, const Rect *); void (*partage)(void *, void *, const Rect *); } avant;
 
 /// Ce que LibreOffice est en train de dessiner, quand la couleur en dépend.
@@ -76,8 +76,9 @@ void pose(NSRect r, CGFloat x, NSColor *k) {
     plein(r, x, k);
     [NSGraphicsContext restoreGraphicsState];
 }
-/// 0 bas, 1 haut, 2 droite, 3 gauche.
+/// 0 bas, 1 haut, 2 droite, 3 gauche ; 4 et 5 : les mêmes, doublés.
 void chevron(NSPoint m, CGFloat t, int sens, NSColor *k, CGFloat e = 1.5) {
+    if (sens > 3) { chevron(NSMakePoint(m.x - 2, m.y), t, sens - 2, k, e); chevron(NSMakePoint(m.x + 2, m.y), t, sens - 2, k, e); return; }
     CGFloat a = t / 2, b = t / 4; NSBezierPath *p = [NSBezierPath new];
     if (sens < 2) { CGFloat s = sens ? -1 : 1; [p moveToPoint:NSMakePoint(m.x - a, m.y - b * s)]; [p lineToPoint:NSMakePoint(m.x, m.y + b * s)]; [p lineToPoint:NSMakePoint(m.x + a, m.y - b * s)]; }
     else { CGFloat s = sens == 2 ? 1 : -1; [p moveToPoint:NSMakePoint(m.x - b * s, m.y - a)]; [p lineToPoint:NSMakePoint(m.x + b * s, m.y)]; [p lineToPoint:NSMakePoint(m.x - b * s, m.y + a)]; }
@@ -283,7 +284,7 @@ void poignee(void *moi, void *sortie, const Rect *r, bool h, bool g) {
 }
 
 void symbole(void **moi, const Rect *r, uint16_t s, const uint32_t *k, int options) {
-    int sens = s == 3 || s == 7 ? 0 : s == 2 || s == 6 ? 1 : s == 5 || s == 9 ? 2 : s == 4 || s == 8 ? 3 : -1;
+    int sens = s == 3 || s == 7 ? 0 : s == 2 || s == 6 ? 1 : s == 5 || s == 9 ? 2 : s == 4 || s == 8 || s == 12 ? 3 : s == 13 ? 2 : s == 10 ? 5 : s == 11 ? 4 : -1; // 10-13 : début, fin, précédent, suivant
     if (sens < 0 || (options & 1) || !natif(*moi, CHEVRON, r, sens, *k & 0xFFFFFF)) avant.symbole(moi, r, s, k, options);
 }
 
@@ -343,6 +344,7 @@ void *filet(void *moi, void *poly, const double *k) {
     static const double clair[3] = {0.87, 0.87, 0.89};
     return avant.filet(moi, poly, lieu == CONTOUR && !sombre() ? clair : k);
 }
+void branches(void *, void *) {} // les traits d'arborescence : le retrait et les chevrons suffisent
 void etapes(void *, void *) {} // le titre souligné des assistants et son trait noir
 void rubrique(void *moi, void *e, const void *p, void *o) { Lieu l(RUBRIQUE); avant.rubrique(moi, e, p, o); }
 const uint32_t *surBouton(void *moi) {

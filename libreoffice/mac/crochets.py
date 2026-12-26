@@ -24,6 +24,7 @@ CROCHETS = {
         "ombre": "__ZNK3sdr7contact23ViewContactOfPageShadow40createViewIndependentPrimitive2DSequenceERN12drawinglayer11primitive2d31Primitive2DDecompositionVisitorE",
         "contour": "__ZNK3sdr7contact28ViewContactOfOuterPageBorder40createViewIndependentPrimitive2DSequenceERN12drawinglayer11primitive2d31Primitive2DDecompositionVisitorE",
         "filet": "__ZN12drawinglayer11primitive2d26PolygonHairlinePrimitive2DC1EN7basegfx10B2DPolygonERKNS2_6BColorE",
+        "branches": "__ZN9SvImpLBox7DrawNetER12OutputDevice",
         "etapes": "__ZN3vcl8ORoadmap12DrawHeadlineER12OutputDevice",
         "rubrique": "__ZN22SvxIconChoiceCtrl_Impl10PaintEntryEP22SvxIconChoiceCtrlEntryRK5PointR12OutputDevice",
         "surBouton": "__ZNK13StyleSettings46GetDefaultActionButtonPressedRolloverTextColorEv",

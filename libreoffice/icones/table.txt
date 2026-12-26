@@ -160,3 +160,4 @@ wrap-text: hyphenate wrapon
 scan-search: zoommode
 maximize: zoomoptimal zoompage
 pen-line: xlinecolor framelinecolor
+text-cursor: formelcursor

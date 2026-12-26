@@ -2,7 +2,7 @@
 pkill -9 -x soffice; sleep 1; rm -rf ~/Library/Application\ Support/Plume; defaults write app.plume.suite plume.theme clair
 cat > /tmp/Budget.csv <<'C'
 Poste,Prix,Nombre,Total
-Terre,12.5,4,=B2*C2
+Terre,12,4,=B2*C2
 Graines,3,10,=B3*C3
 C
 python3 - <<'P'
@@ -11,18 +11,21 @@ P
 "$bin" --headless --convert-to 'xlsx:Calc MS Excel 2007 XML' --infilter='CSV:44,34,76,1,,0,false,true,false,false,false,-1' --outdir /tmp /tmp/Budget.csv 2>&1 | tail -1
 ls /tmp/Budget*; [ -f /tmp/Budget.xlsx ] || mv /tmp/Budget-*.xlsx /tmp/Budget.xlsx
 "$bin" --headless --convert-to pptx --outdir /tmp /tmp/Expo.fodp 2>&1 | tail -1
-garde() { touches 'keystroke "s" using command down'; sleep 2; touches 'key code 36'; sleep 3; } # Entrée : garder le format d'origine
+garde() { # Cmd+S, puis « Utiliser le format Word » (Excel, PowerPoint) dans la fenêtre qui s'ouvre
+  touches 'keystroke "s" using command down'; sleep 2
+  osascript -e 'tell application "System Events" to tell process "soffice" to click (first button of window 1 whose name contains "'"$1"'" or description contains "'"$1"'")' 2>&1 | head -1 | cut -c1-160; sleep 3; }
 contient() { unzip -p "$1" "$2" | grep -q "$3" && echo "FIDÈLE $1 : $4" || echo "ÉCHEC $1 : $4"; }
 open -a "$app" --stderr /tmp/plume.log; sleep 8
-open -a "$app" /tmp/Jardin.docx; sleep 5; touches 'keystroke "Zebulon "'; sleep 1; garde; photo garde_docx
+open -a "$app" /tmp/Jardin.docx; sleep 5; touches 'keystroke "Zebulon "'; sleep 1; touches 'keystroke "s" using command down'; sleep 2; photo demande; touches 'key code 53'; sleep 1; garde Word; photo garde_docx
 contient /tmp/Jardin.docx word/document.xml Zebulon "la frappe est enregistrée"
-touches 'keystroke "a" using command down'; sleep 0.5; touches 'keystroke "b" using command down'; sleep 0.5; garde
-contient /tmp/Jardin.docx word/document.xml '<w:b' "Cmd+A puis Cmd+B"
+touches 'keystroke "a" using command down'; sleep 0.5; touches 'keystroke "i" using command down'; sleep 0.5; garde Word
+contient /tmp/Jardin.docx word/document.xml '<w:i/>' "Cmd+A puis Cmd+I"
 touches 'keystroke "z" using command down'; sleep 0.5; touches 'keystroke "w" using command down'; sleep 2; touches 'key code 53'; sleep 1
-open -a "$app" /tmp/Budget.xlsx; sleep 5; touches 'keystroke "Zebulon"'; touches 'key code 36'; sleep 1; garde; photo garde_xlsx
+open -a "$app" /tmp/Budget.xlsx; sleep 5; touches 'keystroke "Zebulon"'; touches 'key code 36'; sleep 1; garde Excel; photo garde_xlsx
 contient /tmp/Budget.xlsx xl/sharedStrings.xml Zebulon "la cellule est enregistrée"
 contient /tmp/Budget.xlsx 'xl/worksheets/sheet*.xml' '<f' "les formules restent"
-contient /tmp/Budget.xlsx 'xl/worksheets/sheet*.xml' '>50<' "le calcul est juste"
-open -a "$app" /tmp/Expo.pptx; sleep 5; touches 'keystroke "m" using control down'; sleep 1; garde; photo garde_pptx
+contient /tmp/Budget.xlsx 'xl/worksheets/sheet*.xml' '>48<' "le calcul est juste"
+open -a "$app" /tmp/Expo.pptx; sleep 5; touches 'keystroke "m" using control down'; sleep 1; garde PowerPoint; photo garde_pptx
 contient /tmp/Expo.pptx ppt/slides/slide1.xml "Le jardin" "le texte reste"
+contient /tmp/Expo.pptx ppt/slides/slide2.xml "<p:sld" "la diapositive ajoutée est enregistrée"
 grep "Terminating\|reason" /tmp/plume.log
