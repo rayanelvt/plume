@@ -36,6 +36,21 @@ def sobre(chemin, svg, couleur):
         return couleur if c in traits else "#aeaeb2" if c in aplats else m.group(0)
     return re.sub(r"#([0-9a-fA-F]{6}|[0-9a-fA-F]{3})\b", gris, svg.decode("utf-8")).encode()
 
+def ombre(force, trait):
+    """Ombre des pages : une image de 35 points que LibreOffice découpe en huit morceaux (feuille au centre, 8 points d'ombre autour).
+    La sienne cernait la feuille d'un trait gris ; celle-ci est floue, un peu plus basse, sans trait.
+    `trait` : None pour Writer (gris, blanc = rien), sinon la teinte d'une image transparente (Draw, Impress)."""
+    import math, struct, zlib
+    f = lambda x, a, b, s=3.3: (math.erf((b - x) / (s * 2 ** .5)) - math.erf((a - x) / (s * 2 ** .5))) / 2
+    l = b""
+    for y in range(35):
+        l += b"\0"
+        for x in range(35):
+            v = 0 if 8 <= x < 27 and 8 <= y < 27 else force * f(x + .5, 8, 27) * f(y + .5, 9, 28)
+            n = round(255 * v); l += bytes([255 - n] * 3 if trait is None else [trait] * 3 + [n])
+    bloc = lambda t, d: struct.pack(">I", len(d)) + t + d + struct.pack(">I", zlib.crc32(t + d))
+    return b"\x89PNG\r\n\x1a\n" + bloc(b"IHDR", struct.pack(">2I5B", 35, 35, 8, 2 if trait is None else 6, 0, 0, 0)) + bloc(b"IDAT", zlib.compress(l, 9)) + bloc(b"IEND", b"")
+
 def petits(couleur):
     """Barre du bas : réglette de zoom et témoin d'enregistrement."""
     sombre = couleur != "#48484a"
@@ -44,8 +59,8 @@ def petits(couleur):
     return {"svx/res/slidezoombutton_10.svg": svg(15, f'<circle cx="7.5" cy="7.5" r="5.5" fill="{"#d1d1d6" if sombre else "#ffffff"}" stroke="{"#48484a" if sombre else "#c7c7cc"}"/>'),
             "svx/res/slidezoomin_10.svg": svg(15, f'<path {barre} d="M3.5 7.5h8M7.5 3.5v8"/>'),
             "svx/res/slidezoomout_10.svg": svg(15, f'<path {barre} d="M3.5 7.5h8"/>'),
-            # Ombre des feuilles de Draw et Impress : quatre voiles superposés (LibreOffice ne sait pas flouter un SVG).
-            "svx/res/pageshadow35x35.svg": svg(35, "".join(f'<rect x="{8 - n}" y="{9 - n}" width="{19 + 2 * n}" height="{19 + 2 * n}" rx="{n}" fill="#000000" fill-opacity="{0.09 if sombre else 0.028}"/>' for n in range(1, 5))),
+            "sw/res/page-shadow-mask.png": ombre(0.6 if sombre else 0.3, None),
+            "svx/res/pageshadow35x35.png": ombre(0.6 if sombre else 0.3, 255), # LibreOffice inverse ses couleurs
             "svx/res/doc_modified_no.svg": svg(16, f'<path {barre} d="M4 8.5l2.7 2.7L12 5.5"/>'),
             "svx/res/doc_modified_yes.svg": svg(16, '<circle cx="8" cy="8" r="3" fill="#ff9500"/>'),
             "svx/res/doc_modified_feedback.svg": svg(16, '<circle cx="8" cy="8" r="3" fill="#aeaeb2"/>')}
@@ -164,10 +179,12 @@ fenetres = "".join(
     composant("Office.UI", f"{a}WindowState", '<node oor:name="UIElements"><node oor:name="States">' + etat("standardbar", True) + etat("textobjectbar", True) + etat(dessinbar, False) + "</node></node>")
     for a, dessinbar in (("Writer", "drawbar"), ("Calc", "drawbar"), ("Impress", "toolbar")))
 commun = composant("Office", "Common",
-    '<node oor:name="Misc">' + prop("FirstRun", "boolean", "false") + prop("ShowTipOfTheDay", "boolean", "false")
+    '<node oor:name="Drawinglayer">' + prop("TransparentSelectionPercent", "short", 70) + "</node>"
+        '<node oor:name="Misc">' + prop("FirstRun", "boolean", "false") + prop("ShowTipOfTheDay", "boolean", "false")
     + prop("SymbolSet", "short", 1) + prop("SidebarIconSize", "short", 1)
     + (prop("SymbolStyle", "string", clair) if "sukapura" not in clair else "") + "</node>")
-writer = composant("Office", "Writer", '<node oor:name="Layout"><node oor:name="Window">' + prop("HorizontalRuler", "boolean", "false") + prop("VerticalRuler", "boolean", "false") + "</node></node>")
+# Les coins gris aux marges : masqués, le menu Affichage les remet.
+writer = composant("Office", "Writer", '<node oor:name="Content"><node oor:name="Display">' + prop("TextBoundaries", "boolean", "false") + '</node></node><node oor:name="Layout"><node oor:name="Window">' + prop("HorizontalRuler", "boolean", "false") + prop("VerticalRuler", "boolean", "false") + "</node></node>")
 # Le panneau de réglages est ouvert dès le premier lancement.
 def panneau(m): return (f'<node oor:name="{m}/10336" oor:op="fuse"><node oor:name="UserData">'
                         + '<prop oor:name="Data" oor:type="xs:string" oor:op="fuse"><value>V2,V,0,AL:(5,16,0/0/420/700,420;700)</value></prop></node>' + prop("Visible", "boolean", "true") + "</node>")

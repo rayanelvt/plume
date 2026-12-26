@@ -46,7 +46,7 @@ private struct Palette: View {
     private func rangee(_ titre: String, _ l: [Ambiance.Theme]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(titre).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(84), spacing: 12), count: 5), alignment: .leading, spacing: 12) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(74), spacing: 8), count: 7), alignment: .leading, spacing: 10) {
                 ForEach(l) { t in
                     Button { ambiance.choisis(t) } label: {
                         VStack(spacing: 6) {
@@ -76,12 +76,12 @@ private struct Vignette: View {
                     Capsule().fill(.primary.opacity(0.16)).frame(width: 34, height: 3)
                     Capsule().fill(.primary.opacity(0.16)).frame(width: 26, height: 3)
                 }
-                .padding(8)
-                .frame(width: 56, height: 38, alignment: .topLeading)
+                .padding(7)
+                .frame(width: 48, height: 31, alignment: .topLeading)
                 .background(theme.fond, in: .rect(topLeadingRadius: 7, topTrailingRadius: 7))
             }
             .environment(\.colorScheme, theme.sombre ? .dark : .light)
-            .frame(width: 78, height: 52)
+            .frame(width: 66, height: 42)
             .clipShape(.rect(cornerRadius: 11))
             .overlay(RoundedRectangle(cornerRadius: 11).strokeBorder(.primary.opacity(0.1)))
             .padding(3)
@@ -322,9 +322,9 @@ private struct Accueil: View {
             creation("Dessin", "scribble.variable", "private:factory/sdraw")
 
             titre("Couleurs")
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(24), spacing: 9), count: 5), alignment: .leading, spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(20), spacing: 5), count: 7), alignment: .leading, spacing: 5) {
                 ForEach(ambiance.tous) { x in
-                    Button { ambiance.choisis(x) } label: { Pastille(theme: x, choisie: ambiance.id == x.id, taille: 18) }
+                    Button { ambiance.choisis(x) } label: { Pastille(theme: x, choisie: ambiance.id == x.id, taille: 14) }
                         .buttonStyle(Souple()).help(x.nom).accessibilityLabel(x.nom)
                         .accessibilityAddTraits(ambiance.id == x.id ? .isSelected : [])
                 }
@@ -452,8 +452,9 @@ private struct Rangee: ButtonStyle {
         @State private var survol = false
         var body: some View {
             c.label
-                .background(.primary.opacity(c.isPressed ? 0.09 : survol ? 0.045 : 0), in: .rect(cornerRadius: 9))
+                .background(.primary.opacity(c.isPressed ? 0.12 : survol ? 0.045 : 0), in: .rect(cornerRadius: 9))
                 .animation(.easeOut(duration: 0.14), value: survol)
+                .animation(c.isPressed ? nil : .easeOut(duration: 0.32), value: c.isPressed) // immédiat à l'appui, doux au relâchement
                 .onHover { survol = $0 }
         }
     }
@@ -546,7 +547,16 @@ private struct Fiche: View {
 
 /// S'assombrit à peine au clic.
 private struct Souple: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(configuration.isPressed ? 0.7 : 1) }
+    func makeBody(configuration: Configuration) -> some View { Corps(c: configuration) }
+    private struct Corps: View {
+        let c: ButtonStyleConfiguration
+        @Environment(\.accessibilityReduceMotion) private var calme
+        var body: some View {
+            c.label
+                .scaleEffect(c.isPressed && !calme ? 0.965 : 1).opacity(c.isPressed ? 0.82 : 1)
+                .animation(calme ? nil : .spring(duration: 0.28, bounce: 0.25), value: c.isPressed)
+        }
+    }
 }
 
 extension View {

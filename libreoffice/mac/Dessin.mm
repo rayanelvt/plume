@@ -3,6 +3,7 @@
 #import "Pont.h"
 #import <mach-o/dyld.h>
 #import <dlfcn.h>
+#import <QuartzCore/QuartzCore.h>
 #include <cstring>
 #include <algorithm>
 #include <cmath>
@@ -15,6 +16,13 @@ void PlumePanneau(void);
 void PlumeAttente(NSArray<NSString *> *);
 
 // MARK: Ce que LibreOffice nous passe (vcl/salnativewidgets.hxx, tools/gen.hxx)
+
+/// Le voile d'un bouton relâché : il s'efface au lieu de disparaître d'un coup.
+@interface PlumeVoile : NSView
+@end
+@implementation PlumeVoile
+- (NSView *)hitTest:(NSPoint)p { return nil; }
+@end
 
 namespace {
 struct Rect { long g, h, d, b; };
@@ -38,13 +46,15 @@ using Couleurs = uint32_t (*)(int, int);
 using Panneau = void (*)(void *);
 struct { Dessine dessine; Sait sait; void (*fichiers)(id, SEL, NSApplication *, NSArray *); Poignee poignee; Symbole symbole; Selection selection; Bouton bouton; Polygone polygone; Couleurs couleurs; Panneau panneau;
     void (*remplit)(void *, const uint32_t *); void (*trace)(void *, const uint32_t *);
-    void (*ombre)(void *, void *); void (*contour)(void *, void *); void *(*filet)(void *, void *, const double *);
+    void (*contour)(void *, void *); void (*marges)(void *, void *);
+    void *(*choisi)(void *, int, const uint32_t *, void *, bool, bool); uint32_t (*teinteChoisie)();
+    void (*ligneArbre)(void *, void *, long, void *); void (*ligneIcone)(void *, void *, long, long, void *); void (*ligneListe)(void *, void *, int); void (*fondVignette)(const void *, void *, void *, const void *);
     void (*branches)(void *, void *); void (*etapes)(void *, void *); void (*rubrique)(void *, void *, const void *, void *); const uint32_t *(*surBouton)(void *);
     uint32_t (*vignette)(void *, int, int); void (*entetes)(void *, void *, const Rect *); void (*partage)(void *, void *, const Rect *);
     void (*rectangle)(void *, const Rect *); void (*surligne)(const void *, const void *); } avant;
 
 /// Ce que LibreOffice est en train de dessiner, quand la couleur en dépend.
-enum { RIEN, ENTETES, PARTAGE, OMBRE, CONTOUR, RUBRIQUE, SURLIGNE };
+enum { RIEN, ENTETES, PARTAGE, RUBRIQUE, SURLIGNE, LIGNE, VIGNETTE };
 thread_local int lieu = RIEN;
 struct Lieu { int a = lieu; Lieu(int x) { lieu = x; } ~Lieu() { lieu = a; } };
 
@@ -92,6 +102,36 @@ void champ(NSRect r, int e, CGFloat x = 6) {
     plein(r, x, (e & ACTIF) ? surface() : encre(0.03));
     if (e & FOCUS) { halo(r, x); bord(r, x, accent(0.9)); } else bord(r, x, encre((e & ACTIF) ? 0.12 : 0.06));
 }
+uint32_t rvb(NSColor *k) { NSColor *s = [k colorUsingColorSpace:NSColorSpace.sRGBColorSpace]; return uint32_t(std::lround(s.redComponent * 255)) << 16 | uint32_t(std::lround(s.greenComponent * 255)) << 8 | uint32_t(std::lround(s.blueComponent * 255)); }
+/// L'accent, adouci sur le fond : la teinte de tout ce qui est choisi.
+uint32_t doux(CGFloat a, NSColor *fond) { return rvb([[fond colorUsingColorSpace:NSColorSpace.sRGBColorSpace] blendedColorWithFraction:a ofColor:[NSColor.controlAccentColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace]]); }
+
+/// Bouton enfoncé : la réponse est immédiate. Relâché : elle s'efface en douceur.
+constexpr CGFloat ENFONCE = 0.13;
+struct { NSWindow *__weak fenetre; NSRect r; } doigt;
+void relache(NSRect r, CGFloat x, bool appui, void *cadre) { // r : dans la fenêtre, y vers le bas
+    if (!cadre) return;
+    if (appui) {
+        NSPoint p = NSEvent.mouseLocation;
+        NSWindow *f = [NSApp windowWithWindowNumber:[NSWindow windowNumberAtPoint:p belowWindowWithWindowNumber:0]]; NSView *v = f.contentView;
+        if (!v) return;
+        NSPoint q = [v convertPoint:[f convertPointFromScreen:p] fromView:nil]; if (!v.flipped) q.y = v.bounds.size.height - q.y;
+        if (NSPointInRect(q, r)) { doigt.fenetre = f; doigt.r = r; }
+        return;
+    }
+    NSWindow *f = doigt.fenetre;
+    if (!f || !NSEqualRects(r, doigt.r)) return;
+    doigt.fenetre = nil;
+    if (NSWorkspace.sharedWorkspace.accessibilityDisplayShouldReduceMotion) return;
+    NSColor *k = encre(ENFONCE);
+    dispatch_async(dispatch_get_main_queue(), ^{
+        NSView *v = f.contentView; NSRect b = r; if (!v.flipped) b.origin.y = v.bounds.size.height - NSMaxY(r);
+        PlumeVoile *o = [[PlumeVoile alloc] initWithFrame:b];
+        o.wantsLayer = YES; o.layer.backgroundColor = k.CGColor; o.layer.cornerRadius = x; o.layer.cornerCurve = kCACornerCurveContinuous;
+        [v addSubview:o];
+        [NSAnimationContext runAnimationGroup:^(NSAnimationContext *a) { a.duration = 0.32; a.timingFunction = [CAMediaTimingFunction functionWithName:kCAMediaTimingFunctionEaseOut]; o.animator.alphaValue = 0; } completionHandler:^{ [o removeFromSuperview]; }];
+    });
+}
 NSRect milieu(NSRect r, CGFloat h) { r.origin.y += std::floor((r.size.height - h) / 2); r.size.height = h; return r; }
 
 // MARK: Les éléments
@@ -114,11 +154,12 @@ bool dessine(int type, int part, const Rect *z, int e, const Valeur *v, CGContex
             }
             if (e & FOCUS) halo(r, x);
             if (e & DEFAUT) { plein(r, x, actif ? (sombre() ? [accent() blendedColorWithFraction:0.5 ofColor:NSColor.blackColor] : accent()) : encre(0.08)); // sombre : le texte blanc doit rester lisible
-                if (e & (APPUI | SURVOL)) plein(r, x, [NSColor colorWithWhite:0 alpha:(e & APPUI) ? 0.14 : 0.06]); return true; }
+                if (actif && (e & (APPUI | SURVOL))) plein(r, x, [NSColor colorWithWhite:0 alpha:(e & APPUI) ? 0.2 : 0.05]); if (actif) relache(r, x, e & APPUI, cadre); return true; }
             bool plat = b && b->plat, mis = v->etat == 1;
             if (!plat) { if (actif) pose(r, x, sombre() ? [NSColor colorWithWhite:1 alpha:0.12] : NSColor.whiteColor); else plein(r, x, encre(0.03)); bord(r, x, encre(0.08)); }
             if (mis) plein(r, x, accent(0.16));
-            if (actif && (e & (APPUI | SURVOL))) plein(r, x, encre((e & APPUI) ? 0.09 : 0.04));
+            if (actif && (e & (APPUI | SURVOL))) plein(r, x, encre((e & APPUI) ? ENFONCE : 0.035));
+            if (actif) relache(r, x, e & APPUI, cadre);
             return true;
         }
         case 2: case 10: { // choix unique, case à cocher
@@ -157,7 +198,7 @@ bool dessine(int type, int part, const Rect *z, int e, const Valeur *v, CGContex
             r = milieu(NSInsetRect(r, 2, 0), 22);
             if (e & FOCUS) halo(r, 6);
             plein(r, 6, actif ? (sombre() ? [NSColor colorWithWhite:1 alpha:0.1] : NSColor.whiteColor) : encre(0.03)); bord(r, 6, encre(0.12));
-            if (e & (APPUI | SURVOL)) plein(r, 6, encre(0.04));
+            if (actif && (e & (APPUI | SURVOL))) plein(r, 6, encre((e & APPUI) ? 0.1 : 0.03));
             chevron(NSMakePoint(NSMaxX(r) - 12, NSMidY(r) - 3), 6, 1, encre(actif ? 0.5 : 0.2));
             chevron(NSMakePoint(NSMaxX(r) - 12, NSMidY(r) + 3.5), 6, 0, encre(actif ? 0.5 : 0.2));
             return true;
@@ -214,9 +255,10 @@ bool dessine(int type, int part, const Rect *z, int e, const Valeur *v, CGContex
             return true;
         case 100: // barres d'outils
             if (part == 100) { // bouton
-                bool mis = v->etat == 1; r = NSInsetRect(r, 0.5, 1);
-                if (mis) plein(r, 6, accent((e & SURVOL) ? 0.2 : 0.13));
-                if (e & APPUI) plein(r, 6, encre(0.1)); else if ((e & SURVOL) && !mis) plein(r, 6, encre(0.05));
+                bool mis = v->etat == 1; r = NSInsetRect(r, 0.5, 1); CGFloat x = 7;
+                if (mis) plein(r, x, accent(sombre() ? 0.3 : 0.15));
+                if (e & APPUI) plein(r, x, encre(ENFONCE)); else if (e & SURVOL) plein(r, x, encre(mis ? 0.03 : 0.05));
+                relache(r, x, e & APPUI, cadre);
                 return true;
             }
             if (part == 107) { plein(NSMakeRect(std::floor(NSMidX(r)), NSMidY(r) - 7, 1, 14), 0, encre(0.09)); return true; }
@@ -242,9 +284,10 @@ bool dessine(int type, int part, const Rect *z, int e, const Valeur *v, CGContex
                 NSColor *k = [NSColor colorWithSRGBRed:(v->nombre >> 16 & 255) / 255.0 green:(v->nombre >> 8 & 255) / 255.0 blue:(v->nombre & 255) / 255.0 alpha:0.62];
                 chevron(NSMakePoint(NSMidX(r), NSMidY(r)), std::min({7.0, r.size.width, r.size.height + 2}), v->etat, k);
             } else if (part == SELECTION) { // etat : coins ronds ; nombre : 1 mis, 2 survol, 4 appui
-                CGFloat x = v->etat ? 6 : 4; bool mis = v->nombre & 1;
-                plein(r, x, mis || (v->nombre & 4) ? accent(0.13) : encre(0.05));
-                if (mis && !v->etat) bord(r, x, accent(0.75), 1.5);
+                CGFloat x = v->etat ? 7 : 6; bool mis = v->nombre & 1;
+                if (mis) plein(r, x, accent(sombre() ? 0.3 : 0.16));
+                if (v->nombre & 4) plein(r, x, encre(ENFONCE)); else if (!mis) plein(r, x, encre(0.05));
+                if (mis && !v->etat) bord(r, x, accent(), 2);
             }
             return true;
     }
@@ -278,8 +321,7 @@ void poignee(void *moi, void *sortie, const Rect *r, bool h, bool g) {
     static auto carre = fonction<void (*)(void *, const Rect *)>("_ZN12OutputDevice8DrawRectERKN5tools9RectangleE");
     static auto oblong = fonction<void (*)(void *, const Rect *, unsigned long, unsigned long)>("_ZN12OutputDevice8DrawRectERKN5tools9RectangleEmm");
     if (!trait || !fond || !carre || !oblong) return avant.poignee(moi, sortie, r, h, g);
-    auto teinte = [](NSColor *k) { NSColor *s = [k colorUsingColorSpace:NSColorSpace.sRGBColorSpace]; return uint32_t(s.redComponent * 255) << 16 | uint32_t(s.greenComponent * 255) << 8 | uint32_t(s.blueComponent * 255); };
-    uint32_t a = teinte(NSColor.windowBackgroundColor), b = teinte(PlumeCouleur(@"trait") ?: NSColor.systemGrayColor);
+    uint32_t a = rvb(NSColor.windowBackgroundColor), b = rvb(PlumeCouleur(@"trait") ?: NSColor.systemGrayColor);
     trait(sortie); fond(sortie, &a); carre(sortie, r);
     Rect p = *r; bool debout = p.b - p.h > p.d - p.g;
     if (debout) { long m = (p.h + p.b) / 2, n = std::min(18L, (p.b - p.h) / 2), x = (p.g + p.d) / 2; p = {x - 1, m - n, x + 1, m + n}; }
@@ -294,10 +336,11 @@ void symbole(void **moi, const Rect *r, uint16_t s, const uint32_t *k, int optio
 
 uint32_t selection(void *sortie, const Rect *r, uint32_t fond, uint16_t etat, bool mis, bool contour, bool dehors, const uint32_t *texte, long coin, const uint32_t *peint) {
     // Autour d'un champ dans une barre : le champ montre déjà son état.
-    if (dehors && !peint) return 0x1D1D1F;
-    if (sombre() || peint || !natif(sortie, SELECTION, r, coin > 0, (mis ? 1 : 0) | (etat >= 2 ? 2 : 0) | (etat == 1 ? 4 : 0)))
+    uint32_t lisible = sombre() ? 0xF2F2F7 : 0x1D1D1F;
+    if (dehors && !peint) return lisible;
+    if (peint || !natif(sortie, SELECTION, r, coin > 0, (mis ? 1 : 0) | (etat >= 2 ? 2 : 0) | (etat == 1 ? 4 : 0)))
         return avant.selection(sortie, r, fond, etat, mis, contour, dehors, texte, coin, peint);
-    return texte ? *texte : 0x1D1D1F;
+    return texte ? *texte : lisible;
 }
 
 /// Les triangles noirs des boutons à menu deviennent de petits chevrons.
@@ -315,11 +358,10 @@ void polygone(void *sortie, const void *p) {
 
 /// Couleurs d'origine de la zone de travail ; celles que l'on règle dans les préférences passent toujours avant.
 uint32_t couleurs(int quoi, int mode) {
+    if (quoi == 10) return 0; // ombre de la page : un noir très dilué (moderniser.py, `ombre`)
     if (!PlumeCouleur(@"sombre")) switch (quoi) {
-        case 4: if (lieu == OMBRE) return 0xD8D8DE; break; // ombre de la feuille, dans Draw et Impress
         case 1: return 0xE5E5EA;  // limites du texte
         case 3: return 0xE5E5EA;  // limites des tableaux
-        case 10: return 0xB8B8C0; // ombre de la page
         case 13: return 0xEDEDF0; // champs
         case 24: return 0xE5E5EA; // quadrillage de Calc
     }
@@ -336,19 +378,15 @@ uint32_t teinte(uint32_t k) {
     if (sombre() || k >> 24) return k;
     int r = k >> 16 & 255, v = k >> 8 & 255, b = k & 255;
     if (lieu == PARTAGE) return k ? 0xF5F5F7 : 0xC7C7CC;
-    return std::max({r, v, b}) - std::min({r, v, b}) < 16 ? 0xF5F5F7 : 0xDCE9FB; // en-têtes : au repos, choisis
+    return std::max({r, v, b}) - std::min({r, v, b}) < 16 ? 0xF5F5F7 : doux(0.16, NSColor.whiteColor); // en-têtes : au repos, choisis
 }
-thread_local uint32_t encreFeutre = 0;
-void remplit(void *o, const uint32_t *k) { if (lieu == SURLIGNE) encreFeutre = *k; uint32_t t = teinte(*k); avant.remplit(o, &t); }
+thread_local uint32_t encreFeutre = 0; // la dernière couleur posée, là où la forme en dépend
+void remplit(void *o, const uint32_t *k) { if (lieu >= SURLIGNE) encreFeutre = *k; uint32_t t = teinte(*k); avant.remplit(o, &t); }
 void trace(void *o, const uint32_t *k) { uint32_t t = lieu == PARTAGE ? teinte(*k) : *k; avant.trace(o, &t); }
 void entetes(void *moi, void *o, const Rect *r) { Lieu l(ENTETES); avant.entetes(moi, o, r); }
 void partage(void *moi, void *o, const Rect *r) { Lieu l(PARTAGE); avant.partage(moi, o, r); }
-void ombre(void *moi, void *v) { Lieu l(OMBRE); avant.ombre(moi, v); }
-void contour(void *moi, void *v) { Lieu l(CONTOUR); avant.contour(moi, v); }
-void *filet(void *moi, void *poly, const double *k) {
-    static const double clair[3] = {0.87, 0.87, 0.89};
-    return avant.filet(moi, poly, lieu == CONTOUR && !sombre() ? clair : k);
-}
+void contour(void *, void *) {} // le trait autour de la feuille (Draw, Impress) : son ombre suffit
+void marges(void *, void *) {} // le cadre des marges, à l'intérieur : les règles les montrent déjà
 void branches(void *, void *) {} // les traits d'arborescence : le retrait et les chevrons suffisent
 void etapes(void *, void *) {} // le titre souligné des assistants et son trait noir
 void rubrique(void *moi, void *e, const void *p, void *o) { Lieu l(RUBRIQUE); avant.rubrique(moi, e, p, o); }
@@ -358,9 +396,38 @@ const uint32_t *surBouton(void *moi) {
 }
 /// Vignettes des pages : une teinte unie au lieu d'un dégradé. (0 repos, 3 survol, 6 focus ; les autres : choisies)
 uint32_t vignette(void *moi, int etat, int quoi) {
-    if (sombre() || etat == 0) return avant.vignette(moi, etat, quoi);
-    if (etat == 6) return quoi < 2 ? 0x9CC5F3 : avant.vignette(moi, etat, quoi);
-    return etat == 3 ? 0xECECF0 : 0xD9E8FB;
+    if (etat == 0) return avant.vignette(moi, etat, quoi);
+    NSColor *fond = NSColor.windowBackgroundColor;
+    if (etat == 6) return quoi < 2 ? doux(0.4, fond) : avant.vignette(moi, etat, quoi);
+    return etat == 3 ? rvb([[fond colorUsingColorSpace:NSColorSpace.sRGBColorSpace] blendedColorWithFraction:0.06 ofColor:sombre() ? NSColor.whiteColor : NSColor.blackColor]) : doux(sombre() ? 0.35 : 0.18, fond);
+}
+
+// MARK: Ce qui est choisi
+
+/// Le texte choisi : un voile de la couleur du thème, sans contour (0 inversé, 1 plein, 2 voile, 3 vide). Une plage de Calc garde un trait fin.
+void *choisi(void *moi, int genre, const uint32_t *k, void *zones, bool trait, bool blanc) {
+    if (genre == 2) { trait = trait && blanc; blanc = false; }
+    return avant.choisi(moi, genre, k, zones, trait, blanc);
+}
+uint32_t teinteChoisie() { // posée à 30 % : voir TransparentSelectionPercent dans moderniser.py
+    NSColor *k = [NSColor.controlAccentColor colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+    return rvb(sombre() ? [k blendedColorWithFraction:0.3 ofColor:NSColor.blackColor] : k);
+}
+/// Les lignes choisies des listes : arrondies, comme dans le Finder.
+struct Ligne : Lieu { uint32_t a = encreFeutre; Ligne(int x) : Lieu(x) { encreFeutre = 0xFFFFFFFF; } ~Ligne() { encreFeutre = a; } };
+void ligneArbre(void *moi, void *e, long y, void *o) { Ligne l(LIGNE); avant.ligneArbre(moi, e, y, o); }
+void ligneIcone(void *moi, void *e, long x, long y, void *o) { Ligne l(LIGNE); avant.ligneIcone(moi, e, x, y, o); }
+void ligneListe(void *moi, void *o, int n) { Ligne l(LIGNE); avant.ligneListe(moi, o, n); }
+void fondVignette(const void *moi, void *p, void *o, const void *d) { Ligne l(VIGNETTE); avant.fondVignette(moi, p, o, d); }
+bool memeTeinte(uint32_t a, uint32_t b) { for (int i = 0; i < 24; i += 8) if (std::abs(int(a >> i & 255) - int(b >> i & 255)) > 3) return false; return !(a >> 24); }
+bool arrondi(void *o, const Rect *r) {
+    static auto oblong = fonction<void (*)(void *, const Rect *, unsigned long, unsigned long)>("_ZN12OutputDevice8DrawRectERKN5tools9RectangleEmm");
+    if (!oblong || r->b - r->h < 12 || r->d - r->g < 12) return false;
+    if (!memeTeinte(encreFeutre, rvb(NSColor.selectedTextBackgroundColor)) && !memeTeinte(encreFeutre, rvb(NSColor.selectedMenuItemColor))
+        && !(lieu == VIGNETTE && memeTeinte(encreFeutre, vignette(nullptr, 1, 0))) && !(lieu == VIGNETTE && memeTeinte(encreFeutre, vignette(nullptr, 3, 0)))) return false;
+    Rect p = *r; if (lieu == LIGNE) { p.g += 2; p.d -= 2; }
+    unsigned long x = lieu == VIGNETTE ? 8 : 6;
+    oblong(o, &p, x, x); return true;
 }
 
 // MARK: Le surligneur (Writer : à l'écran, à l'impression et en PDF)
@@ -370,6 +437,7 @@ struct Pt { long x, y; };
 /// Un surlignage venu d'ailleurs est peint au feutre rond.
 void surligne(const void *moi, const void *morceau) { Lieu l(SURLIGNE); encreFeutre = 0xFFFFFFFF; avant.surligne(moi, morceau); }
 void rectangle(void *o, const Rect *r) {
+    if (lieu > SURLIGNE) { if (!arrondi(o, r)) avant.rectangle(o, r); return; }
     static auto poly = fonction<void (*)(void *, uint16_t, const Pt *, const void *)>("_ZN5tools7PolygonC1EtPK5PointPK9PolyFlags");
     static auto fini = fonction<void (*)(void *)>("_ZN5tools7PolygonD1Ev");
     static auto lisse = fonction<void (*)(void *, int)>("_ZN12OutputDevice15SetAntialiasingE17AntialiasingFlags");
