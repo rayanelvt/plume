@@ -59,7 +59,23 @@ def theme(nom, couleur):
 theme(clair, "#3a3a3c")
 theme(sombre, "#e5e5ea")
 
-# --- Barres : celles du haut gardent leurs boutons et leur ordre ----------------
+# --- Barres du haut : même place, même ordre, moins de boutons montrés -----------
+# Ceux-ci sont masqués, pas retirés : clic droit sur la barre › Boutons visibles, et tout reste dans les menus.
+masques = {
+    "swriter/toolbar/standardbar": "PrintPreview ControlCodes InsertFieldCtrl CharmapControl InsertEndnote InsertBookmark InsertReferenceField TrackChangesBar Line BasicShapes",
+    "swriter/toolbar/textobjectbar": "StyleUpdateByExample StyleNewByExample SuperScript SubScript SetOutline ParaspaceIncrease ParaspaceDecrease ParaLeftToRight ParaRightToLeft",
+    "scalc/toolbar/standardbar": "PrintPreview ResetAttributes CharmapControl EditHeaderAndFooter DefinePrintArea SplitWindow",
+    "scalc/toolbar/formatobjectbar": "AlignTop AlignVCenter AlignBottom MergeCells SplitCell NumberFormatDate LineStyle FrameLineColor ParaLeftToRight ParaRightToLeft TextdirectionLeftToRight TextdirectionTopToBottom",
+    "simpress/toolbar/standardbar": "GridVisible GridUse CharmapControl FontworkGalleryFloater PresentationCurrentSlide",
+    "sdraw/toolbar/standardbar": "ExportTo GridUse HelplinesMove CharmapControl FontworkGalleryFloater AdvancedMode ToggleObjectBezierMode GlueEditMode ExtrusionToggle",
+}
+for m, l in masques.items():
+    f = f"{cfg}/soffice.cfg/modules/{m}.xml"
+    s = open(f, encoding="utf-8").read(); k = 0
+    for b in l.split():
+        s, x = re.subn(rf'(<toolbar:toolbaritem xlink:href="\.uno:{b}")(?![^>]*toolbar:visible)', r'\1 toolbar:visible="false"', s); k += x
+    open(f, "w", encoding="utf-8").write(s); print(m, ":", k, "boutons masqués sur", len(l.split()))
+
 # Barre du bas : l'essentiel. La langue, le style de page… restent dans les menus.
 for m, retires in {"swriter": "StateAccessibilityCheck PageStyleName LanguageStatus InsertMode SelectionMode Signature Size ViewLayout",
                    "scalc": "PageStyleName LanguageStatus InsertMode SelectionMode StatusSelectionModeExt Signature",
@@ -83,7 +99,7 @@ commun = composant("Office", "Common",
 writer = composant("Office", "Writer", '<node oor:name="Layout"><node oor:name="Window">' + prop("HorizontalRuler", "boolean", "false") + prop("VerticalRuler", "boolean", "false") + "</node></node>")
 # Le panneau de réglages est ouvert dès le premier lancement.
 def panneau(m): return (f'<node oor:name="{m}/10336" oor:op="fuse"><node oor:name="UserData">'
-                        + '<prop oor:name="Data" oor:type="xs:string" oor:op="fuse"><value>V2,V,0,AL:(5,16,0/0/420/700,420;700)</value></prop></node>' + prop("Visible", "boolean", "true") + "</node>")
+                        + '<prop oor:name="Data" oor:type="xs:string" oor:op="fuse"><value>V2,V,0,AL:(5,16,0/0/340/700,340;700)</value></prop></node>' + prop("Visible", "boolean", "true") + "</node>")
 vues = composant("Office", "Views", '<node oor:name="Windows">' + "".join(panneau(m) for m in ("swriter", "scalc", "simpress")) + "</node>")
 impress = composant("Office", "Impress", '<node oor:name="Misc"><node oor:name="NewDoc">' + prop("AutoPilot", "boolean", "false") + "</node></node>")
 version = re.search(r'ooSetupVersion"[^>]*>\s*<value>([^<]+)', open(f"{part}/registry/main.xcd", encoding="utf-8").read()).group(1)

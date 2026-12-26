@@ -1,0 +1,325 @@
+// Le dessin des éléments de LibreOffice (boutons, champs, onglets, barres…), refait pour Plume.
+// Ces fonctions prennent la place des siennes : voir crochets.py. Mesures et comportements restent les siens.
+#import "Pont.h"
+#import <mach-o/dyld.h>
+#import <dlfcn.h>
+#include <cstring>
+#include <algorithm>
+#include <cmath>
+#include <cstdint>
+#include "crochets.h"
+
+NSColor *PlumeCouleur(NSString *cle); // Pont.mm
+void PlumePanneau(void);
+
+// MARK: Ce que LibreOffice nous passe (vcl/salnativewidgets.hxx, tools/gen.hxx)
+
+namespace {
+struct Rect { long g, h, d, b; };
+struct Valeur { void *vt = nullptr; int type = 0, etat = 0; long nombre = 0; };
+struct ValBouton : Valeur { bool uneLigne : 1, action : 1, plat : 1; };
+struct ValBarre : Valeur { long min, max, pos, vue; Rect pouce, b1, b2; int e1, e2, ePouce; };
+struct ValCurseur : Valeur { long min, max, pos; };
+struct ValOnglet : Valeur { unsigned aligne; };
+struct ValPas : Valeur { Rect haut, bas; int eHaut, eBas; };
+enum { ACTIF = 1, FOCUS = 2, APPUI = 4, SURVOL = 8, DEFAUT = 0x20, CHOISI = 0x40 };
+enum { PLUME = 900, CHEVRON = 1, SELECTION = 2 }; // nos propres dessins
+
+using Dessine = bool (*)(int, int, const Rect *, int, const Valeur *, CGContextRef, void *);
+using Sait = bool (*)(void *, int, int);
+using Poignee = void (*)(void *, void *, const Rect *, bool, bool);
+using Symbole = void (*)(void **, const Rect *, uint16_t, const uint32_t *, int);
+using Selection = uint32_t (*)(void *, const Rect *, uint32_t, uint16_t, bool, bool, bool, const uint32_t *, long, const uint32_t *);
+using Bouton = void (*)(void *, void *, unsigned long, uint16_t);
+using Polygone = void (*)(void *, const void *);
+using Couleurs = uint32_t (*)(int, int);
+using Panneau = void (*)(void *);
+struct { Dessine dessine; Sait sait; Poignee poignee; Symbole symbole; Selection selection; Bouton bouton; Polygone polygone; Couleurs couleurs; Panneau panneau; } avant;
+
+// MARK: Le trait
+
+bool sombre() {
+    return [[NSApp.effectiveAppearance bestMatchFromAppearancesWithNames:@[NSAppearanceNameAqua, NSAppearanceNameDarkAqua]] isEqual:NSAppearanceNameDarkAqua];
+}
+/// Noir sur clair, blanc sur sombre, à peine posé.
+NSColor *encre(CGFloat a) { return sombre() ? [NSColor colorWithWhite:1 alpha:std::min(1.0, a * 1.5)] : [NSColor colorWithWhite:0 alpha:a]; }
+NSColor *accent(CGFloat a = 1) { return [NSColor.controlAccentColor colorWithAlphaComponent:a]; }
+NSColor *surface() { return NSColor.controlBackgroundColor; }
+
+struct Trace { // un contexte Cocoa par-dessus celui de LibreOffice, y vers le bas
+    NSGraphicsContext *a;
+    CGContextRef c;
+    Trace(CGContextRef x) : c(x) {
+        CGContextSaveGState(c);
+        a = NSGraphicsContext.currentContext;
+        NSGraphicsContext.currentContext = [NSGraphicsContext graphicsContextWithCGContext:c flipped:YES];
+    }
+    ~Trace() { NSGraphicsContext.currentContext = a; CGContextRestoreGState(c); }
+};
+NSBezierPath *rond(NSRect r, CGFloat x) { x = std::min({x, r.size.width / 2, r.size.height / 2}); return [NSBezierPath bezierPathWithRoundedRect:r xRadius:x yRadius:x]; }
+void plein(NSRect r, CGFloat x, NSColor *k) { [k setFill]; [rond(r, x) fill]; }
+void bord(NSRect r, CGFloat x, NSColor *k, CGFloat e = 1) { [k setStroke]; auto p = rond(NSInsetRect(r, e / 2, e / 2), x - e / 2); p.lineWidth = e; [p stroke]; }
+void halo(NSRect r, CGFloat x) { bord(NSInsetRect(r, -3, -3), x + 3, accent(0.28), 3); }
+/// Une ombre d'un point, comme une feuille posée.
+void pose(NSRect r, CGFloat x, NSColor *k) {
+    [NSGraphicsContext saveGraphicsState];
+    NSShadow *o = [NSShadow new]; o.shadowColor = [NSColor colorWithWhite:0 alpha:0.12]; o.shadowOffset = NSMakeSize(0, -0.7); o.shadowBlurRadius = 1.6; [o set];
+    plein(r, x, k);
+    [NSGraphicsContext restoreGraphicsState];
+}
+/// 0 bas, 1 haut, 2 droite, 3 gauche.
+void chevron(NSPoint m, CGFloat t, int sens, NSColor *k, CGFloat e = 1.5) {
+    CGFloat a = t / 2, b = t / 4; NSBezierPath *p = [NSBezierPath new];
+    if (sens < 2) { CGFloat s = sens ? -1 : 1; [p moveToPoint:NSMakePoint(m.x - a, m.y - b * s)]; [p lineToPoint:NSMakePoint(m.x, m.y + b * s)]; [p lineToPoint:NSMakePoint(m.x + a, m.y - b * s)]; }
+    else { CGFloat s = sens == 2 ? 1 : -1; [p moveToPoint:NSMakePoint(m.x - b * s, m.y - a)]; [p lineToPoint:NSMakePoint(m.x + b * s, m.y)]; [p lineToPoint:NSMakePoint(m.x - b * s, m.y + a)]; }
+    p.lineWidth = e; p.lineCapStyle = NSLineCapStyleRound; p.lineJoinStyle = NSLineJoinStyleRound;
+    [k setStroke]; [p stroke];
+}
+void champ(NSRect r, int e, CGFloat x = 6) {
+    plein(r, x, (e & ACTIF) ? surface() : encre(0.03));
+    if (e & FOCUS) { halo(r, x); bord(r, x, accent(0.9)); } else bord(r, x, encre((e & ACTIF) ? 0.12 : 0.06));
+}
+NSRect milieu(NSRect r, CGFloat h) { r.origin.y += std::floor((r.size.height - h) / 2); r.size.height = h; return r; }
+
+// MARK: Les éléments
+
+bool dessine(int type, int part, const Rect *z, int e, const Valeur *v, CGContextRef c, void *cadre) {
+    NSRect r = NSMakeRect(z->g, z->h, z->d - z->g + 1, z->b - z->h + 1);
+    auto original = [&] { return avant.dessine(type, part, z, e, v, c, cadre); };
+    if (r.size.width <= 0 || r.size.height <= 0) return original();
+    Trace t(c);
+    bool actif = e & ACTIF;
+    switch (type) {
+        case 1: { // bouton
+            auto b = v->type == 1 ? (const ValBouton *)v : nullptr;
+            CGFloat h = (b && b->uneLigne) || r.size.height < 32 ? std::min(r.size.height - 2, 26.0) : r.size.height - 4;
+            r = milieu(NSInsetRect(r, 2, 0), h);
+            CGFloat x = 7;
+            if (e & FOCUS) halo(r, x);
+            if (e & DEFAUT) { plein(r, x, actif ? accent() : encre(0.08)); if (e & (APPUI | SURVOL)) plein(r, x, [NSColor colorWithWhite:0 alpha:(e & APPUI) ? 0.14 : 0.06]); return true; }
+            bool plat = b && b->plat, mis = v->etat == 1;
+            if (!plat) { if (actif) pose(r, x, sombre() ? [NSColor colorWithWhite:1 alpha:0.12] : NSColor.whiteColor); else plein(r, x, encre(0.03)); bord(r, x, encre(0.08)); }
+            if (mis) plein(r, x, accent(0.16));
+            if (actif && (e & (APPUI | SURVOL))) plein(r, x, encre((e & APPUI) ? 0.09 : 0.04));
+            return true;
+        }
+        case 2: case 10: { // choix unique, case à cocher
+            r = NSMakeRect(r.origin.x + 4, r.origin.y + 4, 14, 14);
+            CGFloat x = type == 2 ? 7 : 4;
+            if (e & FOCUS) halo(r, x);
+            if (v->etat == 1 || v->etat == 3) {
+                plein(r, x, actif ? accent() : encre(0.22));
+                [NSColor.whiteColor set];
+                if (type == 2) { [[NSBezierPath bezierPathWithOvalInRect:NSInsetRect(r, 4.5, 4.5)] fill]; }
+                else {
+                    NSBezierPath *p = [NSBezierPath new]; p.lineWidth = 1.7; p.lineCapStyle = NSLineCapStyleRound; p.lineJoinStyle = NSLineJoinStyleRound;
+                    CGFloat X = r.origin.x, Y = r.origin.y;
+                    if (v->etat == 3) { [p moveToPoint:NSMakePoint(X + 4, Y + 7)]; [p lineToPoint:NSMakePoint(X + 10, Y + 7)]; }
+                    else { [p moveToPoint:NSMakePoint(X + 3.7, Y + 7.3)]; [p lineToPoint:NSMakePoint(X + 6.1, Y + 9.8)]; [p lineToPoint:NSMakePoint(X + 10.3, Y + 4.5)]; }
+                    [p stroke];
+                }
+            } else { plein(r, x, actif ? surface() : encre(0.03)); bord(r, x, encre(actif ? 0.24 : 0.12)); }
+            if (e & APPUI) plein(r, x, encre(0.1));
+            return true;
+        }
+        case 170: // flèche d'arborescence
+            chevron(NSMakePoint(NSMidX(r), NSMidY(r)), 7, v->etat == 1 ? 0 : 2, encre(0.45));
+            return true;
+        case 30: case 32: // champs
+            champ(NSMakeRect(r.origin.x - 1, r.origin.y - 1, r.size.width + 2, type == 30 ? 21 : r.size.height + 4), e);
+            return true;
+        case 20: // champ avec liste
+            if (part != 1 && part != 4000) break;
+            r = milieu(NSInsetRect(r, 2, 0), 22); champ(r, e);
+            chevron(NSMakePoint(NSMaxX(r) - 12, NSMidY(r) + 0.5), 7, 0, encre(actif ? 0.5 : 0.2));
+            return true;
+        case 35: // liste déroulante
+            if (part == 5) { bord(r, 6, encre(0.10)); return true; }
+            if (part != 1 && part != 102) break;
+            r = milieu(NSInsetRect(r, 2, 0), 22);
+            if (e & FOCUS) halo(r, 6);
+            plein(r, 6, actif ? (sombre() ? [NSColor colorWithWhite:1 alpha:0.1] : NSColor.whiteColor) : encre(0.03)); bord(r, 6, encre(0.12));
+            if (e & (APPUI | SURVOL)) plein(r, 6, encre(0.04));
+            chevron(NSMakePoint(NSMaxX(r) - 12, NSMidY(r) - 3), 6, 1, encre(actif ? 0.5 : 0.2));
+            chevron(NSMakePoint(NSMaxX(r) - 12, NSMidY(r) + 3.5), 6, 0, encre(actif ? 0.5 : 0.2));
+            return true;
+        case 40: { // champ avec pas : un seul contour, deux petits chevrons
+            if (part != 1) break;
+            r = NSMakeRect(r.origin.x + 4, r.origin.y + 3.5, r.size.width - 8, 22); champ(r, e | ACTIF);
+            if (v->type != 45) return true;
+            auto p = (const ValPas *)v; CGFloat x = NSMaxX(r) - 11;
+            for (int i = 0; i < 2; i++) {
+                int s = i ? p->eBas : p->eHaut; NSRect b = NSMakeRect(x - 7.5, r.origin.y + 2 + (i ? 9 : 0), 15, 9);
+                if ((s & ACTIF) && (s & (APPUI | SURVOL))) plein(b, 3, encre((s & APPUI) ? 0.14 : 0.06));
+                chevron(NSMakePoint(x, NSMidY(b)), 6, !i, encre((s & ACTIF) ? 0.5 : 0.2));
+            }
+            return true;
+        }
+        case 55: return true; // page d'onglets : pas de cadre, l'air suffit
+        case 50: { // onglet : une gouttière grise, une pastille blanche
+            unsigned a = ((const ValOnglet *)v)->aligne; bool g = a & 5, d = a & 10; // gauche ou premier, droite ou dernier
+            NSRect f = NSMakeRect(r.origin.x, r.origin.y + 1, r.size.width, std::min(r.size.height - 1, 24.0)), l = f;
+            if (!g) { l.origin.x -= 12; l.size.width += 12; } if (!d) l.size.width += 12;
+            [NSGraphicsContext saveGraphicsState]; NSRectClip(f); plein(l, 8, encre(0.055)); [NSGraphicsContext restoreGraphicsState];
+            NSRect p = NSInsetRect(f, 2, 2);
+            if (e & CHOISI) pose(p, 6, sombre() ? [NSColor colorWithWhite:0.42 alpha:1] : NSColor.whiteColor);
+            else if (e & SURVOL) plein(p, 6, encre(0.04));
+            if (e & FOCUS) bord(p, 6, accent(0.5), 1.5);
+            return true;
+        }
+        case 60: { // défilement : pas de gouttière, un pouce fin
+            if ((part != 1000 && part != 1001) || v->type != 60) break;
+            auto b = (const ValBarre *)v; bool h = part == 1000;
+            [NSColor.windowBackgroundColor setFill]; NSRectFill(r);
+            double tout = b->max - b->min, reste = tout - b->vue;
+            if (!actif || reste <= 0 || tout <= 0) return true;
+            CGFloat L = (h ? r.size.width : r.size.height) - 4, l = std::max(24.0, L * b->vue / tout), o = 2 + (L - l) * std::clamp((b->pos - b->min) / reste, 0.0, 1.0), w = 7;
+            NSRect p = h ? NSMakeRect(r.origin.x + o, NSMidY(r) - w / 2, l, w) : NSMakeRect(NSMidX(r) - w / 2, r.origin.y + o, w, l);
+            plein(p, w / 2, encre((b->ePouce & APPUI) ? 0.42 : (b->ePouce & SURVOL) ? 0.32 : 0.2));
+            return true;
+        }
+        case 65: { // curseur
+            if ((part != 204 && part != 205) || v->type != 65) break;
+            auto s = (const ValCurseur *)v; bool h = part == 204; CGFloat L = (h ? r.size.width : r.size.height) - 18;
+            CGFloat o = s->max > s->min ? L * (s->pos - s->min) / (double)(s->max - s->min) : 0; if (!h) o = L - o;
+            NSPoint m = h ? NSMakePoint(r.origin.x + 9 + o, NSMidY(r)) : NSMakePoint(NSMidX(r), r.origin.y + 9 + o);
+            NSRect g = h ? NSMakeRect(r.origin.x + 4, m.y - 1.5, r.size.width - 8, 3) : NSMakeRect(m.x - 1.5, r.origin.y + 4, 3, r.size.height - 8);
+            plein(g, 1.5, encre(0.12));
+            if (h && actif) { g.size.width = m.x - g.origin.x; plein(g, 1.5, accent()); }
+            NSRect k = NSMakeRect(m.x - 7, m.y - 7, 14, 14);
+            if (e & FOCUS) halo(k, 7);
+            pose(k, 7, NSColor.whiteColor); bord(k, 7, [NSColor colorWithWhite:0 alpha:0.1]);
+            return true;
+        }
+        case 80: // filets
+            plein(part == 107 ? NSMakeRect(r.origin.x, r.origin.y, 1, r.size.height) : NSMakeRect(r.origin.x, r.origin.y, r.size.width, 1), 0, encre(0.07));
+            return true;
+        case 100: // barres d'outils
+            if (part == 100) { // bouton
+                bool mis = v->etat == 1; r = NSInsetRect(r, 0.5, 1);
+                if (mis) plein(r, 6, accent((e & SURVOL) ? 0.2 : 0.13));
+                if (e & APPUI) plein(r, 6, encre(0.1)); else if ((e & SURVOL) && !mis) plein(r, 6, encre(0.05));
+                return true;
+            }
+            if (part == 107) { plein(NSMakeRect(std::floor(NSMidX(r)), NSMidY(r) - 7, 1, 14), 0, encre(0.09)); return true; }
+            if (part == 106) { plein(NSMakeRect(NSMidX(r) - 7, std::floor(NSMidY(r)), 14, 1), 0, encre(0.09)); return true; }
+            break;
+        case 121: // menus dessinés par LibreOffice
+            if (part != 1 && part != 250 && part != 4000) break;
+            [NSColor.windowBackgroundColor setFill]; NSRectFill(NSMakeRect(r.origin.x, r.origin.y, r.size.width + 2, r.size.height));
+            if (part == 250 && (e & CHOISI)) plein(NSInsetRect(r, 4, 0), 5, accent());
+            return true;
+        case 133: { // niveau (mots de passe…)
+            r = milieu(r, 6); plein(r, 3, encre(0.08));
+            double q = v->nombre / std::max(1.0, r.size.width); r.size.width = std::min<CGFloat>(r.size.width, v->nombre);
+            if (r.size.width > 0) plein(r, 3, q < 0.35 ? NSColor.systemRedColor : q < 0.7 ? NSColor.systemOrangeColor : NSColor.systemGreenColor);
+            return true;
+        }
+        case 160: // cadres
+            if (part != 7000 || (v->nombre & 0x30)) break;
+            bord(r, 5, encre(0.10));
+            return true;
+        case PLUME:
+            if (part == CHEVRON) {
+                NSColor *k = [NSColor colorWithSRGBRed:(v->nombre >> 16 & 255) / 255.0 green:(v->nombre >> 8 & 255) / 255.0 blue:(v->nombre & 255) / 255.0 alpha:0.62];
+                chevron(NSMakePoint(NSMidX(r), NSMidY(r)), std::min({7.0, r.size.width, r.size.height + 2}), v->etat, k);
+            } else if (part == SELECTION) { // etat : coins ronds ; nombre : 1 mis, 2 survol, 4 appui
+                CGFloat x = v->etat ? 6 : 4; bool mis = v->nombre & 1;
+                plein(r, x, mis || (v->nombre & 4) ? accent(0.13) : encre(0.05));
+                if (mis && !v->etat) bord(r, x, accent(0.75), 1.5);
+            }
+            return true;
+    }
+    return original();
+}
+
+bool sait(void *moi, int type, int part) {
+    if (type == PLUME) return true;
+    if (type == 100 && (part == 100 || part == 106 || part == 107)) return true;
+    if (type == 80 && (part == 106 || part == 107)) return true;
+    return avant.sait(moi, type, part);
+}
+
+// MARK: Ce que LibreOffice dessine lui-même
+
+template <class F> F fonction(const char *n) { return (F)dlsym(RTLD_DEFAULT, n); }
+/// Passe par le chemin normal des éléments natifs : positions, écrans Retina et découpes sont gérés.
+bool natif(void *sortie, int part, const Rect *r, int etat, long nombre) {
+    using F = bool (*)(void *, int, int, const Rect *, int, const Valeur *, const void *, const uint32_t *);
+    static F f = fonction<F>("_ZN12OutputDevice17DrawNativeControlE11ControlType11ControlPartRKN5tools9RectangleE12ControlStateRK16ImplControlValueRKN3rtl8OUStringERK5Color");
+    using V = void (*)(void **);
+    static void *vide = [] { void *s = nullptr; if (auto n = fonction<V>("rtl_uString_new")) n(&s); return s; }();
+    Valeur v; v.etat = etat; v.nombre = nombre; uint32_t libre = 0xFFFFFFFF;
+    return f && vide && f(sortie, PLUME, part, r, ACTIF, &v, &vide, &libre);
+}
+
+/// La poignée du panneau : une barrette claire au lieu d'un bloc noir.
+void poignee(void *moi, void *sortie, const Rect *r, bool h, bool g) {
+    static auto trait = fonction<void (*)(void *)>("_ZN12OutputDevice12SetLineColorEv");
+    static auto fond = fonction<void (*)(void *, const uint32_t *)>("_ZN12OutputDevice12SetFillColorERK5Color");
+    static auto carre = fonction<void (*)(void *, const Rect *)>("_ZN12OutputDevice8DrawRectERKN5tools9RectangleE");
+    static auto oblong = fonction<void (*)(void *, const Rect *, unsigned long, unsigned long)>("_ZN12OutputDevice8DrawRectERKN5tools9RectangleEmm");
+    if (!trait || !fond || !carre || !oblong) return avant.poignee(moi, sortie, r, h, g);
+    auto teinte = [](NSColor *k) { NSColor *s = [k colorUsingColorSpace:NSColorSpace.sRGBColorSpace]; return uint32_t(s.redComponent * 255) << 16 | uint32_t(s.greenComponent * 255) << 8 | uint32_t(s.blueComponent * 255); };
+    uint32_t a = teinte(NSColor.windowBackgroundColor), b = teinte(PlumeCouleur(@"trait") ?: NSColor.systemGrayColor);
+    trait(sortie); fond(sortie, &a); carre(sortie, r);
+    Rect p = *r; bool debout = p.b - p.h > p.d - p.g;
+    if (debout) { long m = (p.h + p.b) / 2, n = std::min(18L, (p.b - p.h) / 2), x = (p.g + p.d) / 2; p = {x - 1, m - n, x + 1, m + n}; }
+    else { long m = (p.g + p.d) / 2, n = std::min(18L, (p.d - p.g) / 2), y = (p.h + p.b) / 2; p = {m - n, y - 1, m + n, y + 1}; }
+    fond(sortie, &b); oblong(sortie, &p, 1, 1);
+}
+
+void symbole(void **moi, const Rect *r, uint16_t s, const uint32_t *k, int options) {
+    int sens = s == 3 || s == 7 ? 0 : s == 2 || s == 6 ? 1 : s == 5 || s == 9 ? 2 : s == 4 || s == 8 ? 3 : -1;
+    if (sens < 0 || (options & 1) || !natif(*moi, CHEVRON, r, sens, *k & 0xFFFFFF)) avant.symbole(moi, r, s, k, options);
+}
+
+uint32_t selection(void *sortie, const Rect *r, uint32_t fond, uint16_t etat, bool mis, bool contour, bool dehors, const uint32_t *texte, long coin, const uint32_t *peint) {
+    // Autour d'un champ dans une barre : le champ montre déjà son état.
+    if (dehors && !peint) return 0x1D1D1F;
+    if (sombre() || peint || !natif(sortie, SELECTION, r, coin > 0, (mis ? 1 : 0) | (etat >= 2 ? 2 : 0) | (etat == 1 ? 4 : 0)))
+        return avant.selection(sortie, r, fond, etat, mis, contour, dehors, texte, coin, peint);
+    return texte ? *texte : 0x1D1D1F;
+}
+
+/// Les triangles noirs des boutons à menu deviennent de petits chevrons.
+int dansBouton = 0;
+void bouton(void *moi, void *sortie, unsigned long n, uint16_t s) { dansBouton++; avant.bouton(moi, sortie, n, s); dansBouton--; }
+void polygone(void *sortie, const void *p) {
+    using B = Rect (*)(const void *);
+    static B boite = fonction<B>("_ZNK5tools7Polygon12GetBoundRectEv");
+    if (dansBouton && boite && !sombre()) {
+        Rect r = boite(p); long l = r.d - r.g, h = r.b - r.h;
+        if (l < 14 && h < 14 && natif(sortie, CHEVRON, &r, l >= h ? 0 : 2, 0x1D1D1F)) return;
+    }
+    avant.polygone(sortie, p);
+}
+
+/// Couleurs d'origine de la zone de travail ; celles que l'on règle dans les préférences passent toujours avant.
+uint32_t couleurs(int quoi, int mode) {
+    if (!PlumeCouleur(@"sombre")) switch (quoi) {
+        case 1: return 0xE5E5EA;  // limites du texte
+        case 3: return 0xE5E5EA;  // limites des tableaux
+        case 10: return 0xB8B8C0; // ombre de la page
+        case 13: return 0xEDEDF0; // champs
+        case 24: return 0xE5E5EA; // quadrillage de Calc
+    }
+    return avant.couleurs(quoi, mode);
+}
+
+// Plus tard : le thème du panneau est peut-être encore en construction.
+void panneau(void *moi) { avant.panneau(moi); dispatch_async(dispatch_get_main_queue(), ^{ PlumePanneau(); }); }
+
+/// Inscrit nos fonctions dans les fentes, dès que LibreOffice charge chaque fichier.
+void branche(const mach_header *t, intptr_t) {
+    Dl_info i;
+    if (!dladdr(t, &i) || !i.dli_fname) return;
+    const char *n = strrchr(i.dli_fname, '/'); n = n ? n + 1 : i.dli_fname;
+#define X(nom, fichier, fente, origine) \
+    if (!strcmp(n, fichier)) { avant.nom = (decltype(avant.nom))((uintptr_t)t + origine); *(void **)((uintptr_t)t + fente) = (void *)&nom; }
+    CROCHETS(X)
+#undef X
+}
+}
+
+void PlumeDessin(void) { _dyld_register_func_for_add_image(branche); }

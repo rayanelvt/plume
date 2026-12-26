@@ -26,7 +26,7 @@ import SwiftUI
     @Published private(set) var id = Pont.theme
     var theme: Theme { tous.first { $0.id == id } ?? tous[0] }
     func choisis(_ t: Theme) {
-        withAnimation(.smooth(duration: 0.6)) { id = t.id }
+        withAnimation(.easeOut(duration: 0.3)) { id = t.id }
         Pont.choisisTheme(t.id)
     }
 }
@@ -71,7 +71,7 @@ private struct Accueil: View {
 
     var body: some View {
         ZStack {
-            Fond(theme: t, calme: calme)
+            Fond(theme: t)
             HStack(spacing: 0) {
                 colonne
                     .frame(width: 216)
@@ -95,7 +95,7 @@ private struct Accueil: View {
         VStack(alignment: .leading, spacing: 2) {
             Color.clear.frame(height: 44) // les pastilles de la fenêtre
             ForEach(Rayon.allCases) { r in
-                Button { withAnimation(calme ? nil : .spring(duration: 0.38, bounce: 0.18)) { rayon = r; recherche = "" } } label: {
+                Button { withAnimation(calme ? nil : .easeOut(duration: 0.18)) { rayon = r; recherche = "" } } label: {
                     Ligne(nom: r.rawValue, symbole: r.symbole)
                         .background { if rayon == r { RoundedRectangle(cornerRadius: 9).fill(.primary.opacity(0.075)).matchedGeometryEffect(id: "choix", in: espace) } }
                 }
@@ -111,7 +111,7 @@ private struct Accueil: View {
             creation("Dessin", "scribble.variable", "private:factory/sdraw")
 
             titre("Couleurs")
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(24), spacing: 14), count: 5), alignment: .leading, spacing: 10) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(24), spacing: 14), count: 4), alignment: .leading, spacing: 10) {
                 ForEach(ambiance.tous) { x in
                     Button { ambiance.choisis(x) } label: { Pastille(theme: x, choisie: ambiance.id == x.id, taille: 20) }
                         .buttonStyle(Souple()).help(x.nom).accessibilityLabel(x.nom)
@@ -124,11 +124,9 @@ private struct Accueil: View {
         .padding(.horizontal, 10)
         .padding(.bottom, 12)
         .frame(maxHeight: .infinity, alignment: .top)
-        .background(t.fond.opacity(t.sombre ? 0.55 : 0.8), in: .rect(cornerRadius: 20))
+        .background(t.sombre ? t.fond.opacity(0.55) : t.id == "clair" ? .white : t.fond.opacity(0.85), in: .rect(cornerRadius: 20))
         .overlay(RoundedRectangle(cornerRadius: 20).strokeBorder(.primary.opacity(0.06)))
-        .shadow(color: .black.opacity(0.06), radius: 14, y: 4)
-        .opacity(la ? 1 : 0).offset(x: la || calme ? 0 : -24)
-        .animation(.spring(duration: 0.55, bounce: 0.15), value: la)
+        .shadow(color: .black.opacity(0.04), radius: 8, y: 2)
     }
     private func titre(_ s: String) -> some View {
         Text(s).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.leading, 10).padding(.top, 18).padding(.bottom, 4)
@@ -147,7 +145,7 @@ private struct Accueil: View {
     private var contenu: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(rayon.rawValue).font(.system(size: 22, weight: .semibold, design: .serif)).contentTransition(.opacity)
+                Text(rayon.rawValue).font(.system(size: 22, weight: .semibold)).contentTransition(.opacity)
                 Spacer()
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
@@ -174,7 +172,7 @@ private struct Accueil: View {
                     }
                     .padding(.horizontal, 22).padding(.top, 14).padding(.bottom, 40)
                     .id(rayon)
-                    .transition(calme ? .opacity : .opacity.combined(with: .offset(y: 14)))
+                    .transition(.opacity)
                 }
                 .scrollIndicators(.never)
                 .mask(LinearGradient(stops: [.init(color: .clear, location: 0), .init(color: .black, location: 0.02), .init(color: .black, location: 1)], startPoint: .top, endPoint: .bottom))
@@ -259,31 +257,19 @@ private struct Pastille: View {
             .fill(LinearGradient(colors: [theme.a, theme.b, theme.c], startPoint: .topLeading, endPoint: .bottomTrailing))
             .overlay(Circle().strokeBorder(.primary.opacity(0.14)))
             .frame(width: taille, height: taille).padding(3)
-            .overlay(Circle().strokeBorder(theme.accent, lineWidth: 2).opacity(choisie ? 1 : 0).scaleEffect(choisie ? 1 : 0.7))
-            .animation(.spring(duration: 0.35, bounce: 0.4), value: choisie)
+            .overlay(Circle().strokeBorder(theme.accent, lineWidth: 2).opacity(choisie ? 1 : 0))
+            .animation(.easeOut(duration: 0.18), value: choisie)
     }
 }
 
-/// Un fond calme : la couleur du thème, et deux halos qui bougent à peine.
+/// Un fond uni ; les thèmes colorés gardent une nuance immobile.
 private struct Fond: View {
     let theme: Ambiance.Theme
-    let calme: Bool
-    @State private var bouge = false
     var body: some View {
-        GeometryReader { g in
-            ZStack {
-                theme.plan
-                Circle().fill(theme.a.opacity(0.55)).frame(width: g.size.width * 0.7).blur(radius: 120)
-                    .offset(x: g.size.width * (bouge ? -0.2 : -0.34), y: g.size.height * (bouge ? 0.3 : 0.42))
-                Circle().fill(theme.c.opacity(0.5)).frame(width: g.size.width * 0.6).blur(radius: 130)
-                    .offset(x: g.size.width * (bouge ? 0.36 : 0.24), y: g.size.height * (bouge ? -0.3 : -0.42))
+        theme.plan.overlay {
+            if theme.id != "clair" {
+                LinearGradient(colors: [theme.a.opacity(0.45), .clear, theme.c.opacity(0.3)], startPoint: .topLeading, endPoint: .bottomTrailing)
             }
-            .frame(width: g.size.width, height: g.size.height)
-            .clipped()
-        }
-        .onAppear {
-            guard !calme else { return }
-            withAnimation(.easeInOut(duration: 16).repeatForever(autoreverses: true)) { bouge = true }
         }
     }
 }
@@ -317,7 +303,7 @@ private struct Fiche: View {
     @State private var survol = false
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(carte.titre).font(.system(size: 14, weight: .semibold, design: .serif)).lineLimit(2).multilineTextAlignment(.leading)
+            Text(carte.titre).font(.system(size: 14, weight: .semibold)).lineLimit(2).multilineTextAlignment(.leading)
                 .padding(.horizontal, 13).padding(.top, 12).padding(.bottom, 9)
             Group {
                 if let image {
@@ -333,9 +319,9 @@ private struct Fiche: View {
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .background(theme.sombre ? AnyShapeStyle(theme.fond) : AnyShapeStyle(.white), in: .rect(cornerRadius: 16))
-        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(survol ? AnyShapeStyle(.tint.opacity(0.45)) : AnyShapeStyle(.primary.opacity(0.06))))
-        .shadow(color: .black.opacity(survol ? 0.13 : 0.05), radius: survol ? 16 : 5, y: survol ? 8 : 2)
-        .animation(.easeOut(duration: 0.2), value: survol)
+        .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(survol ? AnyShapeStyle(.primary.opacity(0.12)) : AnyShapeStyle(.primary.opacity(0.06))))
+        .shadow(color: .black.opacity(survol ? 0.08 : 0.04), radius: survol ? 8 : 4, y: 2)
+        .animation(.easeOut(duration: 0.15), value: survol)
         .onHover { survol = $0 }
         .contentShape(.rect(cornerRadius: 16))
         .task {
@@ -347,28 +333,14 @@ private struct Fiche: View {
     }
 }
 
-/// Se soulève au survol, s'enfonce au clic.
+/// S'assombrit à peine au clic.
 private struct Souple: ButtonStyle {
-    func makeBody(configuration: Configuration) -> some View { Corps(c: configuration) }
-    private struct Corps: View {
-        let c: ButtonStyleConfiguration
-        @State private var survol = false
-        @Environment(\.accessibilityReduceMotion) private var calme
-        var body: some View {
-            c.label
-                .scaleEffect(calme ? 1 : c.isPressed ? 0.97 : survol ? 1.012 : 1)
-                .offset(y: survol && !calme ? -3 : 0)
-                .animation(.spring(duration: 0.32, bounce: 0.35), value: survol)
-                .animation(.spring(duration: 0.2), value: c.isPressed)
-                .onHover { survol = $0 }
-        }
-    }
+    func makeBody(configuration: Configuration) -> some View { configuration.label.opacity(configuration.isPressed ? 0.7 : 1) }
 }
 
 extension View {
+    /// Une apparition discrète, une seule fois.
     fileprivate func arrive(_ la: Bool, _ rang: Int, _ calme: Bool) -> some View {
-        opacity(la ? 1 : 0)
-            .offset(y: la || calme ? 0 : 26)
-            .animation(.spring(duration: 0.6, bounce: 0.2).delay(Double(rang) * 0.055), value: la)
+        opacity(la ? 1 : 0).animation(calme ? nil : .easeOut(duration: 0.25), value: la)
     }
 }

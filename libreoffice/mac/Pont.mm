@@ -100,7 +100,9 @@ static NSArray *themes(void) {
     static NSArray *t; static dispatch_once_t un;
     dispatch_once(&un, ^{
         // fond : barres et panneaux ; plan : derrière la page ; a, b, c : dégradé
+        // panneau, texte, trait : seulement là où ils diffèrent
         t = @[
+            @{@"id": @"clair", @"nom": @"Clair", @"fond": c(0xFAFAFC), @"plan": c(0xF5F5F7), @"panneau": c(0xF5F5F7), @"texte": c(0x1D1D1F), @"a": c(0xFFFFFF), @"b": c(0xF5F5F7), @"c": c(0xE8EDF5), @"accent": c(0x0071E3), @"choix": c(0xD3E5FB)},
             @{@"id": @"rose", @"nom": @"Rose poudré", @"fond": c(0xFFFAFA), @"plan": c(0xF8EBED), @"a": c(0xFFD9DF), @"b": c(0xFBE7DD), @"c": c(0xF3D3E6), @"accent": c(0xC2456B), @"choix": c(0xF9CBD6)},
             @{@"id": @"sauge", @"nom": @"Sauge", @"fond": c(0xFAFBF8), @"plan": c(0xE9EFE5), @"a": c(0xD3E2CC), @"b": c(0xEFEBD8), @"c": c(0xC6DDD3), @"accent": c(0x4A7A55), @"choix": c(0xC5DDC4)},
             @{@"id": @"lavande", @"nom": @"Lavande", @"fond": c(0xFBFAFE), @"plan": c(0xEDE9F7), @"a": c(0xDDD3F7), @"b": c(0xF6DDEB), @"c": c(0xCFDDF8), @"accent": c(0x7256B8), @"choix": c(0xD8CCF5)},
@@ -113,6 +115,14 @@ static NSArray *themes(void) {
     return t;
 }
 static NSDictionary *actuel;
+static NSColor *PlumeTrait;
+NSColor *PlumeCouleur(NSString *cle) {
+    if (actuel[cle] || !actuel[@"fond"] || actuel[@"sombre"]) return actuel[cle];
+    if ([cle isEqual:@"texte"]) return themes()[0][cle];
+    if ([cle isEqual:@"trait"]) return PlumeTrait ?: (PlumeTrait = c(0xE5E5EA)); // toujours le même objet : reconnu plus bas
+    if ([cle isEqual:@"panneau"]) return actuel[@"fond"];
+    return nil;
+}
 static NSDictionary *themeNomme(NSString *i) {
     for (NSDictionary *t in themes()) if ([t[@"id"] isEqual:i]) return t;
     return themes()[0];
@@ -122,7 +132,7 @@ static void remplace(SEL s, NSString *cle) {
     Method m = class_getClassMethod(NSColor.class, s);
     if (!m) return;
     NSColor *(*avant)(id, SEL) = (NSColor * (*)(id, SEL)) method_getImplementation(m);
-    IMP i = imp_implementationWithBlock(^NSColor *(id moi) { return actuel[cle] ?: avant(moi, s); });
+    IMP i = imp_implementationWithBlock(^NSColor *(id moi) { return PlumeCouleur(cle) ?: avant(moi, s); });
     class_replaceMethod(object_getClass(NSColor.class), s, i, method_getTypeEncoding(m));
 }
 
@@ -155,10 +165,11 @@ static void garde(void) {
 - (void)drawRect:(NSRect)r {
     NSDictionary *t = actuel;
     if (!t[@"fond"]) return;
+    if (t[@"panneau"]) { [(NSColor *)t[@"fond"] setFill]; NSRectFill(self.bounds); return; } // thème clair : uni
     // Le dégradé rejoint la couleur des barres en bas : pas de raccord visible.
     [(NSColor *)t[@"fond"] setFill]; NSRectFill(self.bounds);
     NSMutableArray *l = [NSMutableArray new];
-    for (NSString *k in @[@"a", @"b", @"c"]) [l addObject:[t[k] colorWithAlphaComponent:0.55]];
+    for (NSString *k in @[@"a", @"b", @"c"]) [l addObject:[t[k] colorWithAlphaComponent:0.35]];
     [[[NSGradient alloc] initWithColors:l] drawInRect:self.bounds angle:0];
     [[[NSGradient alloc] initWithStartingColor:t[@"fond"] endingColor:[t[@"fond"] colorWithAlphaComponent:0]] drawInRect:self.bounds angle:90];
 }
@@ -279,9 +290,13 @@ static void aplatis(void) {
     if (!f) return;
     try {
         auto p = f();
-        if (p.is()) p->setPropertyValue(OUString("Color_PanelTitleBarBackground"), p->getPropertyValue(OUString("Color_DeckBackground")));
+        NSColor *k = [(PlumeCouleur(@"panneau") ?: NSColor.windowBackgroundColor) colorUsingColorSpace:NSColorSpace.sRGBColorSpace];
+        uno::Any x((sal_Int32)((int)lround(k.redComponent * 255) << 16 | (int)lround(k.greenComponent * 255) << 8 | (int)lround(k.blueComponent * 255)));
+        if (p.is()) for (const char *n : {"Color_DeckBackground", "Color_DeckTitleBarBackground", "Color_PanelBackground", "Color_PanelTitleBarBackground", "Color_TabBarBackground"}) p->setPropertyValue(OUString::createFromAscii(n), x);
     } catch (const uno::Exception &) {}
 }
+
+void PlumePanneau(void) { if (PlumeCouleur(@"fond")) aplatis(); }
 
 /// Associe chaque fenêtre de LibreOffice à son document.
 static void examine(void) {
@@ -390,17 +405,27 @@ static void examine(void) {
 }
 @end
 
+void PlumeDessin(void); // Dessin.mm
 __attribute__((constructor)) static void demarre(void) {
     @autoreleasepool {
         // Conversions en arrière-plan : aucune fenêtre à habiller.
         for (NSString *a in NSProcessInfo.processInfo.arguments) if ([a containsString:@"headless"] || [a containsString:@"convert-to"]) return;
         if (getenv("PLUME_SANS")) return; // comparer avec LibreOffice seul
+        PlumeDessin();
         suivies = [NSMapTable weakToStrongObjectsMapTable];
-        actuel = themeNomme([NSUserDefaults.standardUserDefaults stringForKey:@"plume.theme"] ?: @"rose");
+        actuel = themeNomme([NSUserDefaults.standardUserDefaults stringForKey:@"plume.theme"] ?: @"clair");
         remplace(@selector(windowBackgroundColor), @"fond");
         remplace(@selector(underPageBackgroundColor), @"plan");
         remplace(@selector(controlAccentColor), @"accent");
         remplace(@selector(selectedTextBackgroundColor), @"choix");
+        // Traits, reliefs et ombres de LibreOffice partent tous de ce gris.
+        remplace(@selector(systemGrayColor), @"trait");
+        remplace(@selector(controlTextColor), @"texte");
+        remplace(@selector(textColor), @"texte");
+        remplace(@selector(selectedMenuItemColor), @"accent");
+        Class k = [c(0) class]; SEL o = @selector(shadowWithLevel:); Method m = class_getInstanceMethod(k, o);
+        NSColor *(*fonce)(id, SEL, CGFloat) = (NSColor * (*)(id, SEL, CGFloat)) method_getImplementation(m);
+        class_replaceMethod(k, o, imp_implementationWithBlock(^NSColor *(NSColor *x, CGFloat n) { return x == PlumeTrait ? c(0xC7C7CC) : fonce(x, o, n); }), method_getTypeEncoding(m));
         garde();
         if (getenv("PLUME_ARBRE")) [NSTimer scheduledTimerWithTimeInterval:9 repeats:NO block:^(NSTimer *x) {
             for (Fenetre *f in suivies.objectEnumerator) { NSLog(@"ARBRE fenêtre %@ contenu %@", f.module, NSStringFromRect(f.fenetre.contentView.frame)); try { arbre(f->cadre->getContainerWindow(), 0); } catch (const uno::Exception &) {} }

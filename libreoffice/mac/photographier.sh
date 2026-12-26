@@ -13,18 +13,25 @@ defaults write app.plume.suite AppleLanguages -array fr-FR
 cp ../Tests/exemple.fodt /tmp/Jardin.fodt
 "$bin" --headless --convert-to docx --outdir /tmp /tmp/Jardin.fodt 2>&1 | tail -1
 if [ "$1" = gestes ]; then . mac/gestes.sh; else
-open -a "$app" --env PLUME_ARBRE=1 --stderr /tmp/plume.log; sleep 12; photo accueil
-open -a "$app" /tmp/Jardin.docx; sleep 5; photo texte
-touches 'keystroke "Bonjour, "'; sleep 1
-clic '(first button of toolbar 1 of window 1 whose description is "Thème")'; sleep 2; photo themes
-touches 'key code 53'
-"$bin" --calc & sleep 6; photo tableur
-"$bin" --impress & sleep 6; photo presentation; sed -n "/^PILE/,/^FINPILE/p" /tmp/plume.log | cut -c1-200 | head -70; grep "Terminating\|reason" /tmp/plume.log
-pkill -9 -x soffice; sleep 2; rm -rf ~/Library/Application\ Support/Plume
-defaults write app.plume.suite plume.theme sauge; open -a "$app" --env PLUME_ARBRE=1 --stderr /tmp/arbre.log /tmp/Jardin.docx; sleep 9; photo sauge
+defaults write com.apple.dock autohide -bool true; killall Dock
+taille() { osascript -e 'tell application "System Events" to tell process "soffice" to tell window 1' -e 'set position to {0, 30}' -e 'set size to {1024, 730}' -e 'end tell' 2>&1 | head -2; sleep 1.5; }
+menu() { clic "menu item \"$2\" of menu 1 of menu bar item \"$1\" of menu bar 1"; sleep 2; }
+ferme() { touches 'key code 53'; sleep 1; }
+open -a "$app" --env PLUME_ARBRE=1 --stderr /tmp/plume.log; sleep 10; taille; photo accueil
+open -a "$app" /tmp/Jardin.docx; sleep 5; taille; photo texte
+osascript -e 'tell application "System Events" to tell process "soffice" to get name of menu items of menu 1 of menu bar item "Format" of menu bar 1'
+menu Format "Caractère…"; photo caractere; ferme
+menu Format "Paragraphe…"; photo paragraphe; ferme
+touches 'keystroke "," using command down'; sleep 3; photo reglages; ferme
+"$bin" --calc & sleep 6; taille; photo tableur
+"$bin" --impress & sleep 6; taille; photo presentation
+"$bin" --draw & sleep 5; taille; photo dessin
+"$bin" --math & sleep 5; taille; photo formule
+"$bin" --base & sleep 5; photo base
+sed -n "/^PILE/,/^FINPILE/p" /tmp/plume.log | cut -c1-200 | head -70; grep "Terminating\|reason" /tmp/plume.log
 pkill -9 -x soffice; sleep 2; rm -rf ~/Library/Application\ Support/Plume
 defaults write app.plume.suite plume.theme nuit; open -a "$app" /tmp/Jardin.docx; sleep 9; photo nuit
-echo "--- journal"; grep -hi "plume" /tmp/plume.log /tmp/arbre.log | grep -v ARBRE | head -20
+echo "--- journal"; grep -hi "plume" /tmp/plume.log | grep -v ARBRE | head -20
 fi
 cp ~/Library/Logs/DiagnosticReports/soffice* captures/ 2>/dev/null && for f in captures/soffice*.ips; do echo "PLANTAGE $f"; python3 -I - "$f" <<'P'
 import json,sys
