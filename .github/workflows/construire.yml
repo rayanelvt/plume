@@ -1,0 +1,38 @@
+name: Construire Plume
+on:
+  push:
+    branches: [main]
+  workflow_dispatch:
+permissions:
+  contents: read
+concurrency:
+  group: construire
+  cancel-in-progress: true
+jobs:
+  mac:
+    runs-on: macos-26
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - name: Compiler
+        run: |
+          sw_vers -productVersion; swift --version
+          bash Scripts/construire.sh
+          ditto -c -k --keepParent build/Plume.app Plume.zip
+      - uses: actions/upload-artifact@v4
+        with: { name: Plume, path: Plume.zip }
+      - name: Installer LibreOffice
+        run: |
+          brew install --cask libreoffice
+          defaults read /Applications/LibreOffice.app/Contents/Info CFBundleShortVersionString
+      - name: Essayer le moteur sur Mac
+        run: |
+          mkdir -p /tmp/essai
+          clang -ISources/CMoteur/include -ISources/CMoteur -o /tmp/essai/essai Tests/moteur/essai.c Sources/CMoteur/CMoteur.c
+          perl -e 'alarm 240; exec @ARGV' /tmp/essai/essai /Applications/LibreOffice.app/Contents/Frameworks /tmp/essai
+      - name: Ouvrir l'app et la photographier
+        if: ${{ !cancelled() }}
+        run: bash Scripts/photographier.sh
+      - uses: actions/upload-artifact@v4
+        if: ${{ !cancelled() }}
+        with: { name: captures, path: captures }
