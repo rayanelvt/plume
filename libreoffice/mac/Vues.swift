@@ -58,7 +58,7 @@ private struct Palette: View {
                     }
                     .contentShape(.rect)
                 }
-                .buttonStyle(.plain)
+                .buttonStyle(Souple())
                 .accessibilityAddTraits(ambiance.id == t.id ? .isSelected : [])
             }
         }
@@ -176,15 +176,17 @@ private struct Fond: View {
 
 private struct Tuile: View {
     let nom, symbole: String
+    @State private var survol = false
     var body: some View {
         VStack(alignment: .leading, spacing: 22) {
-            Image(systemName: symbole).font(.system(size: 25, weight: .light)).foregroundStyle(.tint).frame(height: 28)
+            Image(systemName: symbole).symbolEffect(.bounce.up, options: .speed(1.2), value: survol).font(.system(size: 25, weight: .light)).foregroundStyle(.tint).frame(height: 28)
             Text(nom).font(.headline).fontWeight(.medium).lineLimit(1).minimumScaleFactor(0.8)
         }
         .frame(maxWidth: .infinity, alignment: .leading)
         .padding(18)
         .verre(24)
         .contentShape(.rect(cornerRadius: 24))
+        .onHover { if $0 { survol.toggle() } }
     }
 }
 

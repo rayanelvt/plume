@@ -2,16 +2,21 @@
 #import "Pont.h"
 #import <objc/runtime.h>
 #import <dlfcn.h>
+#import <execinfo.h>
+#import <signal.h>
+#import <unistd.h>
 #include <map>
 #include <com/sun/star/awt/XSystemDependentWindowPeer.hpp>
 #include <com/sun/star/awt/XVclContainer.hpp>
 #include <com/sun/star/awt/XWindow.hpp>
 #include <com/sun/star/beans/PropertyValue.hpp>
+#include <com/sun/star/beans/XPropertySet.hpp>
 #include <com/sun/star/container/XNameAccess.hpp>
 #include <com/sun/star/frame/XComponentLoader.hpp>
 #include <com/sun/star/frame/XDispatchProvider.hpp>
 #include <com/sun/star/frame/XFrame.hpp>
 #include <com/sun/star/frame/XFramesSupplier.hpp>
+#include <com/sun/star/frame/XLayoutManager.hpp>
 #include <com/sun/star/frame/XModuleManager.hpp>
 #include <com/sun/star/lang/SystemDependent.hpp>
 #include <com/sun/star/lang/XMultiComponentFactory.hpp>
@@ -73,6 +78,13 @@ static void arbre(const uno::Reference<awt::XWindow> &w, int n) {
     if (k.is()) for (const auto &e : k->getWindows()) arbre(e, n + 1);
 }
 
+static void (*suite)(int);
+static void plante(int n) {
+    void *p[60]; int k = backtrace(p, 60);
+    write(2, "PILE\n", 5); backtrace_symbols_fd(p, k, 2); write(2, "FINPILE\n", 8);
+    signal(n, suite ?: SIG_DFL); if (suite && suite != SIG_IGN) suite(n);
+}
+
 // MARK: Thèmes
 
 static NSColor *c(unsigned h) { return [NSColor colorWithSRGBRed:(h >> 16 & 255) / 255.0 green:(h >> 8 & 255) / 255.0 blue:(h & 255) / 255.0 alpha:1]; }
@@ -81,11 +93,11 @@ static NSArray *themes(void) {
     dispatch_once(&un, ^{
         // fond : barres et panneaux ; plan : derrière la page ; a, b, c : dégradé
         t = @[
-            @{@"id": @"rose", @"nom": @"Rose poudré", @"fond": c(0xFDF3F4), @"plan": c(0xF5E1E4), @"a": c(0xFFD9DF), @"b": c(0xFBE7DD), @"c": c(0xF3D3E6), @"accent": c(0xC2456B), @"choix": c(0xF9CBD6)},
-            @{@"id": @"sauge", @"nom": @"Sauge", @"fond": c(0xF3F6F0), @"plan": c(0xDFE7D9), @"a": c(0xD3E2CC), @"b": c(0xEFEBD8), @"c": c(0xC6DDD3), @"accent": c(0x4A7A55), @"choix": c(0xC5DDC4)},
-            @{@"id": @"lavande", @"nom": @"Lavande", @"fond": c(0xF6F4FC), @"plan": c(0xE5E0F3), @"a": c(0xDDD3F7), @"b": c(0xF6DDEB), @"c": c(0xCFDDF8), @"accent": c(0x7256B8), @"choix": c(0xD8CCF5)},
-            @{@"id": @"ciel", @"nom": @"Ciel", @"fond": c(0xF1F6FB), @"plan": c(0xDCE7F1), @"a": c(0xCBE2F7), @"b": c(0xE9EFF9), @"c": c(0xCDEBEA), @"accent": c(0x2C6FAE), @"choix": c(0xBFDCF5)},
-            @{@"id": @"peche", @"nom": @"Pêche", @"fond": c(0xFEF5EE), @"plan": c(0xF6E4D6), @"a": c(0xFFDCC2), @"b": c(0xFFECC9), @"c": c(0xFBCFCB), @"accent": c(0xB9552B), @"choix": c(0xFFD3B5)},
+            @{@"id": @"rose", @"nom": @"Rose poudré", @"fond": c(0xFFFAFA), @"plan": c(0xF8EBED), @"a": c(0xFFD9DF), @"b": c(0xFBE7DD), @"c": c(0xF3D3E6), @"accent": c(0xC2456B), @"choix": c(0xF9CBD6)},
+            @{@"id": @"sauge", @"nom": @"Sauge", @"fond": c(0xFAFBF8), @"plan": c(0xE9EFE5), @"a": c(0xD3E2CC), @"b": c(0xEFEBD8), @"c": c(0xC6DDD3), @"accent": c(0x4A7A55), @"choix": c(0xC5DDC4)},
+            @{@"id": @"lavande", @"nom": @"Lavande", @"fond": c(0xFBFAFE), @"plan": c(0xEDE9F7), @"a": c(0xDDD3F7), @"b": c(0xF6DDEB), @"c": c(0xCFDDF8), @"accent": c(0x7256B8), @"choix": c(0xD8CCF5)},
+            @{@"id": @"ciel", @"nom": @"Ciel", @"fond": c(0xF9FBFE), @"plan": c(0xE6EEF6), @"a": c(0xCBE2F7), @"b": c(0xE9EFF9), @"c": c(0xCDEBEA), @"accent": c(0x2C6FAE), @"choix": c(0xBFDCF5)},
+            @{@"id": @"peche", @"nom": @"Pêche", @"fond": c(0xFFFBF7), @"plan": c(0xF9EDE3), @"a": c(0xFFDCC2), @"b": c(0xFFECC9), @"c": c(0xFBCFCB), @"accent": c(0xB9552B), @"choix": c(0xFFD3B5)},
             @{@"id": @"nuit", @"nom": @"Nuit", @"sombre": @YES, @"fond": c(0x1F1D2B), @"plan": c(0x15131F), @"a": c(0x3A2F5C), @"b": c(0x1E2A4A), @"c": c(0x51304F), @"accent": c(0xB69CFF), @"choix": c(0x4B3F78)},
             @{@"id": @"systeme", @"nom": @"Apple", @"a": c(0xE9EBF0), @"b": c(0xF7F7F9), @"c": c(0xDDE6F3), @"accent": NSColor.systemBlueColor},
         ];
@@ -104,6 +116,20 @@ static void remplace(SEL s, NSString *cle) {
     NSColor *(*avant)(id, SEL) = (NSColor * (*)(id, SEL)) method_getImplementation(m);
     IMP i = imp_implementationWithBlock(^NSColor *(id moi) { return actuel[cle] ?: avant(moi, s); });
     class_replaceMethod(object_getClass(NSColor.class), s, i, method_getTypeEncoding(m));
+}
+
+// Il remet aussi l'apparence du système à chaque réglage : la nôtre passe avant.
+static NSAppearance *apparence(void) {
+    return !actuel[@"fond"] ? nil : [NSAppearance appearanceNamed:actuel[@"sombre"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+}
+static void garde(void) {
+    SEL s = @selector(setAppearance:);
+    Method m = class_getInstanceMethod(NSApplication.class, s);
+    void (*avant)(id, SEL, id) = (void (*)(id, SEL, id))method_getImplementation(m);
+    class_replaceMethod(NSApplication.class, s, imp_implementationWithBlock(^(NSApplication *moi, NSAppearance *a) {
+        a = apparence() ?: a;
+        if (a != moi.appearance && ![a.name isEqual:moi.appearance.name]) avant(moi, s, a);
+    }), method_getTypeEncoding(m));
 }
 
 // MARK: Fenêtres
@@ -132,7 +158,8 @@ static void remplace(SEL s, NSString *cle) {
     uno::Reference<frame::XFrame> cadre;
 }
 @property (weak) NSWindow *fenetre;
-@property (copy) NSString *module;
+@property (copy) NSString *module, *vu;
+@property int fois;
 @property (strong) NSView *accueil;
 @property (strong) Degrade *degrade;
 @property (strong) NSPopover *bulle;
@@ -174,7 +201,9 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
     f.toolbarStyle = NSWindowToolbarStyleUnified;
     NSToolbar *t = [[NSToolbar alloc] initWithIdentifier:[@"plume." stringByAppendingString:module]];
     t.delegate = self; t.displayMode = NSToolbarDisplayModeIconOnly;
+    NSRect avant = f.frame;
     f.toolbar = t;
+    if (!NSEqualRects(avant, f.frame)) [f setFrame:avant display:YES];
     if (!self.degrade) {
         NSView *cadreVue = f.contentView.superview;
         self.degrade = [[Degrade alloc] initWithFrame:cadreVue.bounds];
@@ -192,6 +221,16 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
         NSView *a = self.accueil; self.accueil = nil;
         [NSAnimationContext runAnimationGroup:^(NSAnimationContext *x) { x.duration = 0.25; a.animator.alphaValue = 0; } completionHandler:^{ [a removeFromSuperview]; }];
     }
+    [self performSelector:@selector(range) withObject:nil afterDelay:0.3];
+}
+/// Demande à LibreOffice de replacer ses barres sous la nôtre.
+- (void)range {
+    try {
+        uno::Reference<beans::XPropertySet> p(cadre, uno::UNO_QUERY);
+        uno::Reference<frame::XLayoutManager> l;
+        if (p.is()) p->getPropertyValue(OUString("LayoutManager")) >>= l;
+        if (l.is()) l->doLayout();
+    } catch (const uno::Exception &) {}
 }
 - (void)place {
     NSWindow *f = self.fenetre;
@@ -231,7 +270,10 @@ static void examine(void) {
                 }
             }
             x->cadre = f;
-            if (![m isEqual:x.module]) [x change:m];
+            // On attend que le document ait fini de s'ouvrir avant de toucher à sa fenêtre.
+            if ([m isEqual:x.module]) x.vu = nil;
+            else if (![m isEqual:x.vu]) { x.vu = m; x.fois = 0; }
+            else if (++x.fois >= 2) { x.vu = nil; [x change:m]; }
         }
     } catch (const uno::Exception &e) { NSLog(@"Plume, fenêtres : %@", versNS(e.Message)); }
 }
@@ -261,7 +303,7 @@ static void examine(void) {
     [self applique];
 }
 + (void)applique {
-    NSApp.appearance = !actuel[@"fond"] ? nil : [NSAppearance appearanceNamed:actuel[@"sombre"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+    NSApp.appearance = apparence();
     SEL s = NSSelectorFromString(@"systemColorsChanged:");
     if ([NSApp respondsToSelector:s]) [NSApp performSelector:s withObject:nil afterDelay:0];
     for (Fenetre *x in suivies.objectEnumerator) [x place];
@@ -319,6 +361,7 @@ __attribute__((constructor)) static void demarre(void) {
         remplace(@selector(underPageBackgroundColor), @"plan");
         remplace(@selector(controlAccentColor), @"accent");
         remplace(@selector(selectedTextBackgroundColor), @"choix");
+        garde();
         if (getenv("PLUME_ARBRE")) [NSTimer scheduledTimerWithTimeInterval:9 repeats:NO block:^(NSTimer *x) {
             for (Fenetre *f in suivies.objectEnumerator) { NSLog(@"ARBRE fenêtre %@ contenu %@", f.module, NSStringFromRect(f.fenetre.contentView.frame)); try { arbre(f->cadre->getContainerWindow(), 0); } catch (const uno::Exception &) {} }
         }];
@@ -329,11 +372,12 @@ __attribute__((constructor)) static void demarre(void) {
                 // Le démarrage d'abord : on attend qu'une fenêtre soit ouverte.
                 static int calme = 0;
                 if (!NSApp) return;
-                if (!calme && actuel[@"fond"]) NSApp.appearance = [NSAppearance appearanceNamed:actuel[@"sombre"] ? NSAppearanceNameDarkAqua : NSAppearanceNameAqua];
+                if (!calme) NSApp.appearance = apparence();
                 BOOL vue = NO;
                 for (NSWindow *w in NSApp.windows) if (w.visible && (w.styleMask & NSWindowStyleMaskTitled)) vue = YES;
                 if (!vue || ++calme < 4) return;
                 pret = YES; [Pont applique];
+                if (getenv("PLUME_ARBRE")) for (int n : {SIGSEGV, SIGABRT, SIGBUS, SIGTRAP, SIGILL}) suite = signal(n, plante);
             }
             examine();
         }];
