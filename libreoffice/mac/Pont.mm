@@ -214,7 +214,9 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
     t.delegate = self; t.displayMode = NSToolbarDisplayModeIconOnly;
     NSRect avant = f.frame;
     f.toolbar = t;
-    if (!NSEqualRects(avant, f.frame)) [f setFrame:avant display:YES];
+    // La barre agrandit la fenêtre : on la garde dans l'écran.
+    if (f.screen && !(f.styleMask & NSWindowStyleMaskFullScreen)) avant = NSIntersectionRect(avant, f.screen.visibleFrame);
+    if (!NSIsEmptyRect(avant) && !NSEqualRects(avant, f.frame)) [f setFrame:avant display:YES];
     if (!self.degrade) {
         NSView *cadreVue = f.contentView.superview;
         self.degrade = [[Degrade alloc] initWithFrame:cadreVue.bounds];
@@ -239,6 +241,13 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
 }
 /// Demande à LibreOffice de replacer ses barres sous la nôtre.
 - (void)range {
+    // Un point de moins puis de plus : LibreOffice recalcule tout, y compris la hauteur prise par la barre.
+    NSWindow *f = self.fenetre;
+    if (!(f.styleMask & NSWindowStyleMaskFullScreen)) {
+        NSRect r = f.frame;
+        [f setFrame:NSInsetRect(r, 0, 1) display:YES];
+        [f setFrame:r display:YES];
+    }
     try {
         uno::Reference<beans::XPropertySet> p(cadre, uno::UNO_QUERY);
         uno::Reference<frame::XLayoutManager> l;

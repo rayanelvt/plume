@@ -112,19 +112,16 @@ if barre_mac:
 # fichiers de licence (MPL 2.0) ; les textes qui en parlent ne sont pas touchés.
 import struct
 def renomme_mo(f):
-    b = open(f, "rb").read()
+    """Raccourcit les textes sur place : l'index (hachage) du fichier, que LibreOffice exige, reste valable."""
+    b = bytearray(open(f, "rb").read())
     e = "<" if b[:4] == b"\xde\x12\x04\x95" else ">"
-    n, o, t = struct.unpack(e + "3I", b[8:20])
-    lis = lambda d, i: (lambda l, p: b[p:p + l])(*struct.unpack(e + "2I", b[d + 8 * i:d + 8 * i + 8]))
-    ids, txt, k = [lis(o, i) for i in range(n)], [lis(t, i) for i in range(n)], 0
-    for i, x in enumerate(txt):
-        if i and b"LibreOffice" in x and not re.search(rb"OpenOffice|Document Foundation|[Ll]icen|https?:|\bdons?\b", x):
-            txt[i] = x.replace(b"LibreOffice", b"Plume"); k += 1
-    if not k: return 0
-    tete, corps = 28 + 16 * n, b""; tables = []
-    for l in (ids, txt):
-        for x in l: tables.append(struct.pack(e + "2I", len(x), tete + len(corps))); corps += x + b"\0"
-    open(f, "wb").write(b[:4] + struct.pack(e + "6I", 0, n, 28, 28 + 8 * n, 0, tete) + b"".join(tables) + corps)
+    n, o, t = struct.unpack(e + "3I", b[8:20]); k = 0
+    for i in range(1, n):
+        l, p = struct.unpack(e + "2I", b[t + 8 * i:t + 8 * i + 8]); x = bytes(b[p:p + l])
+        if b"LibreOffice" in x and not re.search(rb"OpenOffice|Document Foundation|[Ll]icen|https?:|\bdons?\b", x):
+            y = x.replace(b"LibreOffice", b"Plume"); k += 1
+            b[p:p + l] = y + b"\0" * (l - len(y)); struct.pack_into(e + "I", b, t + 8 * i, len(y))
+    if k: open(f, "wb").write(b)
     return k
 print("textes renommés :", sum(renomme_mo(f) for f in glob.glob(f"{part}/**/LC_MESSAGES/*.mo", recursive=True) if "/fr" in f))
 for f in glob.glob(f"{part}/**/shell/logo*.svg", recursive=True) + glob.glob(f"{part}/shell/logo*.svg"):

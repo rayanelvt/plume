@@ -23,9 +23,6 @@ pkill -9 -x soffice; sleep 2; rm -rf ~/Library/Application\ Support/Plume
 defaults write app.plume.suite plume.theme sauge; open -a "$app" --env PLUME_ARBRE=1 --stderr /tmp/arbre.log /tmp/Jardin.docx; sleep 9; photo sauge
 pkill -9 -x soffice; sleep 2; rm -rf ~/Library/Application\ Support/Plume
 defaults write app.plume.suite plume.theme nuit; open -a "$app" /tmp/Jardin.docx; sleep 9; photo nuit
-pkill -9 -x soffice; sleep 2; rm -rf ~/Library/Application\ Support/Plume
-# Même geste sans notre code : le plantage vient-il de LibreOffice ?
-open -a "$app" --env PLUME_SANS=1; sleep 8; "$bin" --impress & sleep 7; photo sans
 echo "--- journal"; grep -hi "plume" /tmp/plume.log /tmp/arbre.log | grep -v ARBRE | head -20
 cp ~/Library/Logs/DiagnosticReports/soffice* captures/ 2>/dev/null && for f in captures/soffice*.ips; do echo "PLANTAGE $f"; python3 -I - "$f" <<'P'
 import json,sys

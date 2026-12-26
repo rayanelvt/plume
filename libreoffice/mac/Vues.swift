@@ -293,12 +293,18 @@ private struct Carte: Identifiable {
     let image: URL?
     let modele: Bool
     var id: String { url }
+    private static let noms = [
+        "Beehive": "Ruche", "Blue_Curve": "Courbe bleue", "Blueprint_Plans": "Plan d'architecte", "Candy": "Bonbons", "DNA": "ADN", "Focus": "Focus",
+        "Forestbird": "Oiseau des bois", "Freshes": "Fraîcheur", "Grey_Elegant": "Gris élégant", "Growing_Liberty": "Liberté", "Inspiration": "Inspiration",
+        "Lights": "Lumières", "Metropolis": "Métropole", "Midnightblue": "Bleu nuit", "Nature_Illustration": "Nature", "Pencil": "Crayon", "Piano": "Piano",
+        "Portfolio": "Portfolio", "Progress": "Progrès", "Sunset": "Coucher de soleil", "Vintage": "Rétro", "Vivid": "Éclat", "Yellow_Idea": "Idée jaune",
+    ]
     static func modeles() -> [Carte] {
         guard let r = Bundle.main.resourceURL,
               let l = try? FileManager.default.contentsOfDirectory(at: r.appending(path: "plume/modeles"), includingPropertiesForKeys: nil) else { return [] }
         return l.filter { $0.pathExtension == "png" }.sorted { $0.lastPathComponent < $1.lastPathComponent }.map { p in
             let nom = p.deletingPathExtension().lastPathComponent
-            return Carte(titre: nom.replacingOccurrences(of: "_", with: " "), url: r.appending(path: "template/common/presnt/\(nom).otp").absoluteString, image: p, modele: true)
+            return Carte(titre: noms[nom] ?? nom.replacingOccurrences(of: "_", with: " "), url: r.appending(path: "template/common/presnt/\(nom).otp").absoluteString, image: p, modele: true)
         }
     }
 }
