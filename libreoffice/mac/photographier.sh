@@ -12,6 +12,7 @@ clic() { osascript -e "tell application \"System Events\" to tell process \"soff
 defaults write app.plume.suite AppleLanguages -array fr-FR
 cp ../Tests/exemple.fodt /tmp/Jardin.fodt
 "$bin" --headless --convert-to docx --outdir /tmp /tmp/Jardin.fodt 2>&1 | tail -1
+if [ "$1" = gestes ]; then . mac/gestes.sh; else
 open -a "$app" --env PLUME_ARBRE=1 --stderr /tmp/plume.log; sleep 12; photo accueil
 open -a "$app" /tmp/Jardin.docx; sleep 5; photo texte
 touches 'keystroke "Bonjour, "'; sleep 1
@@ -24,6 +25,7 @@ defaults write app.plume.suite plume.theme sauge; open -a "$app" --env PLUME_ARB
 pkill -9 -x soffice; sleep 2; rm -rf ~/Library/Application\ Support/Plume
 defaults write app.plume.suite plume.theme nuit; open -a "$app" /tmp/Jardin.docx; sleep 9; photo nuit
 echo "--- journal"; grep -hi "plume" /tmp/plume.log /tmp/arbre.log | grep -v ARBRE | head -20
+fi
 cp ~/Library/Logs/DiagnosticReports/soffice* captures/ 2>/dev/null && for f in captures/soffice*.ips; do echo "PLANTAGE $f"; python3 -I - "$f" <<'P'
 import json,sys
 j=json.loads(open(sys.argv[1]).read().split("\n",1)[1]); print(j.get("exception"),j.get("asi"))
