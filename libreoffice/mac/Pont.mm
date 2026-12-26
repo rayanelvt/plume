@@ -420,6 +420,11 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
     NSMutableDictionary *v = [NSMutableDictionary new];
     for (NSDictionary *b in boutonsDe(self.module)) v[b[@"cmd"]] = @([b[@"niveau"] intValue] == 0);
     affiches(self.module, v);
+    if ([self.module hasSuffix:@"PresentationDocument"]) try { // nouvelle diapositive : dans la barre de la fenêtre ; le reste : menu Diapo
+        uno::Reference<beans::XPropertySet> p(cadre, uno::UNO_QUERY); uno::Reference<frame::XLayoutManager> l;
+        if (p.is()) p->getPropertyValue(OUString("LayoutManager")) >>= l;
+        if (l.is()) l->hideElement(OUString("private:resource/toolbar/commontaskbar"));
+    } catch (const uno::Exception &) {}
     if (etat(cadre, @".uno:Sidebar").coche) envoie(cadre, @".uno:Sidebar");
 }
 /// Le menu ne montre que ce qui n'est pas déjà dans les barres. « Insérer » a son bouton, les autres groupes sont des sous-menus.
@@ -427,6 +432,7 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
     BOOL racine = [menu.title isEqual:@"plus"], inserer = [menu.title isEqual:@"inserer"];
     if (!racine && menu.numberOfItems) return; // sous-menu déjà rempli
     [menu removeAllItems];
+    if (racine || inserer) [menu addItemWithTitle:@"" action:nil keyEquivalent:@""].hidden = YES; // un bouton à menu avale sa première ligne
     NSArray *tous = boutonsDe(self.module);
     if (racine) {
         NSSet *la = affiches(self.module, nil);

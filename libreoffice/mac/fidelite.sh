@@ -38,6 +38,13 @@ froid froid_neuf neuf; osascript -e 'tell application "Plume" to quit' 2>&1 | he
 pkill -9 -x soffice; sleep 1; rm -rf ~/Library/Application\ Support/Plume; "$bin" --headless --convert-to docx --outdir /tmp /tmp/Jardin.fodt > /dev/null 2>&1
 open -a "$app" --stderr /tmp/plume.log /tmp/Jardin.docx; sleep 12; taille
 osascript -e 'tell application "System Events" to tell process "soffice" to click (first UI element of toolbar 1 of window 1 whose description is "Surligneur")' > /dev/null 2>&1 & sleep 2
-/tmp/glisse 969 362 969 362; sleep 1; photo main_prise; touches 'key code 53'; sleep 1
-/tmp/glisse 90 289 330 289; sleep 1; photo main_trait
+/tmp/glisse 962 360 962 360; sleep 1; photo main_prise; touches 'key code 53'; sleep 1
+/tmp/glisse 300 249 560 249; sleep 1; photo main_trait
 touches 'key code 53'; garde Word; contient /tmp/Jardin.docx word/document.xml 'w:fill="FDE661"' "le feutre en main surligne"
+# Une ancienne version laissait deux rangées et le panneau ouvert : la mise à jour doit passer d'elle-même à l'allure épurée.
+bouton() { osascript -e "tell application \"System Events\" to tell process \"soffice\" to click (first UI element of toolbar 1 of window 1 whose description is \"$1\")" > /tmp/b.log 2>&1 & sleep 2; cut -c1-200 /tmp/b.log; }
+bouton "Insérer"; photo menu_inserer; touches 'key code 53'; sleep 1; bouton "Plus d'outils"; photo menu_plus; touches 'keystroke "Personn"'; touches 'key code 36'; sleep 2
+/tmp/glisse 756 176 756 176; sleep 2; touches 'key code 53'; sleep 1; bouton "Panneau de réglages"; photo avant_maj
+osascript -e 'tell application "Plume" to quit' 2>&1 | head -1; sleep 3; pkill -9 -x soffice; sleep 1; for m in text.TextDocument presentation.PresentationDocument; do defaults delete app.plume.suite "plume.epure.com.sun.star.$m"; done
+open -a "$app" --stderr /tmp/plume.log /tmp/Jardin.docx; sleep 11; photo apres_maj
+"$bin" --impress & sleep 7; taille; photo diapos
