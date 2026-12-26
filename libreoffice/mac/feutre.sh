@@ -15,8 +15,8 @@ unzip -p /tmp/Feutre.docx word/document.xml | grep -o 'w:shd[^>]*' | sort | uniq
 defaults write app.plume.suite plume.theme clair; open -a "$app" --stderr /tmp/f.log /tmp/Feutre.docx; sleep 11; taille; photo feutre
 quitte; open -a "$app" --stderr /tmp/f.log /tmp/Jardin.docx; sleep 11; taille
 touches 'key code 125'; for i in 1 2 3; do touches 'key code 124 using {shift down, option down}'; done; sleep 1
-bouton "Surligneur"; photo feutre_choix
-souris 831 160
+souris 336 91; sleep 1; photo feutre_choix
+souris 221 286
 sleep 1; photo feutre_pose; touches 'key code 53'; sleep 1; photo feutre_fini
 touches 'keystroke "s" using command down'; sleep 2
 osascript -e 'tell application "System Events" to tell process "soffice" to click (first button of window 1 whose name contains "Word" or description contains "Word")' 2>&1 | head -1 | cut -c1-160; sleep 3
