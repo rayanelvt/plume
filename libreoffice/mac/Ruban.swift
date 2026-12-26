@@ -17,6 +17,7 @@ import SwiftUI
     @objc func bascule() { vie.volet.toggle(); vie.doc?.ouvreVolet(vie.volet); vie.actualise() }
     private func vue(_ v: some View, fixe: Bool = false) -> NSView {
         let h = Hote(rootView: AnyView(v.modifier(Teinte())))
+        h.safeAreaRegions = [] // dans la barre de titre, sinon tout descend d'autant
         h.sizingOptions = fixe ? .intrinsicContentSize : []
         return h
     }
@@ -471,7 +472,7 @@ private struct BoutonTaille: View {
     @State private var a = Attache()
     var body: some View {
         let t: Double? = (vie.etats["FontHeight"]?["valeur"] as? NSNumber)?.doubleValue
-        let s = t.map { $0 > 0 ? $0.formatted(.number.precision(.fractionLength(0...1))) : "–" } ?? "–"
+        let s = t.map { $0 > 0 ? $0.formatted(.number.precision(.fractionLength(0...1)).locale(francais)) : "–" } ?? "–"
         Button {
             let m = Carte()
             for k in [8, 9, 10, 11, 12, 14, 16, 18, 20, 24, 28, 32, 36, 48, 60, 72, 96] { m.ajoute("\(k)", coche: t == Double(k)) { [vie] in vie.fais("FontHeight", ["FontHeight.Height:float": k]) } }
@@ -493,6 +494,7 @@ private struct BoutonEncre: View {
         .popover(isPresented: $ouvert, arrowEdge: .bottom) { Nuancier(titre: "Couleur du texte") { vie.fais("Color", ["Color:long": $0]); ouvert = false } }
     }
 }
+private let francais = Locale(identifier: "fr_FR")
 private func couleur(_ k: Int) -> Color { Color(.sRGB, red: Double(k >> 16 & 255) / 255, green: Double(k >> 8 & 255) / 255, blue: Double(k & 255) / 255) }
 private struct BoutonFeutre: View {
     @ObservedObject var vie: Vie
@@ -511,7 +513,7 @@ private struct BoutonInterligne: View {
             guard let v = a.vue else { return }
             guard vie.texte else { return vie.menu(["SpacePara1", "SpacePara15", "SpacePara2", "-", "ParaspaceIncrease", "ParaspaceDecrease", "-", "ParagraphDialog"], sous: v) }
             let m = Carte(), z = vie.nombre("interligne") ?? 0
-            for k in [1.0, 1.15, 1.25, 1.5, 1.75, 2, 2.5, 3] { m.ajoute(k.formatted(.number.precision(.fractionLength(0...2))), coche: abs(z - k) < 0.01) { [vie] in vie.pose(["interligne": k]) } }
+            for k in [1.0, 1.15, 1.25, 1.5, 1.75, 2, 2.5, 3] { m.ajoute(k.formatted(.number.precision(.fractionLength(0...2)).locale(francais)), coche: abs(z - k) < 0.01) { [vie] in vie.pose(["interligne": k]) } }
             m.addItem(.separator()); m.ajoute("Plus d'espace entre paragraphes") { [vie] in vie.fais("ParaspaceIncrease") }; m.ajoute("Moins d'espace") { [vie] in vie.fais("ParaspaceDecrease") }; m.ajoute("Autres réglages…") { [vie] in vie.fais("ParagraphDialog") }
             m.montre(sous: v)
         } label: { Image(systemName: "arrow.up.and.down.text.horizontal").font(.system(size: 13)) }
@@ -561,6 +563,8 @@ private struct Rangee: View {
             }
             .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .id(vie.onglet).transition(.opacity)
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.975), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
+            if vie.onglet == "Accueil" && vie.texte && vie.accueil.contains("StyleApply") { BoutonStyles(vie: vie) }
             if vie.onglet == "Accueil" { Suite(vie: vie).padding(.trailing, 12) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
@@ -611,17 +615,22 @@ private extension [String: Any] { var nomCommande: String { self["cmd"] as? Stri
 /// Les styles, montrés avec leur vraie allure.
 private struct Galerie: View {
     @ObservedObject var vie: Vie
-    @State private var ouvert = false
     var body: some View {
         HStack(spacing: 4) {
-            ForEach(vie.principaux.filter { $0.id != "Text body" && $0.id != "Subtitle" }) { s in
+            ForEach(vie.principaux.filter { $0.id != "Text body" && $0.id != "Subtitle" && $0.id != "Quotations" }) { s in
                 Button { vie.applique(s) } label: { Apercu(s: s, plafond: 14).padding(.horizontal, 10).frame(height: 28) }
                     .buttonStyle(Puce(la: vie.courant == s.id)).help("Style « \(s.nom) »").accessibilityLabel("Style \(s.nom)").accessibilityAddTraits(vie.courant == s.id ? .isSelected : [])
             }
+        }
+    }
+}
+private struct BoutonStyles: View { // toujours visible, même dans une fenêtre étroite
+    @ObservedObject var vie: Vie
+    @State private var ouvert = false
+    var body: some View {
             Button { vie.relitStyles(); ouvert.toggle() } label: { HStack(spacing: 4) { Text("Styles").font(.system(size: 12)); Chevron() } }
                 .buttonStyle(Touche(serre: false)).help("Tous les styles")
                 .popover(isPresented: $ouvert, arrowEdge: .bottom) { TousStyles(vie: vie) { ouvert = false } }
-        }
     }
 }
 private struct Puce: ButtonStyle {
@@ -753,7 +762,16 @@ private struct Volet: View {
     var body: some View {
         VStack(spacing: 0) {
             if vie.texte {
-                Picker("Réglages", selection: $page) { ForEach(["Texte", "Page"], id: \.self) { Text($0) } }.pickerStyle(.segmented).labelsHidden().padding(14)
+                HStack(spacing: 2) {
+                    ForEach(["Texte", "Page"], id: \.self) { n in
+                        Button { page = n } label: {
+                            Text(n).font(.system(size: 12, weight: page == n ? .semibold : .regular)).foregroundStyle(.primary.opacity(page == n ? 0.95 : 0.6)).frame(maxWidth: .infinity).frame(height: 24)
+                                .background(.background.opacity(page == n ? 1 : 0), in: .rect(cornerRadius: 7, style: .continuous)).contentShape(.rect)
+                        }
+                        .buttonStyle(.plain).accessibilityAddTraits(page == n ? .isSelected : [])
+                    }
+                }
+                .padding(2).background(.primary.opacity(0.06), in: .rect(cornerRadius: 9, style: .continuous)).padding(14)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -852,7 +870,7 @@ private struct Pas: View {
             Text(nom).font(.system(size: 12)); Spacer(minLength: 4)
             HStack(spacing: 0) {
                 Button { va(-1) } label: { Image(systemName: "minus").font(.system(size: 10, weight: .medium)).frame(width: 24, height: 24).contentShape(.rect) }.accessibilityLabel("Moins : \(nom)")
-                Text(v.formatted(.number.precision(.fractionLength(0...2))) + (unite.isEmpty ? "" : " " + unite)).font(.system(size: 12)).monospacedDigit().frame(minWidth: 52)
+                Text(v.formatted(.number.precision(.fractionLength(0...(unite == "pt" ? 1 : 2))).locale(francais)) + (unite.isEmpty ? "" : " " + unite)).font(.system(size: 12)).monospacedDigit().frame(minWidth: 52)
                 Button { va(1) } label: { Image(systemName: "plus").font(.system(size: 10, weight: .medium)).frame(width: 24, height: 24).contentShape(.rect) }.accessibilityLabel("Plus : \(nom)")
             }
             .buttonStyle(.plain).background(.primary.opacity(0.05), in: .rect(cornerRadius: 7, style: .continuous))

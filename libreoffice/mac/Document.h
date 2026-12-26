@@ -269,7 +269,7 @@ struct Place : ui::XDockingAreaAcceptor {
         b.contentView = self.ruban.gestes; self.bulleGestes = b;
     }
     NSPanel *b = self.bulleGestes; NSSize t = b.contentView.fittingSize; NSRect e = self.fenetre.screen.visibleFrame;
-    [b setFrame:NSMakeRect(std::clamp(p.x - t.width / 2, NSMinX(e) + 6, NSMaxX(e) - t.width - 6), std::min(p.y + 16, NSMaxY(e) - t.height), t.width, t.height) display:YES];
+    [b setFrame:NSMakeRect(std::clamp(p.x - t.width / 2, NSMinX(e) + 6, NSMaxX(e) - t.width - 6), std::min(p.y + 4, NSMaxY(e) - t.height), t.width, t.height) display:YES];
     if (!b.parentWindow) [self.fenetre addChildWindow:b ordered:NSWindowAbove];
     b.alphaValue = 0; [NSAnimationContext runAnimationGroup:^(NSAnimationContext *x) { x.duration = 0.12; b.animator.alphaValue = 1; }];
 }
@@ -287,7 +287,7 @@ static void ecoute(void) {
         if (e.type == NSEventTypeKeyUp) return e;
         NSPoint p = e.locationInWindow; NSRect page = x.fenetre.contentView.frame; page.size.width -= x.reserve;
         BOOL glisse = fabs(p.x - debut.x) > 5 || fabs(p.y - debut.y) > 8 || e.clickCount > 1;
-        if (glisse && NSPointInRect(debut, page) && debut.y > 30) { NSPoint q = [e.window convertPointToScreen:p]; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 6), dispatch_get_main_queue(), ^{ [x gestes:q]; }); }
+        if (glisse && NSPointInRect(debut, page) && debut.y > 30) { NSPoint q = [e.window convertPointToScreen:p]; CGFloat haut = [e.window convertPointToScreen:debut].y; dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 6), dispatch_get_main_queue(), ^{ [x gestes:NSMakePoint(q.x, std::max(q.y, haut))]; }); }
         return e;
     }];
     [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *t) { Fenetre *x = [suivies objectForKey:NSApp.mainWindow]; if (x.ruban && !NSApp.modalWindow) [x relit]; }];

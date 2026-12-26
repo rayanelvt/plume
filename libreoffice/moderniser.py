@@ -251,6 +251,7 @@ if barre_mac:
                   "PickList EditMenu InsertMenu FormatMenu SheetMenu DataMenu relire ToolsMenu ViewMenu".split()),
         "simpress": ([("relire", "Révision", "SpellDialog SpellOnline ThesaurusDialog LanguageMenu Hyphenation".split())],
                      "PickList EditMenu InsertMenu FormatMenu SlideMenu SlideShowMenu TableMenu relire ToolsMenu ViewMenu".split()),
+        "sdraw": ([], "PickList EditMenu InsertMenu FormatMenu ShapeMenu PageMenu ToolsMenu ViewMenu".split()),
     }
     for m, (neufs, suite) in plans.items():
         f = f"{cfg}/soffice.cfg/modules/{m}/menubar/menubar.xml"

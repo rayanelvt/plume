@@ -12,12 +12,12 @@ osascript -e 'tell application "System Events" to tell process "soffice" to get 
 souris() { /tmp/glisse $1 $2 $1 $2; sleep ${3:-1}; }
 /tmp/glisse 200 262 420 262; sleep 1; photo choisi
 souris 60 320; /tmp/glisse 120 300 420 345; sleep 1; photo choisi2; souris 60 420
-osascript -e 'tell application "System Events" to tell process "soffice" to get {role, description, position} of (every button of entire contents of window 1)' 2>&1 | cut -c1-6000
-onglet() { osascript -e "tell application \"System Events\" to tell process \"soffice\" to click (first button of entire contents of toolbar 1 of window 1 whose description is \"$1\" or title is \"$1\" or name is \"$1\")" 2>&1 | cut -c1-160; sleep 1.2; }
 bouton "Panneau de réglages"; photo panneau
-for o in Insertion "Mise en page" Révision Affichage; do onglet "$o"; photo "o_${o// /_}"; done
-onglet Accueil; bouton "Panneau de réglages"
-bouton "Thème"; photo themes; echappe
+souris 380 51; photo o_insertion; souris 45 87; photo tableau_choix; souris 105 175; photo tableau_pose
+souris 464 51; photo o_page; souris 555 51; photo o_references; souris 632 51; photo o_revision; souris 705 51; photo o_affichage
+souris 312 51; bouton "Panneau de réglages"; photo accueil_tableau
+souris 72 87; photo polices; echappe; souris 1000 87; photo suite; echappe
+bouton "Thème"; photo themes; souris 933 106; photo composer; echappe
 osascript -e 'tell application "System Events" to tell process "soffice" to click menu bar item "Révision" of menu bar 1' > /dev/null 2>&1 & sleep 2; photo menu_revision; echappe; echappe
 "$bin" --calc & sleep 7; taille; photo tableur; bouton "Panneau de réglages"; photo tableur_panneau
 "$bin" --impress & sleep 7; taille; photo presentation; bouton "Panneau de réglages"; photo presentation_panneau
