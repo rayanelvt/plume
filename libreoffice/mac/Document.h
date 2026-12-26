@@ -1,6 +1,7 @@
 // Inclus par Pont.mm : ce que la barre à onglets, le panneau et le pied de page lisent et changent dans le document.
 #include <com/sun/star/awt/FontDescriptor.hpp>
 #include <com/sun/star/awt/FontSlant.hpp>
+#include <com/sun/star/awt/PosSize.hpp>
 #include <com/sun/star/awt/XDevice.hpp>
 #include <com/sun/star/container/XNameReplace.hpp>
 #include <com/sun/star/drawing/XShape.hpp>
