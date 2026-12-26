@@ -33,3 +33,20 @@ grep "Terminating\|reason" /tmp/plume.log
 froid() { pkill -9 -x soffice; sleep 2; [ "$2" = neuf ] && rm -rf ~/Library/Application\ Support/Plume; open -a "$app" --stderr /tmp/$1.log /tmp/Jardin.docx; sleep 12; photo "$1"
   osascript -e 'tell application "System Events" to tell process "soffice" to get name of windows' | sed "s/^/FENÊTRES $1 : /"; }
 froid froid_neuf neuf; osascript -e 'tell application "Plume" to quit' 2>&1 | head -1; sleep 3; froid froid_connu; grep -H 'Plume :' /tmp/froid_*.log | head
+# Le feutre en main : on le prend, on glisse la souris sur une ligne, elle doit être surlignée.
+cat > /tmp/glisse.swift <<'S'
+import CoreGraphics
+import Foundation
+func e(_ t: CGEventType, _ x: Double, _ y: Double) { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: CGPoint(x: x, y: y), mouseButton: .left)?.post(tap: .cghidEventTap); usleep(40000) }
+let a = CommandLine.arguments.dropFirst().compactMap(Double.init)
+e(.mouseMoved, a[0], a[1]); e(.leftMouseDown, a[0], a[1])
+for i in 1...12 { e(.leftMouseDragged, a[0] + (a[2] - a[0]) * Double(i) / 12, a[1]) }
+e(.leftMouseUp, a[2], a[1])
+S
+swiftc -o /tmp/glisse /tmp/glisse.swift
+pkill -9 -x soffice; sleep 1; rm -rf ~/Library/Application\ Support/Plume; "$bin" --headless --convert-to docx --outdir /tmp /tmp/Jardin.fodt > /dev/null 2>&1
+open -a "$app" --stderr /tmp/plume.log /tmp/Jardin.docx; sleep 12; taille
+osascript -e 'tell application "System Events" to tell process "soffice" to click (first UI element of toolbar 1 of window 1 whose description is "Surligneur")' > /dev/null 2>&1 & sleep 2
+/tmp/glisse 969 362 969 362; sleep 1; photo main_prise; touches 'key code 53'; sleep 1
+/tmp/glisse 90 289 330 289; sleep 1; photo main_trait
+touches 'key code 53'; garde Word; contient /tmp/Jardin.docx word/document.xml 'w:fill="FDE661"' "le feutre en main surligne"

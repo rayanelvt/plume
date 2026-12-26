@@ -423,7 +423,7 @@ static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSys
     if (oui) {
         __weak Fenetre *moi = self;
         self.oreille = [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseUp | NSEventMaskKeyDown handler:^NSEvent *(NSEvent *e) {
-            if (e.window != moi.fenetre) return e;
+            if (e.window != moi.fenetre || (e.type == NSEventTypeKeyDown && moi.bulle.shown)) return e;
             if (e.type == NSEventTypeKeyDown) { if (e.keyCode == 53) { [moi enMain:NO]; return nil; } return e; }
             dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 12), dispatch_get_main_queue(), ^{ [moi peint:Pont.feutre]; });
             return e;

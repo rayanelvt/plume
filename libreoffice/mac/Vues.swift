@@ -219,7 +219,7 @@ private struct Feutre: View {
             Toggle(isOn: Binding(get: { enMain }, set: { enMain = $0; Pont.feutre = Int32(code); Pont.enMain = $0 })) {
                 VStack(alignment: .leading, spacing: 1) {
                     Text("Garder le feutre en main").font(.system(size: 13))
-                    Text("Glissez sur le texte pour surligner. Échap pour le poser.").font(.system(size: 11)).foregroundStyle(.secondary)
+                    Text("Glissez sur le texte pour surligner. Échap pour le poser.").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
