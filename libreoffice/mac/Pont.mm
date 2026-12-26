@@ -310,6 +310,8 @@ static void examine(void) {
     try {
         auto b = bureau();
         auto mm = service<frame::XModuleManager>("com.sun.star.frame.ModuleManager");
+        static BOOL dit = NO;
+        if (!dit) { dit = YES; NSLog(@"Plume : moteur %d, modules %d", b.is(), mm.is()); }
         if (!b.is() || !mm.is()) return;
         auto l = b->getFrames();
         for (sal_Int32 i = 0; i < l->getCount(); i++) {
@@ -331,7 +333,7 @@ static void examine(void) {
             if (![m isEqual:x.module]) [x change:m];
             [x retiens];
         }
-    } catch (const uno::Exception &) {}
+    } catch (const uno::Exception &e) { NSLog(@"Plume, fenêtres : %@", versNS(e.Message)); }
 }
 
 @implementation Pont
@@ -420,10 +422,13 @@ __attribute__((constructor)) static void demarre(void) {
         if (getenv("PLUME_ARBRE")) [NSTimer scheduledTimerWithTimeInterval:9 repeats:NO block:^(NSTimer *x) {
             for (Fenetre *f in suivies.objectEnumerator) { NSLog(@"ARBRE fenêtre %@ contenu %@", f.module, NSStringFromRect(f.fenetre.contentView.frame)); try { arbre(f->cadre->getContainerWindow(), 0); } catch (const uno::Exception &) {} }
         }];
-        [NSNotificationCenter.defaultCenter addObserverForName:NSApplicationDidFinishLaunchingNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
-            [Pont applique];
-            NSTimer *t = [NSTimer timerWithTimeInterval:0.3 repeats:YES block:^(NSTimer *x) { examine(); }];
-            [NSRunLoop.mainRunLoop addTimer:t forMode:NSRunLoopCommonModes];
+        // LibreOffice a sa propre boucle : on attend que ses fenêtres existent.
+        __block BOOL pret = NO;
+        NSTimer *t = [NSTimer timerWithTimeInterval:0.25 repeats:YES block:^(NSTimer *x) {
+            if (!NSApp || !NSApp.windows.count) return;
+            if (!pret) { pret = YES; [Pont applique]; }
+            examine();
         }];
+        [NSRunLoop.mainRunLoop addTimer:t forMode:NSRunLoopCommonModes];
     }
 }
