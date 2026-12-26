@@ -17,10 +17,10 @@ quitte; open -a "$app" --stderr /tmp/f.log /tmp/Jardin.docx; sleep 11; taille
 bouton "Surligneur"; touches 'key code 53'; sleep 1
 touches 'key code 125'; for i in 1 2 3; do touches 'key code 124 using {shift down, option down}'; done; sleep 1
 bouton "Surligneur"; photo feutre_choix
-osascript -e 'tell application "System Events" to tell process "soffice"' -e 'repeat with e in (entire contents of window 1)' -e 'try' -e 'if description of e is "Bas du texte" then' -e 'click e' -e 'return "cliqué"' -e 'end if' -e 'end try' -e 'end repeat' -e 'end tell' 2>&1 | cut -c1-200
-sleep 1; photo feutre_pose; touches 'key code 53'; sleep 1
+souris 831 160
+sleep 1; photo feutre_pose; touches 'key code 53'; sleep 1; photo feutre_fini
 touches 'keystroke "s" using command down'; sleep 2
 osascript -e 'tell application "System Events" to tell process "soffice" to click (first button of window 1 whose name contains "Word" or description contains "Word")' 2>&1 | head -1 | cut -c1-160; sleep 3
 unzip -p /tmp/Jardin.docx word/document.xml | grep -q 'w:fill="[0-9A-Fa-f]*"' && echo "FIDÈLE : surlignage enregistré en Word" || echo "ÉCHEC : surlignage absent"
-PLUME_DESSIN=1 "$bin" -env:UserInstallation=file:///tmp/pdf --headless --convert-to pdf --outdir /tmp /tmp/Feutre.docx 2>&1 | tail -1; sips -s format png /tmp/Feutre.pdf --out /tmp/pdf.png > /dev/null; sips -s format jpeg -Z 1600 /tmp/pdf.png --out captures/pdf.jpg > /dev/null; echo "@@DEBUT pdf"; base64 -i captures/pdf.jpg | fold -w 4000; echo "@@FIN pdf"
+PLUME_DESSIN=1 "$bin" -env:UserInstallation=file:///tmp/pdf --headless --convert-to pdf --outdir /tmp /tmp/Feutre.docx 2>&1 | tail -1; ls -l /tmp/Feutre.pdf; sips -s format jpeg -Z 1600 /tmp/Feutre.pdf --out captures/pdf.jpg > /dev/null; echo "@@DEBUT pdf"; base64 -i captures/pdf.jpg | fold -w 4000; echo "@@FIN pdf"
 grep -i "plume" /tmp/f.log | tail -5

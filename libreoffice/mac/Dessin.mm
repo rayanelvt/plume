@@ -113,7 +113,8 @@ bool dessine(int type, int part, const Rect *z, int e, const Valeur *v, CGContex
                 return true;
             }
             if (e & FOCUS) halo(r, x);
-            if (e & DEFAUT) { plein(r, x, actif ? accent() : encre(0.08)); if (e & (APPUI | SURVOL)) plein(r, x, [NSColor colorWithWhite:0 alpha:(e & APPUI) ? 0.14 : 0.06]); return true; }
+            if (e & DEFAUT) { plein(r, x, actif ? (sombre() ? [accent() blendedColorWithFraction:0.5 ofColor:NSColor.blackColor] : accent()) : encre(0.08)); // sombre : le texte blanc doit rester lisible
+                if (e & (APPUI | SURVOL)) plein(r, x, [NSColor colorWithWhite:0 alpha:(e & APPUI) ? 0.14 : 0.06]); return true; }
             bool plat = b && b->plat, mis = v->etat == 1;
             if (!plat) { if (actif) pose(r, x, sombre() ? [NSColor colorWithWhite:1 alpha:0.12] : NSColor.whiteColor); else plein(r, x, encre(0.03)); bord(r, x, encre(0.08)); }
             if (mis) plein(r, x, accent(0.16));
