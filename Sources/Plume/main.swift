@@ -84,9 +84,12 @@ final class Delegue: NSObject, NSApplicationDelegate, NSMenuDelegate {
     @objc private func ouvreRecent(_ s: NSMenuItem) { ouvre(s.representedObject as? URL) }
 }
 
-let app = NSApplication.shared
-let delegue = Delegue()
-app.delegate = delegue
-app.setActivationPolicy(.regular)
-app.mainMenu = Menus.principal(delegue)
-app.run()
+// NSApplication ne retient pas son délégué : cette constante le garde en vie.
+let delegue = MainActor.assumeIsolated { Delegue() }
+MainActor.assumeIsolated {
+    let app = NSApplication.shared
+    app.delegate = delegue
+    app.setActivationPolicy(.regular)
+    app.mainMenu = Menus.principal(delegue)
+    app.run()
+}

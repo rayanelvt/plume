@@ -1,4 +1,5 @@
 import CMoteur
+import CoreGraphics
 import Foundation
 
 /// Le moteur LibreOffice, chargé une seule fois. Tous les appels passent par
