@@ -169,7 +169,7 @@ static NSSet<NSString *> *affiches(NSString *module, NSDictionary<NSString *, NS
 }
 static NSImage *icone(NSString *cmd) {
     NSImage *i = [[NSImage alloc] initWithContentsOfURL:[NSBundle.mainBundle.resourceURL URLByAppendingPathComponent:[NSString stringWithFormat:@"plume/icones/%@.svg", cmd]]];
-    i.template = YES; i.size = NSMakeSize(16, 16);
+    [i setTemplate:YES]; i.size = NSMakeSize(16, 16);
     return i;
 }
 
@@ -338,7 +338,7 @@ static __weak Fenetre *cible; // la fenêtre dont on compose la barre
 static NSImage *symbole(NSString *n, NSString *d) { return [NSImage imageWithSystemSymbolName:n accessibilityDescription:d] ?: [NSImage new]; }
 
 - (NSToolbarItem *)toolbar:(NSToolbar *)t itemForItemIdentifier:(NSToolbarItemIdentifier)i willBeInsertedIntoToolbar:(BOOL)b {
-    NSDictionary *d = @{@"theme": @[@"Thème", @"paintpalette"], @"panneau": @[@"Panneau de réglages", @"sidebar.right"], @"inserer": @[@"Insérer", @"plus"], @"plus": @[@"Plus d'outils", @"ellipsis"], @"feutre": @[@"Surligneur", @"highlighter"]}[i];
+    NSArray<NSString *> *d = @{@"theme": @[@"Thème", @"paintpalette"], @"panneau": @[@"Panneau de réglages", @"sidebar.right"], @"inserer": @[@"Insérer", @"plus"], @"plus": @[@"Plus d'outils", @"ellipsis"], @"feutre": @[@"Surligneur", @"highlighter"]}[i];
     if (!d) return nil;
     NSToolbarItem *x;
     if ([i isEqual:@"inserer"] || [i isEqual:@"plus"]) {
