@@ -12,7 +12,7 @@ P
 ls /tmp/Budget*; [ -f /tmp/Budget.xlsx ] || mv /tmp/Budget-*.xlsx /tmp/Budget.xlsx
 "$bin" --headless --convert-to pptx --outdir /tmp /tmp/Expo.fodp 2>&1 | tail -1
 garde() { # Cmd+S, puis « Utiliser le format Word » (Excel, PowerPoint) dans la fenêtre qui s'ouvre
-  touches 'keystroke "s" using command down'; sleep 2; [ "$1" = Word ] && photo demande
+  touches 'keystroke "s" using command down'; sleep 2; [ "$1" = Excel ] && photo demande
   osascript -e 'tell application "System Events" to tell process "soffice" to click (first button of window 1 whose name contains "'"$1"'" or description contains "'"$1"'")' 2>&1 | head -1 | cut -c1-160; sleep 3; }
 contient() { unzip -p "$1" "$2" | grep -q "$3" && echo "FIDÈLE $1 : $4" || echo "ÉCHEC $1 : $4"; }
 open -a "$app" --stderr /tmp/plume.log; sleep 8

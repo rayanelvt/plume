@@ -42,6 +42,14 @@
 - Mouvement : fondus de 0,15 à 0,3 s sur l'accueil et le changement de thème. Rien pendant la frappe.
   « Réduire les animations » est respecté.
 
+## Vérifications
+
+- `mac/photographier.sh` ouvre l'app sur un vrai Mac (GitHub) et photographie accueil, Writer, Calc, Impress, Draw, Math,
+  Base et les fenêtres de réglages.
+- `[fidelite]` dans le message d'envoi : frappe, Cmd+S, Cmd+A, Cmd+I, puis relecture des fichiers DOCX, XLSX et PPTX avec
+  un outil extérieur ; ouverture d'un document quand l'app est fermée.
+- `[gestes]` : clics de base. `[publier]` : met le téléchargement en ligne.
+
 ## Limites
 
 - Les crochets visent la version exacte téléchargée. À chaque mise à jour de LibreOffice, `crochets.py` retrouve les
