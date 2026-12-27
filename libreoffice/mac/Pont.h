@@ -1,4 +1,9 @@
+#import <TargetConditionals.h>
+#if TARGET_OS_OSX
 #import <AppKit/AppKit.h>
+#else
+#import "Apple.h"
+#endif
 NS_ASSUME_NONNULL_BEGIN
 /// Un document ouvert, vu par la barre à onglets et le panneau. Les commandes sont celles de LibreOffice, sans « .uno: ».
 @protocol Doc <NSObject>

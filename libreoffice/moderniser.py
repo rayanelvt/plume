@@ -9,7 +9,7 @@ part, lucide = sys.argv[1:3]
 clair, sombre = (sys.argv[3:] + ["sukapura_svg", "sukapura_dark_svg"][len(sys.argv) - 3:])[:2]
 cfg = os.path.join(part, "config")
 # Sur Mac, la barre principale est celle d'Apple (mac/Pont.mm).
-barre_mac = os.path.isdir(os.path.join(part, "..", "MacOS"))
+barre_mac = os.path.isdir(os.path.join(part, "..", "MacOS")) or "PLUME_IPAD" in os.environ
 
 # --- Icônes -----------------------------------------------------------------
 table = {}

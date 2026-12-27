@@ -1,7 +1,10 @@
+#if os(macOS)
 import AppKit
+#endif
 import QuickLookThumbnailing
 import SwiftUI
 
+#if os(macOS)
 @objc(PlumeVues) @MainActor final class PlumeVues: NSObject {
     @objc static func accueil() -> NSView { NSHostingView(rootView: Accueil()) }
     @objc static func palette() -> NSViewController { bulle(Palette().padding(18)) }
@@ -11,6 +14,9 @@ import SwiftUI
         return c
     }
 }
+#else
+@MainActor enum PlumeVues { static var accueil: some View { Accueil() }; static var palette: some View { Palette().padding(18) } }
+#endif
 
 @MainActor final class Ambiance: ObservableObject {
     static let seule = Ambiance()
@@ -50,8 +56,8 @@ private struct Palette: View {
         if cree { Composeur { cree = false } } else {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Apparence").font(.system(size: 15, weight: .semibold)); Spacer()
-                    Button { cree = true } label: { Label("Créer le mien", systemImage: "plus").font(.system(size: 12, weight: .medium)).padding(.horizontal, 11).frame(height: 26).background(.tint.opacity(0.13), in: .capsule).foregroundStyle(.tint) }.buttonStyle(Souple())
+                    Text("Apparence").font(.system(size: pt(15), weight: .semibold)); Spacer()
+                    Button { cree = true } label: { Label("Créer le mien", systemImage: "plus").font(.system(size: pt(12), weight: .medium)).padding(.horizontal, 11).frame(height: doigt(26)).background(.tint.opacity(0.13), in: .capsule).foregroundStyle(.tint) }.buttonStyle(Souple())
                 }
                 ScrollView {
                     VStack(alignment: .leading, spacing: 18) {
@@ -68,13 +74,13 @@ private struct Palette: View {
     }
     private func rangee(_ titre: String, _ l: [Ambiance.Theme]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text(titre).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+            Text(titre).font(.system(size: pt(11), weight: .semibold)).foregroundStyle(.secondary)
             LazyVGrid(columns: Array(repeating: GridItem(.fixed(74), spacing: 8), count: 7), alignment: .leading, spacing: 10) {
                 ForEach(l) { t in
                     Button { ambiance.choisis(t) } label: {
                         VStack(spacing: 6) {
                             Vignette(theme: t, choisie: ambiance.id == t.id)
-                            Text(t.nom).font(.system(size: 11)).foregroundStyle(ambiance.id == t.id ? .primary : .secondary).lineLimit(1)
+                            Text(t.nom).font(.system(size: pt(11))).foregroundStyle(ambiance.id == t.id ? .primary : .secondary).lineLimit(1)
                         }
                         .contentShape(.rect)
                     }
@@ -133,8 +139,8 @@ private struct Composeur: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 18) {
             HStack {
-                Button { fini() } label: { Label("Thèmes", systemImage: "chevron.left").font(.system(size: 12)) }.buttonStyle(.plain).foregroundStyle(.secondary)
-                Spacer(); Text("Mon thème").font(.system(size: 15, weight: .semibold)); Spacer(); Color.clear.frame(width: 60, height: 1)
+                Button { fini() } label: { Label("Thèmes", systemImage: "chevron.left").font(.system(size: pt(12))) }.buttonStyle(.plain).foregroundStyle(.secondary)
+                Spacer(); Text("Mon thème").font(.system(size: pt(15), weight: .semibold)); Spacer(); Color.clear.frame(width: 60, height: 1)
             }
             VStack(spacing: 0) {
                 HStack(spacing: 6) {
@@ -143,13 +149,13 @@ private struct Composeur: View {
                     Capsule().fill(teint(accent).opacity(0.2)).frame(width: 54, height: 14); Capsule().fill(teint(accent)).frame(width: 34, height: 14)
                 }
                 .padding(10).background(teint(papier))
-                RoundedRectangle(cornerRadius: 3).fill(.white).frame(width: 150).padding(.top, 14)
+                RoundedRectangle(cornerRadius: 3).fill(.white).frame(width: pt(150)).padding(.top, 14)
                     .overlay(alignment: .top) { VStack(alignment: .leading, spacing: 6) { Capsule().fill(teint(accent)).frame(width: 60, height: 6); ForEach([110, 118, 84], id: \.self) { Capsule().fill(.black.opacity(0.13)).frame(width: $0, height: 4) } }.padding(.top, 28) }
                     .frame(maxWidth: .infinity).background(teint(papier).overlay(teint(accent).opacity(sombre ? 0.05 : 0.08)))
             }
             .frame(height: 150).clipShape(.rect(cornerRadius: 14, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(.primary.opacity(0.1)))
-            VStack(alignment: .leading, spacing: 6) { Text("Couleur").font(.system(size: 12)).foregroundStyle(.secondary); Arcenciel(valeur: $teinte) }
-            VStack(alignment: .leading, spacing: 6) { Text("Intensité").font(.system(size: 12)).foregroundStyle(.secondary); Slider(value: $force).controlSize(.small).accessibilityLabel("Intensité") }
+            VStack(alignment: .leading, spacing: 6) { Text("Couleur").font(.system(size: pt(12))).foregroundStyle(.secondary); Arcenciel(valeur: $teinte) }
+            VStack(alignment: .leading, spacing: 6) { Text("Intensité").font(.system(size: pt(12))).foregroundStyle(.secondary); Slider(value: $force).controlSize(.small).accessibilityLabel("Intensité") }
             Picker("Fond", selection: $fond) { ForEach(Array(["Blanc", "Doux", "Teinté", "Sombre"].enumerated()), id: \.offset) { Text($1).tag($0) } }.pickerStyle(.segmented).labelsHidden()
             HStack {
                 TextField("Nom du thème", text: $nom).textFieldStyle(.roundedBorder)
@@ -160,7 +166,7 @@ private struct Composeur: View {
                 .buttonStyle(.borderedProminent)
             }
         }
-        .frame(width: 330).tint(teint(accent))
+        .frame(width: pt(330)).tint(teint(accent))
     }
 }
 
@@ -179,16 +185,16 @@ struct Feutre: View {
 
     var body: some View {
         VStack(alignment: .leading, spacing: 14) {
-            Text("Surligneur").font(.system(size: 15, weight: .semibold))
+            Text("Surligneur").font(.system(size: pt(15), weight: .semibold))
             HStack(spacing: 8) {
                 ForEach(0..<5, id: \.self) { f in
                     Button { forme = f; applique() } label: {
                         VStack(spacing: 6) {
-                            Text("Abc").font(.system(size: 17, weight: .medium)).foregroundStyle(.black.opacity(0.85))
+                            Text("Abc").font(.system(size: pt(17), weight: .medium)).foregroundStyle(.black.opacity(0.85))
                                 .padding(.horizontal, 5).background(Trait(forme: f, epaisseur: epaisseur).fill(teint(couleur)))
                                 .frame(width: 58, height: 40).background(.white, in: .rect(cornerRadius: 10))
                                 .overlay(RoundedRectangle(cornerRadius: 10).strokeBorder(forme == f ? AnyShapeStyle(ambiance.theme.accent) : AnyShapeStyle(.primary.opacity(0.1)), lineWidth: forme == f ? 2 : 1))
-                            Text(Self.formes[f]).font(.system(size: 10)).foregroundStyle(forme == f ? .primary : .secondary).fixedSize()
+                            Text(Self.formes[f]).font(.system(size: pt(10))).foregroundStyle(forme == f ? .primary : .secondary).fixedSize()
                         }
                     }
                     .buttonStyle(Souple()).accessibilityLabel(Self.formes[f]).accessibilityAddTraits(forme == f ? .isSelected : [])
@@ -213,15 +219,15 @@ struct Feutre: View {
             Divider()
             Toggle(isOn: Binding(get: { enMain }, set: { enMain = $0; Pont.feutre = Int32(code); Pont.enMain = $0; if $0 { ferme() } })) {
                 VStack(alignment: .leading, spacing: 1) {
-                    Text("Garder le feutre en main").font(.system(size: 13))
-                    Text("Glissez sur le texte pour surligner. Échap pour le poser.").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+                    Text("Garder le feutre en main").font(.system(size: pt(13)))
+                    Text("Glissez sur le texte pour surligner. Échap pour le poser.").font(.system(size: pt(11))).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
                 }
                 .frame(maxWidth: .infinity, alignment: .leading)
             }
             .toggleStyle(.switch).controlSize(.small)
-            Button { _ = Pont.surligne(-1) } label: { Label("Effacer le surlignage", systemImage: "eraser").font(.system(size: 13)) }.buttonStyle(.plain)
+            Button { _ = Pont.surligne(-1) } label: { Label("Effacer le surlignage", systemImage: "eraser").font(.system(size: pt(13))) }.buttonStyle(.plain)
         }
-        .frame(width: 330)
+        .frame(width: pt(330))
         .tint(ambiance.theme.accent)
         .onAppear {
             let k = Int(Pont.feutre), c = k & 15
@@ -277,7 +283,7 @@ private struct Accueil: View {
             Fond(theme: t)
             HStack(spacing: 0) {
                 colonne
-                    .frame(width: 216)
+                    .frame(width: pt(216))
                     .padding(10)
                 contenu
             }
@@ -296,7 +302,7 @@ private struct Accueil: View {
 
     private var colonne: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Color.clear.frame(height: 44) // les pastilles de la fenêtre
+            Color.clear.frame(height: doigt(44)) // les pastilles de la fenêtre
             ForEach(Rayon.allCases) { r in
                 Button { withAnimation(calme ? nil : .easeOut(duration: 0.18)) { rayon = r; recherche = "" } } label: {
                     Ligne(nom: r.rawValue, symbole: r.symbole)
@@ -323,7 +329,7 @@ private struct Accueil: View {
         .shadow(color: .black.opacity(0.04), radius: 8, y: 2)
     }
     private func titre(_ s: String) -> some View {
-        Text(s).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.leading, 10).padding(.top, 18).padding(.bottom, 4)
+        Text(s).font(.system(size: pt(11), weight: .semibold)).foregroundStyle(.secondary).padding(.leading, 10).padding(.top, 18).padding(.bottom, 4)
     }
     private func creation(_ nom: String, _ symbole: String, _ url: String) -> some View {
         Button { Pont.ouvre(url, modele: false) } label: { Ligne(nom: nom, symbole: symbole, teinte: true) }.buttonStyle(Rangee())
@@ -339,24 +345,24 @@ private struct Accueil: View {
     private var contenu: some View {
         VStack(spacing: 0) {
             HStack {
-                Text(rayon.rawValue).font(.system(size: 22, weight: .semibold)).contentTransition(.opacity)
+                Text(rayon.rawValue).font(.system(size: pt(22), weight: .semibold)).contentTransition(.opacity)
                 Spacer()
                 HStack(spacing: 6) {
                     Image(systemName: "magnifyingglass").foregroundStyle(.secondary)
                     TextField("Rechercher", text: $recherche).textFieldStyle(.plain)
                 }
-                .font(.system(size: 13)).padding(.horizontal, 11).frame(width: 180, height: 30)
+                .font(.system(size: pt(13))).padding(.horizontal, 11).frame(width: pt(180), height: doigt(30))
                 .background(t.fond.opacity(0.75), in: .capsule)
                 .overlay(Capsule().strokeBorder(.primary.opacity(0.07)))
                 .padding(.trailing, 50) // le bouton des thèmes
             }
             .padding(.leading, 22).padding(.trailing, 16)
-            .frame(height: 52)
+            .frame(height: doigt(52))
             if rayon == .modeles {
                 HStack(spacing: 6) {
                     ForEach(Carte.familles, id: \.self) { f in
                         Button { withAnimation(calme ? nil : .easeOut(duration: 0.18)) { famille = f } } label: {
-                            Text(f).font(.system(size: 12, weight: .medium)).foregroundStyle(famille == f ? .primary : .secondary).padding(.horizontal, 12).frame(height: 28)
+                            Text(f).font(.system(size: pt(12), weight: .medium)).foregroundStyle(famille == f ? .primary : .secondary).padding(.horizontal, 12).frame(height: doigt(28))
                                 .background(.primary.opacity(famille == f ? 0.08 : 0.025), in: .capsule).contentShape(.capsule)
                         }
                         .buttonStyle(Souple()).accessibilityAddTraits(famille == f ? .isSelected : [])
@@ -389,15 +395,15 @@ private struct Accueil: View {
 
     private var vide: some View {
         HStack(spacing: 18) {
-            Image(systemName: "text.page.badge.magnifyingglass").font(.system(size: 28, weight: .light)).foregroundStyle(.tint)
+            Image(systemName: "text.page.badge.magnifyingglass").font(.system(size: pt(28), weight: .light)).foregroundStyle(.tint)
             VStack(alignment: .leading, spacing: 3) {
-                Text("Vos documents apparaîtront ici").font(.system(size: 15, weight: .semibold))
-                Text("Créez-en un, ou partez d'un modèle ci-dessous.").font(.system(size: 13)).foregroundStyle(.secondary)
+                Text("Vos documents apparaîtront ici").font(.system(size: pt(15), weight: .semibold))
+                Text("Créez-en un, ou partez d'un modèle ci-dessous.").font(.system(size: pt(13))).foregroundStyle(.secondary)
             }
             Spacer()
             Button { Pont.ouvre("private:factory/swriter", modele: false) } label: {
-                Text("Nouveau document").font(.system(size: 13, weight: .medium)).foregroundStyle(t.sombre ? .black : .white)
-                    .padding(.horizontal, 14).frame(height: 32).background(t.accent, in: .capsule)
+                Text("Nouveau document").font(.system(size: pt(13), weight: .medium)).foregroundStyle(t.sombre ? .black : .white)
+                    .padding(.horizontal, 14).frame(height: doigt(32)).background(t.accent, in: .capsule)
             }
             .buttonStyle(Souple())
         }
@@ -411,7 +417,7 @@ private struct Accueil: View {
     private func mur(_ cartes: [Carte], _ largeur: CGFloat, _ titre: String?) -> some View {
         let n = max(2, min(6, Int((largeur - 28) / 200)))
         return VStack(alignment: .leading, spacing: 14) {
-            if let titre { Text(titre).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary) }
+            if let titre { Text(titre).font(.system(size: pt(13), weight: .semibold)).foregroundStyle(.secondary) }
             HStack(alignment: .top, spacing: 16) {
                 ForEach(0..<n, id: \.self) { col in
                     LazyVStack(spacing: 16) {
@@ -432,12 +438,12 @@ private struct Ligne: View {
     var teinte = false
     var body: some View {
         HStack(spacing: 9) {
-            Image(systemName: symbole).font(.system(size: 13)).frame(width: 18)
+            Image(systemName: symbole).font(.system(size: pt(13))).frame(width: 18)
                 .foregroundStyle(teinte ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary))
-            Text(nom).font(.system(size: 13)).lineLimit(1)
+            Text(nom).font(.system(size: pt(13))).lineLimit(1)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10).frame(height: 30).contentShape(.rect(cornerRadius: 9))
+        .padding(.horizontal, 10).frame(height: doigt(30)).contentShape(.rect(cornerRadius: 9))
     }
 }
 
@@ -505,7 +511,7 @@ private struct Carte: Identifiable {
         let miens = j.map { Carte(titre: $0["titre"] ?? "", url: g.appending(path: $0["fichier"] ?? "").absoluteString, image: g.appending(path: ($0["id"] ?? "") + ".png"), modele: true, famille: $0["famille"] ?? "") }
         return miens + l.filter { $0.pathExtension == "png" }.sorted { $0.lastPathComponent < $1.lastPathComponent }.map { p in
             let nom = p.deletingPathExtension().lastPathComponent
-            return Carte(titre: noms[nom] ?? nom.replacingOccurrences(of: "_", with: " "), url: r.appending(path: "template/common/presnt/\(nom).otp").absoluteString, image: p, modele: true, famille: "Présentations")
+            return Carte(titre: noms[nom] ?? nom.replacingOccurrences(of: "_", with: " "), url: r.appending(path: gabaritsDuMoteur + "/\(nom).otp").absoluteString, image: p, modele: true, famille: "Présentations")
         }
     }
 }
@@ -518,7 +524,7 @@ private struct Fiche: View {
     @State private var survol = false
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Text(carte.titre).font(.system(size: 14, weight: .semibold)).lineLimit(2).multilineTextAlignment(.leading)
+            Text(carte.titre).font(.system(size: pt(14), weight: .semibold)).lineLimit(2).multilineTextAlignment(.leading)
                 .padding(.horizontal, 13).padding(.top, 12).padding(.bottom, 9)
             Group {
                 if let image, carte.pose { // le haut de la page suffit à la reconnaître
@@ -527,7 +533,7 @@ private struct Fiche: View {
                     Image(nsImage: image).resizable().aspectRatio(contentMode: .fit).transition(.opacity)
                 } else {
                     Rectangle().fill(.primary.opacity(0.04)).aspectRatio(1.1, contentMode: .fit)
-                        .overlay(Image(systemName: "doc.text").font(.system(size: 24, weight: .light)).foregroundStyle(.tertiary))
+                        .overlay(Image(systemName: "doc.text").font(.system(size: pt(24), weight: .light)).foregroundStyle(.tertiary))
                 }
             }
             .clipShape(.rect(cornerRadius: 9))
@@ -543,6 +549,9 @@ private struct Fiche: View {
         .contentShape(.rect(cornerRadius: 16))
         .task {
             if let i = carte.image { image = NSImage(contentsOf: i); return }
+            #if os(iOS)
+            if let i = NSImage(contentsOf: Seance.apercu(carte.url)) { image = i; return }
+            #endif
             guard let u = URL(string: carte.url) else { return }
             let r = QLThumbnailGenerator.Request(fileAt: u, size: CGSize(width: 260, height: 340), scale: 2, representationTypes: .thumbnail)
             if let x = try? await QLThumbnailGenerator.shared.generateBestRepresentation(for: r) { withAnimation { image = x.nsImage } }

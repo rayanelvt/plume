@@ -1,0 +1,67 @@
+#!/bin/bash
+# Fabrique Plume pour iPad. usage : assemble.sh appareil|simulateur [vide]
+#   le moteur vient de la publication « moteur-ipad » (moteur.sh) ; « vide » : l'écran seul, pour le regarder.
+set -euo pipefail
+cd "$(dirname "$0")/.."; cible=$1; vide=${2:-}; W=$PWD/build/ipad-$cible; rm -rf "$W"; mkdir -p "$W/app/Plume.app" "$W/o"; A=$W/app/Plume.app
+[ $cible = appareil ] && { sdk=iphoneos; triple=arm64-apple-ios17.4; } || { sdk=iphonesimulator; triple=arm64-apple-ios17.4-simulator; }
+S=$(xcrun --sdk $sdk --show-sdk-path); M=$PWD/build/moteur
+libs=()
+if [ -z "$vide" ]; then
+  if [ ! -d "$M/lib" ]; then
+    mkdir -p "$M"; (cd "$M"; gh release download moteur-ipad --dir z --clobber; cat z/lib.tar.zst.* | zstd -dq | tar xf -; zstd -dqc z/reste.tar.zst | tar xf -; rm -rf z; ls; du -sh lib)
+  fi
+  L=$M/lib
+  if [ $cible = simulateur ]; then L=$M/lib-simu; [ -d "$L" ] || { cp -R "$M/lib" "$L"; python3 ipad/simulateur.py "$L"; }; fi
+  R=$M/ios/resources; cp -R "$R"/. "$A/"; mv "$A"/icudt*.dat "$A/ICU.dat"; rm -f "$A/welcome.odt"
+  # Tout ce que le moteur complet a en plus (dictionnaires, assistants…)
+  rsync -a --ignore-existing "$M/instdir/share/" "$A/share/"
+  part=$A/share
+else
+  # Les ressources de l'interface viennent de la version Mac déjà fabriquée.
+  [ -d build/mac-plume ] || { gh release download essai --pattern Plume.dmg --dir build --clobber; hdiutil attach -quiet -nobrowse -mountpoint /tmp/pl build/Plume.dmg; mkdir -p build/mac-plume; cp -R /tmp/pl/Plume.app/Contents/Resources/plume build/mac-plume/; hdiutil detach -quiet /tmp/pl; rm build/Plume.dmg; }
+  cp -R build/mac-plume/plume "$A/plume"; cp icones/ruban.json "$A/plume/"
+fi
+if [ -z "$vide" ]; then
+  npm pack --silent --pack-destination "$W" lucide-static@1.96.0 > /dev/null; tar -xzf "$W"/lucide-static-*.tgz -C "$W"
+  PLUME_IPAD=1 python3 moderniser.py "$part" "$W/package/icons"; mv "$part/plume" "$A/plume"; cp "$W/package/LICENSE" "$A/LICENSE-icones-Lucide.txt"; cp "$M/instdir/"LICENSE* "$A/" 2>/dev/null || true
+fi
+# Les dessins des outils et l'icône
+X=$W/Images.xcassets; mkdir -p "$X/AppIcon.appiconset"; echo '{"info":{"author":"xcode","version":1}}' > "$X/Contents.json"
+python3 - "$A/plume/icones" "$X" <<'P'
+import sys,os,glob,json,shutil
+for f in glob.glob(sys.argv[1]+"/*.svg"):
+    n=os.path.basename(f); d=f"{sys.argv[2]}/{n[:-4]}.imageset"; os.makedirs(d,exist_ok=True); shutil.copy(f,d)
+    json.dump({"images":[{"idiom":"universal","filename":n}],"info":{"author":"xcode","version":1},"properties":{"preserves-vector-representation":True,"template-rendering-intent":"template"}},open(d+"/Contents.json","w"))
+P
+rm -rf "$A/plume/icones"
+iconutil -c iconset -o "$W/i.iconset" ../Resources/Plume.icns; python3 - "$W/i.iconset/icon_512x512@2x.png" "$X/AppIcon.appiconset/i.png" <<'P' || cp "$W/i.iconset/icon_512x512@2x.png" "$X/AppIcon.appiconset/i.png"
+import sys,subprocess; subprocess.run(["sips","-z","1024","1024",sys.argv[1],"--out",sys.argv[2]],check=True,stdout=subprocess.DEVNULL)
+P
+echo '{"images":[{"idiom":"universal","platform":"ios","size":"1024x1024","filename":"i.png"}],"info":{"author":"xcode","version":1}}' > "$X/AppIcon.appiconset/Contents.json"
+xcrun actool "$X" --compile "$A" --platform $sdk --minimum-deployment-target 17.4 --app-icon AppIcon --target-device ipad --target-device iphone --output-partial-info-plist "$W/i.plist" --output-format human-readable-text | grep -i "error" || true
+# Le code
+f=(-target $triple -isysroot "$S" -O2 -fobjc-arc -Iipad -Imac); rate=0
+if [ -z "$vide" ]; then
+  u=(); for d in "$M"/uno/*; do u+=(-I"$d/comprehensive" -I"$d/normal" -I"$d"); done
+  c=(-DIOS -DUNX -DUNIX -DCPPU_ENV=gcc3 -DSAL_UNX -I"$M/config_host" -I"$M/include" "${u[@]}")
+  xcrun clang++ -c -std=c++20 "${f[@]}" "${c[@]}" -o "$W/o/Moteur.o" ipad/Moteur.mm || rate=1
+  xcrun clang -c -target $triple -isysroot "$S" -O1 "${c[@]}" -include stddef.h -o "$W/o/natif.o" -x c "$M/ios/native-code.h" || rate=1
+else xcrun clang++ -c -std=c++20 "${f[@]}" -o "$W/o/Moteur.o" ipad/MoteurVide.mm || rate=1; fi
+sources=(mac/Couleurs.swift mac/Vues.swift mac/Ruban.swift ipad/Compat.swift ipad/Saisie.swift ipad/Page.swift ipad/Seance.swift ipad/App.swift ipad/Essai.swift)
+xcrun swiftc -c -wmo -O -target $triple -sdk "$S" -parse-as-library -module-name Plume -import-objc-header ipad/Moteur.h -Xcc -Iipad ${ESSAI:+-D ESSAI} -o "$W/o/ecran.o" "${sources[@]}" || rate=1
+[ $rate = 0 ]
+if [ -z "$vide" ]; then for x in "$L"/*; do libs+=("$x"); done; fi
+xcrun swiftc -target $triple -sdk "$S" -o "$A/Plume" "$W"/o/*.o ${libs[@]+"${libs[@]}"} -lc++ -lz -liconv -lobjc -Xlinker -dead_strip \
+  -framework UIKit -framework SwiftUI -framework CoreGraphics -framework CoreText -framework CoreFoundation -framework QuartzCore -framework QuickLookThumbnailing -framework UniformTypeIdentifiers -framework Security -framework CoreServices -framework ImageIO 2> "$W/lien.txt" || { grep -v "^ld: warning" "$W/lien.txt" | head -90; exit 1; }
+python3 - "$A/Info.plist" $sdk "$W/i.plist" <<'P'
+import plistlib,sys
+types=[("Document texte",["org.oasis-open.opendocument.text","org.openxmlformats.wordprocessingml.document","com.microsoft.word.doc","public.rtf","public.plain-text"]),("Tableur",["org.oasis-open.opendocument.spreadsheet","org.openxmlformats.spreadsheetml.sheet","com.microsoft.excel.xls","public.comma-separated-values-text"]),("Présentation",["org.oasis-open.opendocument.presentation","org.openxmlformats.presentationml.presentation","com.microsoft.powerpoint.ppt"]),("Dessin",["org.oasis-open.opendocument.graphics"])]
+d={"CFBundleIdentifier":"app.plume.ipad","CFBundleName":"Plume","CFBundleDisplayName":"Plume","CFBundleExecutable":"Plume","CFBundlePackageType":"APPL","CFBundleShortVersionString":"1.0","CFBundleVersion":"1","CFBundleDevelopmentRegion":"fr","CFBundleLocalizations":["fr"],"MinimumOSVersion":"17.4","UIDeviceFamily":[2,1],"LSRequiresIPhoneOS":True,
+"UILaunchScreen":{},"UIApplicationSceneManifest":{"UIApplicationSupportsMultipleScenes":False},"UISupportedInterfaceOrientations":["UIInterfaceOrientation"+x for x in("Portrait","PortraitUpsideDown","LandscapeLeft","LandscapeRight")],
+"UIFileSharingEnabled":True,"LSSupportsOpeningDocumentsInPlace":True,"UIApplicationSupportsIndirectInputEvents":True,"NSPhotoLibraryUsageDescription":"Pour insérer vos photos dans un document.","NSCameraUsageDescription":"Pour insérer une photo dans un document.","ITSAppUsesNonExemptEncryption":False,
+"CFBundleSupportedPlatforms":["iPhoneOS" if sys.argv[2]=="iphoneos" else "iPhoneSimulator"],"DTPlatformName":sys.argv[2],"CFBundleDocumentTypes":[{"CFBundleTypeName":n,"CFBundleTypeRole":"Editor","LSHandlerRank":"Alternate","LSItemContentTypes":t} for n,t in types]}
+try: d.update(plistlib.load(open(sys.argv[3],"rb")))
+except Exception as e: print("icône :",e)
+plistlib.dump(d,open(sys.argv[1],"wb"))
+P
+codesign --force --sign - "$A" && du -sh "$A"

@@ -1,4 +1,6 @@
+#if os(macOS)
 import AppKit
+#endif
 import SwiftUI
 
 // Les couleurs : une palette dégradée, les dernières utilisées, une teinte libre, une pipette. Partagé par le texte, les fonds et le surligneur.
@@ -54,7 +56,7 @@ struct RangeeRecentes: View {
         let l = Recentes.lis(su)
         if !l.isEmpty {
             VStack(alignment: .leading, spacing: 6) {
-                Text("Récentes").font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+                Text("Récentes").font(.system(size: pt(11), weight: .semibold)).foregroundStyle(.secondary)
                 HStack(spacing: 8) {
                     ForEach(l, id: \.self) { k in
                         Button { choisis(k) } label: {
@@ -116,11 +118,11 @@ struct Libre: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
             HStack {
-                Button { if !ouvert { prends(max(0, depart)) }; ouvert.toggle() } label: { HStack(spacing: 5) { Text("Autre couleur"); Image(systemName: ouvert ? "chevron.up" : "chevron.down").font(.system(size: 8, weight: .semibold)) }.contentShape(.rect) }.accessibilityLabel("Autre couleur")
+                Button { if !ouvert { prends(max(0, depart)) }; ouvert.toggle() } label: { HStack(spacing: 5) { Text("Autre couleur"); Image(systemName: ouvert ? "chevron.up" : "chevron.down").font(.system(size: pt(8), weight: .semibold)) }.contentShape(.rect) }.accessibilityLabel("Autre couleur")
                 Spacer()
                 Button { NSColorSampler().show { c in if let c { Task { @MainActor in choisis(Melange.code(c)) } } } } label: { Label("Pipette", systemImage: "eyedropper").contentShape(.rect) }.help("Prendre une couleur à l'écran")
             }
-            .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.secondary)
+            .buttonStyle(.plain).font(.system(size: pt(12))).foregroundStyle(.secondary)
             if ouvert {
                 GeometryReader { g in
                     ZStack(alignment: .topLeading) {
@@ -136,8 +138,8 @@ struct Libre: View {
                 .frame(height: 96).clipShape(.rect(cornerRadius: 9, style: .continuous)).accessibilityLabel("Intensité et clarté")
                 Arcenciel(valeur: Binding(get: { t }, set: { t = $0; code = String(format: "%06X", k) }))
                 HStack(spacing: 8) {
-                    Circle().fill(couleurDe(k)).overlay(Circle().strokeBorder(.primary.opacity(0.13))).frame(width: 24, height: 24)
-                    TextField("Code", text: $code).textFieldStyle(.roundedBorder).font(.system(size: 12).monospaced()).frame(width: 82)
+                    Circle().fill(couleurDe(k)).overlay(Circle().strokeBorder(.primary.opacity(0.13))).frame(width: doigt(24), height: doigt(24))
+                    TextField("Code", text: $code).textFieldStyle(.roundedBorder).font(.system(size: pt(12)).monospaced()).frame(width: 82)
                         .onSubmit { let c = code.filter(\.isHexDigit); if c.count == 6, let n = Int(c, radix: 16) { prends(n); choisis(n) } }
                     Spacer()
                     Button("Utiliser") { choisis(k) }.controlSize(.small).buttonStyle(.borderedProminent)
@@ -156,14 +158,22 @@ struct Nuancier: View {
     var body: some View {
         VStack(alignment: .leading, spacing: 13) {
             HStack {
-                Text(titre).font(.system(size: 13, weight: .semibold))
+                Text(titre).font(.system(size: pt(13), weight: .semibold))
                 Spacer()
-                Button(sans) { choisis(-1) }.buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.tint)
+                Button(sans) { choisis(-1) }.buttonStyle(.plain).font(.system(size: pt(12))).foregroundStyle(.tint)
             }
             RangeeRecentes("texte", choisie: actuelle, choisis: prends)
             Grille(choisie: actuelle, choisis: prends)
             Libre(depart: actuelle ?? 0x2C6FAE, choisis: prends)
         }
-        .padding(16).frame(width: 292)
+        .padding(16).frame(width: pt(292))
     }
 }
+
+// Les mêmes pièces sur les deux appareils ; sur iPad, un peu plus grandes pour le doigt.
+#if os(macOS)
+let gabaritsDuMoteur = "template/common/presnt"
+func pt(_ x: CGFloat) -> CGFloat { x }
+func doigt(_ x: CGFloat) -> CGFloat { x }
+@MainActor func nuitDuSysteme() -> Bool { NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
+#endif

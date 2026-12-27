@@ -52,6 +52,7 @@ static uno::Any versAny(NSString *cle, id v, NSString **nom) {
     return uno::Any(versUno([v description]));
 }
 
+#if TARGET_OS_OSX
 /// LibreOffice laisse au panneau la place demandée, à droite de la page.
 struct Place : ui::XDockingAreaAcceptor {
     std::atomic<int> n{0};
@@ -82,7 +83,7 @@ struct Place : ui::XDockingAreaAcceptor {
         dispatch_async(dispatch_get_main_queue(), ^{ [x dispose]; });
     }
 };
-
+#endif
 using Allure = std::vector<std::pair<OUString, uno::Any>>;
 static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSString *, id> *a);
 @interface Fenetre (Styles)
@@ -98,11 +99,35 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
 - (uno::Reference<frame::XLayoutManager>)rangement;
 @end
 @implementation Fenetre (Document)
+/// Peint la sélection. -1 efface. Faux si rien n'est sélectionné.
+- (BOOL)peint:(int)couleur {
+    BOOL fait = NO;
+    try {
+        auto k = cadre->getController();
+        auto m = k.is() ? k->getModel() : uno::Reference<frame::XModel>();
+        if (!m.is()) return NO;
+        uno::Reference<uno::XInterface> s = m->getCurrentSelection();
+        auto pose = [&](const uno::Reference<beans::XPropertySet> &p) {
+            sal_Int32 autre = -1;
+            try { p->getPropertyValue(OUString("CharHighlight")) >>= autre; if (autre != -1) p->setPropertyValue(OUString("CharHighlight"), uno::Any(sal_Int32(-1))); } catch (const uno::Exception &) {} // surlignage venu de Word : il cacherait le nôtre
+            p->setPropertyValue(OUString("CharBackColor"), uno::Any(sal_Int32(couleur))); fait = YES;
+        };
+        uno::Reference<container::XIndexAccess> l(s, uno::UNO_QUERY);
+        if (l.is()) for (sal_Int32 i = 0; i < l->getCount(); i++) {
+            uno::Reference<text::XTextRange> t; l->getByIndex(i) >>= t;
+            uno::Reference<beans::XPropertySet> p(t, uno::UNO_QUERY);
+            if (p.is() && !t->getString().isEmpty()) pose(p);
+        }
+        else { uno::Reference<beans::XPropertySet> p(s, uno::UNO_QUERY); if (p.is()) pose(p); } // cellules d'un tableau
+    } catch (const uno::Exception &e) { NSLog(@"Plume, surligneur : %@", versNS(e.Message)); }
+    return fait;
+}
 - (uno::Reference<frame::XLayoutManager>)rangement {
     uno::Reference<beans::XPropertySet> p(cadre, uno::UNO_QUERY); uno::Reference<frame::XLayoutManager> l;
     if (p.is()) p->getPropertyValue(OUString("LayoutManager")) >>= l;
     return l;
 }
+#if TARGET_OS_OSX
 /// Place le panneau et le pied au-dessus de ce que LibreOffice a laissé libre.
 - (void)dispose {
     if (!self.pied) return;
@@ -146,6 +171,7 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
     } catch (const uno::Exception &e) { NSLog(@"Plume, barres : %@", versNS(e.Message)); }
     if (etat(cadre, @".uno:Sidebar").coche) envoie(cadre, @".uno:Sidebar");
 }
+#endif
 - (NSString *)nomDe:(NSString *)cmd {
     static NSMutableDictionary *su = [NSMutableDictionary new];
     NSString *k = [self.module stringByAppendingString:cmd];
@@ -174,9 +200,12 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
     return r;
 }
 - (void)lance:(NSString *)cmd avec:(NSDictionary<NSString *, id> *)a {
+#if !TARGET_OS_OSX
+    if ([self.ecran prend:cmd avec:a]) return;
+#endif
     if ([cmd isEqual:@"FullScreen"]) return [self plein];
     if ([cmd isEqual:@"SearchDialog"] && !a.count) return [self cherche:nil];
-    dispatch_async(dispatch_get_main_queue(), ^{
+    surMoteur(^{
         try {
             uno::Sequence<beans::PropertyValue> p(a.count); int i = 0;
             for (NSString *k in a) { NSString *n; uno::Any v = versAny(k, a[k], &n); p.getArray()[i].Name = versUno(n); p.getArray()[i++].Value = v; }
@@ -215,6 +244,9 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
         auto k = cadre->getController(); auto m = k.is() ? k->getModel() : uno::Reference<frame::XModel>();
         if (!m.is()) return r;
         if (auto v = self.vue; v.is()) lit(v, @"", {"ZoomValue"});
+#if !TARGET_OS_OSX
+        r[@"ZoomValue"] = @(self.zoom); // l'écran de l'iPad a son propre zoom
+#endif
         NSString *genre = @"";
         uno::Reference<uno::XInterface> s = m->getCurrentSelection(); uno::Reference<lang::XServiceInfo> i(s, uno::UNO_QUERY); uno::Reference<container::XIndexAccess> l(s, uno::UNO_QUERY);
         auto est = [&](const char *n) { return i.is() && i->supportsService(OUString::createFromAscii(n)); };
@@ -442,7 +474,10 @@ static void ensemble(const uno::Reference<frame::XModel> &m, NSString *titre, vo
 @implementation Fenetre (Document2)
 /// « texte » (la sélection), « page » (son style de page) ou « vue ». interligne et colonnes ont leur propre forme.
 - (void)pose:(NSDictionary<NSString *, id> *)a sur:(NSString *)quoi {
-    dispatch_async(dispatch_get_main_queue(), ^{
+#if !TARGET_OS_OSX
+    if (NSNumber *z = a[@"ZoomValue:short"]) return [self.ecran zoome:z.doubleValue];
+#endif
+    surMoteur(^{
         try {
             auto p = [quoi isEqual:@"page"] ? self.page : [quoi isEqual:@"vue"] ? self.vue : self.curseur;
             if (!p.is()) return;
@@ -453,6 +488,7 @@ static void ensemble(const uno::Reference<frame::XModel> &m, NSString *titre, vo
 }
 - (NSImage *)dessinDe:(NSString *)cmd { return icone(cmd); }
 - (NSArray *)boutons { return boutonsDe(self.module) ?: @[]; }
+#if TARGET_OS_OSX
 - (void)ouvreVolet:(BOOL)oui {
     self.reserve = oui ? 268 : 0;
     try { auto l = self.rangement; if (l.is()) { l->setDockingAreaAcceptor(uno::Reference<ui::XDockingAreaAcceptor>(new Place(self))); l->doLayout(); } } catch (const uno::Exception &) {}
@@ -482,8 +518,10 @@ static void ensemble(const uno::Reference<frame::XModel> &m, NSString *titre, vo
     b.alphaValue = 0; [NSAnimationContext runAnimationGroup:^(NSAnimationContext *x) { x.duration = 0.12; b.animator.alphaValue = 1; }];
 }
 - (void)rangeGestes { NSPanel *b = self.bulleGestes; if (b.parentWindow) { [b.parentWindow removeChildWindow:b]; [b orderOut:nil]; } }
+#endif
 @end
 
+#if TARGET_OS_OSX
 /// LibreOffice traite lui-même les raccourcis avec Commande, avant tout le monde : ⌘F et ⌃⌘F se prennent ici.
 static BOOL raccourci(NSEvent *e) {
     if (e.type != NSEventTypeKeyDown || !(e.modifierFlags & NSEventModifierFlagCommand)) return NO;
@@ -531,3 +569,4 @@ static void ecoute(void) {
     }];
     [NSTimer scheduledTimerWithTimeInterval:1 repeats:YES block:^(NSTimer *t) { Fenetre *x = [suivies objectForKey:NSApp.mainWindow]; if (x.ruban && !NSApp.modalWindow) [x relit]; }];
 }
+#endif

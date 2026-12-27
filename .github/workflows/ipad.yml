@@ -1,0 +1,31 @@
+name: Plume pour iPad
+on:
+  push:
+    branches: [main]
+    paths: ['libreoffice/ipad/**', '!libreoffice/ipad/moteur.sh', 'libreoffice/mac/*.swift', '.github/workflows/ipad.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: ipad-${{ github.sha }}
+jobs:
+  ipad:
+    runs-on: macos-26
+    timeout-minutes: 60
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Le moteur est-il prêt ?
+        id: q
+        run: gh release view moteur-ipad > /dev/null 2>&1 && echo "mode=" >> $GITHUB_OUTPUT || echo "mode=vide" >> $GITHUB_OUTPUT
+      - name: Assembler pour le simulateur
+        run: ESSAI=1 bash libreoffice/ipad/assemble.sh simulateur ${{ steps.q.outputs.mode }}
+      - name: Essayer et photographier
+        run: bash libreoffice/ipad/essai.sh ${{ steps.q.outputs.mode || 'moteur' }}
+      - name: Assembler pour l'iPad
+        if: contains(github.event.head_commit.message, '[ipa]') && steps.q.outputs.mode == ''
+        run: |
+          bash libreoffice/ipad/assemble.sh appareil
+          cd libreoffice/build/ipad-appareil && mkdir Payload && mv app/Plume.app Payload/ && zip -qry Plume.ipa Payload && ls -lh Plume.ipa
+          gh release delete ipad --yes --cleanup-tag 2>/dev/null || true
+          gh release create ipad Plume.ipa --prerelease --target "$GITHUB_SHA" --title "Plume pour iPad (version d'essai)" --notes "À installer avec un identifiant Apple."

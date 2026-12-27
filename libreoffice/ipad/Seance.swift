@@ -1,0 +1,305 @@
+import SwiftUI
+import UIKit
+import UniformTypeIdentifiers
+
+struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = "dialog", taille = CGSize.zero, lieu = CGPoint.zero, parent: UInt32 = 0, vue = true }
+
+/// Le document ouvert, et tout ce qui l'entoure : fichiers, enregistrement, boîtes de dialogue.
+@MainActor final class Seance: NSObject, ObservableObject, Hote, EcranMoteur {
+    static let seule = Seance()
+    @Published var feuille: Feuille?
+    @Published var ruban: PlumeRuban?
+    @Published var titre = ""
+    @Published var charge = false
+    @Published var volet = false
+    @Published var recherche = false
+    @Published var palette = false
+    @Published var boites: [Boite] = []
+    @Published var parties = 1
+    @Published var partie = 0
+    @Published var annuler = false
+    @Published var retablir = false
+    @Published var formule = ""
+    @Published var adresse = ""
+    @Published var bulleGestes: CGRect?
+    @Published var diaporama = false
+    @Published var sansBarres = false
+    @Published var tour = 0 // l'accueil relit ses documents
+    @Published var vu = CGRect.zero
+    @Published var vignettes: [Int: UIImage] = [:]
+    let page = Page(frame: .zero)
+    private(set) var vues: [UInt32: VueDialogue] = [:]
+    private(set) var fichier: URL?
+    private var dehors: URL?, modifie = false, attendus: [() -> Void] = [], pret = false, copie = -1
+    private let file = DispatchQueue(label: "app.plume.moteur", qos: .userInitiated)
+    var texte: Bool { feuille?.module?.hasSuffix("TextDocument") ?? false }
+    var calc: Bool { feuille?.module?.hasSuffix("SpreadsheetDocument") ?? false }
+    var diapos: Bool { feuille?.module?.hasSuffix("PresentationDocument") ?? false }
+    static let dossier = FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0]
+    private static let travail = FileManager.default.urls(for: .libraryDirectory, in: .userDomainMask)[0].appending(path: "Travail")
+    private static let apercus = FileManager.default.urls(for: .cachesDirectory, in: .userDomainMask)[0].appending(path: "Apercus")
+
+    override private init() {
+        super.init()
+        Pont.hote = self
+        page.zoomChange = { [weak self] _ in self?.relit() }
+        page.defilement = { [weak self] in guard let self else { return }; if bulleGestes != nil { bulleGestes = nil }; if calc { vu = page.vu } }
+        page.touchee = { [weak self] in self?.bulleGestes = nil }
+        page.selectionFinie = { [weak self] r in
+            guard let self, texte, r != nil, !UserDefaults.standard.bool(forKey: "plume.sansGestes") else { self?.bulleGestes = nil; return }
+            bulleGestes = r; ruban?.actualise()
+        }
+        Feuille.motDePasse = { let s = DispatchSemaphore(value: 0); var m: String?; DispatchQueue.main.async { Seance.demande("Ce fichier est protégé", "Mot de passe", secret: true) { m = $0; s.signal() } }; s.wait(); return m }
+        for n in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] { NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Seance.seule.enregistre() } } }
+        Timer.scheduledTimer(withTimeInterval: 12, repeats: true) { _ in MainActor.assumeIsolated { Seance.seule.enregistre() } }
+        file.async { let r = Feuille.demarre(); DispatchQueue.main.async { self.pret = true; if let r { Self.dis("Plume", r) } } }
+    }
+
+    // MARK: Fichiers
+
+    var recents: [[String: String]] {
+        _ = tour
+        let c: [URLResourceKey] = [.contentModificationDateKey], bons = Set(["odt", "ods", "odp", "odg", "docx", "xlsx", "pptx", "doc", "xls", "ppt", "rtf", "txt", "csv"])
+        var l = ((try? FileManager.default.contentsOfDirectory(at: Self.dossier, includingPropertiesForKeys: c, options: .skipsHiddenFiles)) ?? []).filter { bons.contains($0.pathExtension.lowercased()) }.map { ($0, (try? $0.resourceValues(forKeys: Set(c)).contentModificationDate) ?? .distantPast) }
+        for (k, d) in signets { if let u = URL(string: k) { l.append((u, d.1)) } }
+        return l.sorted { $0.1 > $1.1 }.prefix(40).map { ["url": $0.0.absoluteString, "titre": $0.0.lastPathComponent] }
+    }
+    private var signets: [String: (Data, Date)] {
+        get { (UserDefaults.standard.dictionary(forKey: "plume.signets") as? [String: [Any]] ?? [:]).compactMapValues { l in guard let a = l.first as? Data, let d = l.last as? Date else { return nil }; return (a, d) } }
+        set { UserDefaults.standard.set(newValue.mapValues { [$0.0, $0.1] as [Any] }, forKey: "plume.signets") }
+    }
+    static func apercu(_ url: String) -> URL { apercus.appending(path: String(url.unicodeScalars.reduce(5381 as UInt64) { ($0 &* 33) ^ UInt64($1.value) }, radix: 36) + ".png") }
+
+    func ouvre(_ url: String, modele: Bool) {
+        guard !charge else { return }
+        charge = true; palette = false
+        if feuille != nil { return ferme { [self] in charge = false; ouvre(url, modele: modele) } }
+        let ext = ["swriter": "odt", "scalc": "ods", "simpress": "odp", "sdraw": "odg"][url.split(separator: "/").last.map(String.init) ?? ""] ?? ["ott": "odt", "ots": "ods", "otp": "odp", "otg": "odg"][URL(string: url)?.pathExtension.lowercased() ?? ""] ?? "odt"
+        var source = url, cible: URL?
+        fichier = nil; dehors = nil
+        if modele || url.hasPrefix("private:") {
+            let base = modele ? URL(string: url)?.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "_", with: " ").capitalized ?? "Document" : ["odt": "Document", "ods": "Tableur", "odp": "Présentation", "odg": "Dessin"][ext]!
+            cible = Self.libre(base, ext); fichier = cible
+        } else if let u = URL(string: url) {
+            if u.standardizedFileURL.path.hasPrefix(Self.dossier.standardizedFileURL.path) { fichier = u }
+            else { // un fichier d'ailleurs (Fichiers, iCloud) : on travaille sur une copie, recopiée à chaque enregistrement
+                var v = false, vrai = u
+                if let s = signets[url], let r = try? URL(resolvingBookmarkData: s.0, bookmarkDataIsStale: &v) { vrai = r }
+                let acces = vrai.startAccessingSecurityScopedResource(); defer { if acces { vrai.stopAccessingSecurityScopedResource() } }
+                let d = Self.travail.appending(path: UUID().uuidString); let c = d.appending(path: vrai.lastPathComponent)
+                do { try FileManager.default.createDirectory(at: d, withIntermediateDirectories: true); try FileManager.default.copyItem(at: vrai, to: c) } catch { charge = false; return Self.dis("Ouverture impossible", error.localizedDescription) }
+                if let b = try? vrai.bookmarkData() { signets[vrai.absoluteString] = (b, Date()) }
+                fichier = c; dehors = vrai; source = c.absoluteString
+            }
+        }
+        titre = fichier?.deletingPathExtension().lastPathComponent ?? ""
+        file.async { [self] in
+            var e: NSString?
+            let f = Feuille.ouvre(source, cible: cible, format: cible == nil ? nil : ext, rate: &e)
+            DispatchQueue.main.async { self.charge = false; if let f { self.installe(f) } else { Self.dis("Ouverture impossible", (e as String?) ?? "") } }
+        }
+    }
+    private static func libre(_ base: String, _ ext: String) -> URL {
+        var n = 1, u = dossier.appending(path: "\(base).\(ext)")
+        while FileManager.default.fileExists(atPath: u.path) { n += 1; u = dossier.appending(path: "\(base) \(n).\(ext)") }
+        return u
+    }
+    private func installe(_ f: Feuille) {
+        f.ecran = self; feuille = f; ruban = PlumeRuban(doc: f); modifie = false; volet = false; boites = []; vues = [:]; vignettes = [:]
+        page.feuille = f; page.calc = calc; page.vide(); parties = Int(f.parties); partie = Int(f.partie)
+        page.mesure(); page.ajuste(); ruban?.actualise(); relitVignettes()
+    }
+    func enregistre(_ apres: (() -> Void)? = nil) {
+        guard let f = feuille else { apres?(); return }
+        if !modifie { apres?(); return }
+        if let apres { attendus.append(apres); let n = attendus.count; DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [self] in if attendus.count >= n { enregistreFini(true) } } }
+        f.enregistre()
+    }
+    private func enregistreFini(_ bien: Bool) {
+        if bien { modifie = false } else { Self.dis("Enregistrement impossible", "Le document reste ouvert.") }
+        if bien, let d = dehors, let c = fichier {
+            let a = d.startAccessingSecurityScopedResource(); defer { if a { d.stopAccessingSecurityScopedResource() } }
+            var e: NSError?; NSFileCoordinator().coordinate(writingItemAt: d, options: .forReplacing, error: &e) { u in do { try Data(contentsOf: c).write(to: u) } catch { Self.dis("Enregistrement impossible", error.localizedDescription) } }
+        }
+        let l = attendus; attendus = []; if bien { l.forEach { $0() } }
+    }
+    func ferme(_ apres: @escaping () -> Void = {}) {
+        guard let f = feuille else { return apres() }
+        page.resignFirstResponder(); bulleGestes = nil
+        enregistre { [self] in
+            if let u = dehors ?? fichier, let i = f.vignette(0, large: 520) { try? FileManager.default.createDirectory(at: Self.apercus, withIntermediateDirectories: true); try? i.pngData()?.write(to: Self.apercu(u.absoluteString)) }
+            feuille = nil; ruban = nil; boites = []; vues = [:]; page.feuille = nil; page.vide(); tour += 1; diaporama = false; sansBarres = false
+            Pont.enMain = false
+            file.async { f.quitte(); DispatchQueue.main.async(execute: apres) }
+        }
+    }
+    func renomme() {
+        guard let u = fichier else { return }
+        Self.demande("Nom du document", titre) { [self] n in
+            guard let n = n?.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "/", with: "-"), !n.isEmpty, n != titre, dehors == nil else { return }
+            let v = Self.libre(n, u.pathExtension); modifie = true
+            ferme { [self] in try? FileManager.default.moveItem(at: u, to: v); ouvre(v.absoluteString, modele: false) }
+        }
+    }
+
+    // MARK: Commandes que l'iPad fait à sa manière
+
+    func commande(_ uno: String) { let c = uno.replacingOccurrences(of: ".uno:", with: ""); if !prend(c, avec: [:]) { feuille?.lance(c, avec: [:]) } }
+    func prend(_ c: String, avec a: [String: Any]) -> Bool {
+        guard a.isEmpty else { return false }
+        switch c {
+        case "Open", "OpenRemote", "OpenFromCalc", "OpenFromWriter": Partage.ouvre { [self] in ouvre($0.absoluteString, modele: false) }
+        case "CloseDoc", "CloseWin", "Quit", "BackingWindow": ferme()
+        case "Save": modifie = true; enregistre()
+        case "SaveAs", "SaveACopy", "SaveAsRemote", "ExportTo", "SendMail": Partage.formats(self)
+        case "ExportToPDF", "ExportDirectToPDF", "SendMailDocAsPDF": partage("pdf")
+        case "Print", "PrintDefault", "PrintPreview": exporte("pdf") { u in let p = UIPrintInteractionController.shared; p.printingItem = u; p.present(animated: true) }
+        case "Copy", "Cut": copier(c)
+        case "Paste": coller()
+        case "InsertGraphic", "InsertObjectImage": Partage.image { [self] u in feuille?.lance("InsertGraphic", avec: ["FileName": u.absoluteString]) }
+        case "Presentation", "PresentationCurrentSlide": page.resignFirstResponder(); if c == "Presentation" { partie = 0; feuille?.partie = 0 }; diaporama = true
+        case "AddDirect": ouvre("private:factory/swriter", modele: false)
+        case "NewDoc": ferme()
+        default: return false
+        }
+        return true
+    }
+    func exporte(_ ext: String, _ f: @escaping (URL) -> Void) {
+        guard let d = feuille else { return }
+        let u = FileManager.default.temporaryDirectory.appending(path: titre.isEmpty ? "Document" : titre).appendingPathExtension(ext)
+        file.async { try? FileManager.default.removeItem(at: u); let ok = d.exporte(u, format: ext); DispatchQueue.main.async { if ok { f(u) } else { Self.dis("Export impossible", "Ce document ne peut pas être converti dans ce format.") } } }
+    }
+    func partage(_ ext: String) { exporte(ext) { Partage.montre($0) } }
+    private func copier(_ c: String) {
+        guard let f = feuille else { return }
+        var d: [String: Any] = [:]
+        if let t = f.selection("text/plain;charset=utf-8"), !t.isEmpty { d[UTType.utf8PlainText.identifier] = t }
+        if let h = f.selection("text/html"), !h.isEmpty { d[UTType.html.identifier] = h }
+        UIPasteboard.general.items = [d]; copie = UIPasteboard.general.changeCount
+        f.envoie(c)
+    }
+    private func coller() {
+        let p = UIPasteboard.general; guard let f = feuille else { return }
+        if p.changeCount == copie { return f.envoie("Paste") }
+        if let h = p.data(forPasteboardType: UTType.html.identifier) { f.colle(h, type: "text/html") }
+        else if let i = p.image?.pngData() { f.colle(i, type: "image/png") }
+        else if let t = p.string { f.colle(Data(t.utf8), type: "text/plain;charset=utf-8") }
+    }
+    func volet(_ oui: Bool) { withAnimation(.easeOut(duration: 0.2)) { volet = oui } }
+    func zoome(_ z: Double) { page.zoome(z); relit() }
+    func cherche() { recherche = true }
+    func plein() { withAnimation { sansBarres.toggle() } }
+    func fermeBulle() { recherche = false }
+    func relit() {
+        guard let f = feuille else { return }
+        ruban?.actualise()
+        let e = f.lis(["Undo", "Redo"]); annuler = e["Undo"]?["dispo"] as? Bool ?? false; retablir = e["Redo"]?["dispo"] as? Bool ?? false
+        let n = Int(f.parties); if n != parties { parties = n; relitVignettes() }
+        let p = Int(f.partie); if p != partie { partie = p }
+    }
+    func va(_ i: Int) { feuille?.partie = Int32(i); partie = i; page.nouvelle(14, ""); if !calc { page.ajuste() } }
+    private var relance = 0
+    func relitVignettes() {
+        guard diapos, let f = feuille else { return }
+        relance += 1; let r = relance, n = parties
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in
+            guard r == relance else { return }
+            file.async { for i in 0..<n { let v = f.vignette(Int32(i), large: 300); DispatchQueue.main.async { if r == self.relance { self.vignettes[i] = v } } } }
+        }
+    }
+
+    // MARK: Les nouvelles du moteur
+
+    private static func json(_ t: String) -> [String: Any] { (try? JSONSerialization.jsonObject(with: Data(t.utf8))) as? [String: Any] ?? [:] }
+    func nouvelle(_ g: Int32, texte t: String) {
+        page.nouvelle(g, t)
+        switch g {
+        case 0: relitVignettes()
+        case 8: if t.hasPrefix(".uno:ModifiedStatus=") { if t.hasSuffix("true") { modifie = true } }
+        case 14: if let i = Int(t) { partie = i }
+        case 16: let j = Self.json(t); if j["commandName"] as? String == ".uno:Save" { enregistreFini(j["success"] as? Bool ?? true) }
+        case 19: formule = t.hasPrefix("{") ? Self.json(t)["formula"] as? String ?? t : t
+        case 22: let j = Self.json(t); if let m = j["message"] as? String, !m.isEmpty { Self.dis("Plume", m) }
+        case 23: let m = NSMenu(); remplis(m, Self.json(t)["menu"] as? [[String: Any]] ?? []); page.menu(m)
+        case 7: if let u = URL(string: t) { UIApplication.shared.open(u) }
+        case 34: adresse = t
+        case 36: boite(Self.json(t))
+        default: break
+        }
+    }
+    private func remplis(_ m: NSMenu, _ l: [[String: Any]]) {
+        for x in l {
+            if x["type"] as? String == "separator" { m.addItem(.separator()); continue }
+            let i = Choix(((x["text"] as? String) ?? "").replacingOccurrences(of: "~", with: "").replacingOccurrences(of: "...", with: "…"), (x["command"] as? String ?? "").replacingOccurrences(of: ".uno:", with: ""))
+            i.isEnabled = "\(x["enabled"] ?? "true")" != "false"; i.state = "\(x["checked"] ?? "false")" == "true" ? .on : .off
+            if let s = x["menu"] as? [[String: Any]] { let k = NSMenu(); remplis(k, s); i.submenu = k }
+            m.addItem(i)
+        }
+    }
+    private final class Choix: NSMenuItem {
+        private let c: String
+        init(_ t: String, _ c: String) { self.c = c; super.init(title: t, action: #selector(va), keyEquivalent: ""); target = self }
+        @objc func va() { Seance.seule.commande(".uno:" + c) }
+    }
+    private static func n(_ x: Any?) -> UInt32 { UInt32("\(x ?? "")") ?? 0 }
+    private static func paire(_ x: Any?) -> CGPoint? { let l = (x as? String ?? "").split(separator: ",").compactMap { Double($0.trimmingCharacters(in: .whitespaces)) }; return l.count > 1 ? CGPoint(x: l[0], y: l[1]) : nil }
+    private func boite(_ j: [String: Any]) {
+        let i = Self.n(j["id"]), quoi = j["action"] as? String ?? ""
+        if quoi == "created" {
+            var b = Boite(id: i); b.titre = j["title"] as? String ?? ""; b.genre = j["type"] as? String ?? "dialog"; if b.genre == "tooltip" || b.genre == "deck" { return }
+            if let t = Self.paire(j["size"]) { b.taille = CGSize(width: t.x, height: t.y) }; b.lieu = Self.paire(j["position"]) ?? .zero; b.parent = Self.n(j["parentId"])
+            let v = VueDialogue(frame: .zero); v.feuille = feuille; v.cible = i; v.taille = b.taille; vues[i] = v
+            boites.removeAll { $0.id == i }; withAnimation(.easeOut(duration: 0.16)) { boites.append(b) }; v.peins(); return
+        }
+        guard let k = boites.firstIndex(where: { $0.id == i }) else { return }
+        switch quoi {
+        case "title_changed": boites[k].titre = j["title"] as? String ?? ""
+        case "size_changed": if let t = Self.paire(j["size"]) { boites[k].taille = CGSize(width: t.x, height: t.y); vues[i]?.taille = boites[k].taille }; vues[i]?.peins()
+        case "invalidate": vues[i]?.peins()
+        case "show": boites[k].vue = true; vues[i]?.peins()
+        case "hide": boites[k].vue = false
+        case "close": vues[i]?.resignFirstResponder(); vues[i] = nil; withAnimation(.easeOut(duration: 0.14)) { _ = boites.remove(at: k) }; if boites.isEmpty { page.becomeFirstResponder(); feuille?.bientot() }
+        default: break
+        }
+    }
+
+    // MARK: Questions
+
+    static func dis(_ t: String, _ m: String) { let a = UIAlertController(title: t, message: m, preferredStyle: .alert); a.addAction(UIAlertAction(title: "OK", style: .default)); dessus()?.present(a, animated: true) }
+    static func demande(_ t: String, _ d: String, secret: Bool = false, _ f: @escaping (String?) -> Void) {
+        let a = UIAlertController(title: t, message: nil, preferredStyle: .alert)
+        a.addTextField { $0.isSecureTextEntry = secret; if secret { $0.placeholder = d } else { $0.text = d } }
+        a.addAction(UIAlertAction(title: "Annuler", style: .cancel) { _ in f(nil) }); a.addAction(UIAlertAction(title: "OK", style: .default) { _ in f(a.textFields?.first?.text) })
+        guard let h = dessus() else { return f(nil) }; h.present(a, animated: true)
+    }
+}
+
+/// Fichiers, photos, partage : les écrans du système.
+@MainActor final class Partage: NSObject, UIDocumentPickerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
+    private static var actif: Partage?
+    private let suite: (URL) -> Void
+    private init(_ f: @escaping (URL) -> Void) { suite = f }
+    static func ouvre(_ f: @escaping (URL) -> Void) { fichiers(["odt", "ods", "odp", "odg", "ott", "ots", "otp", "docx", "doc", "xlsx", "xls", "pptx", "ppt", "rtf", "txt", "csv", "pdf"].compactMap { UTType(filenameExtension: $0) }, false, f) }
+    private static func fichiers(_ t: [UTType], _ copie: Bool, _ f: @escaping (URL) -> Void) { let p = Partage(f), v = UIDocumentPickerViewController(forOpeningContentTypes: t, asCopy: copie); actif = p; v.delegate = p; dessus()?.present(v, animated: true) }
+    static func image(_ f: @escaping (URL) -> Void) {
+        let a = UIAlertController(title: "Insérer une image", message: nil, preferredStyle: .alert)
+        a.addAction(UIAlertAction(title: "Photos", style: .default) { _ in let p = Partage(f), v = UIImagePickerController(); actif = p; v.delegate = p; dessus()?.present(v, animated: true) })
+        a.addAction(UIAlertAction(title: "Fichiers", style: .default) { _ in fichiers([.image], true, f) }); a.addAction(UIAlertAction(title: "Annuler", style: .cancel))
+        dessus()?.present(a, animated: true)
+    }
+    func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt l: [URL]) { if let u = l.first { suite(u) }; Self.actif = nil }
+    func imagePickerController(_ v: UIImagePickerController, didFinishPickingMediaWithInfo i: [UIImagePickerController.InfoKey: Any]) {
+        v.dismiss(animated: true); let u = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".jpg")
+        if let d = (i[.originalImage] as? UIImage)?.jpegData(compressionQuality: 0.92), (try? d.write(to: u)) != nil { suite(u) }; Self.actif = nil
+    }
+    static func montre(_ u: URL) {
+        let v = UIActivityViewController(activityItems: [u], applicationActivities: nil), h = dessus()
+        v.popoverPresentationController?.sourceView = h?.view; v.popoverPresentationController?.sourceRect = CGRect(x: (h?.view.bounds.maxX ?? 200) - 90, y: 60, width: 1, height: 1); h?.present(v, animated: true)
+    }
+    static func formats(_ s: Seance) {
+        let l = s.calc ? [("Excel", "xlsx"), ("PDF", "pdf"), ("OpenDocument", "ods"), ("CSV", "csv")] : s.diapos ? [("PowerPoint", "pptx"), ("PDF", "pdf"), ("OpenDocument", "odp")] : s.texte ? [("Word", "docx"), ("PDF", "pdf"), ("OpenDocument", "odt"), ("Texte enrichi", "rtf"), ("Texte simple", "txt")] : [("PDF", "pdf"), ("Image", "png"), ("OpenDocument", "odg")]
+        let a = UIAlertController(title: "Partager une copie", message: nil, preferredStyle: .alert)
+        for (n, e) in l { a.addAction(UIAlertAction(title: n, style: .default) { _ in s.partage(e) }) }
+        a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); dessus()?.present(a, animated: true)
+    }
+}

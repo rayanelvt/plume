@@ -2,7 +2,7 @@ name: Plume complet
 on:
   push:
     branches: [main]
-    paths: ['libreoffice/**', '.github/workflows/suite.yml']
+    paths: ['libreoffice/**', '!libreoffice/ipad/**', '.github/workflows/suite.yml']
   workflow_dispatch:
 permissions:
   contents: write
