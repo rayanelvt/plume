@@ -20,7 +20,7 @@ reste=$((315 * 60 - $(date +%s) + depart)); code=0
 gtimeout $reste make -k build > "$ici/make.txt" 2>&1 || code=$?
 ccache -s | head -12; df -h / | tail -1; grep -c '^\[build' "$ici/make.txt" || true
 if [ $code = 124 ]; then echo "fini=non" >> $GITHUB_OUTPUT; tail -3 "$ici/make.txt"; exit 0; fi
-if [ $code != 0 ]; then grep -n -B12 'error:\|\*\*\* \|Error ' "$ici/make.txt" | tail -120; tail -30 "$ici/make.txt"; exit 1; fi
+if [ $code != 0 ]; then echo '== ERREURS'; grep -h -A2 'error: ' "$ici/make.txt" | grep -v '^--' | sed "s#$ici/coeur/##g" | cut -c1-300 | awk '!v[$0]++' | head -400; echo '== FICHIERS'; grep '\*\*\* ' "$ici/make.txt" | sed "s#$ici/coeur/##g" | cut -c1-260 | sort -u | head -150; tail -30 "$ici/make.txt"; exit 1; fi
 # Le paquet : bibliothèques, en-têtes et ressources.
 cd "$ici/coeur"; mkdir -p "$ici/paquet" "$ici/p/lib"
 make cmd cmd='sh bin/lo-all-static-libs' 2>/dev/null | tail -1 | tr ' ' '\n' | grep -v '^$' > "$ici/libs.txt"; wc -l "$ici/libs.txt"
