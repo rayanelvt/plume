@@ -44,19 +44,19 @@ f=(-target $triple -isysroot "$S" -O2 -fobjc-arc -Iipad -Imac); rate=0
 if [ -z "$vide" ]; then
   u=(); for d in "$M"/uno/*; do u+=(-I"$d/comprehensive" -I"$d/normal" -I"$d"); done
   c=(-DIOS -DUNX -DUNIX -DCPPU_ENV=gcc3 -DSAL_UNX -I"$M/config_host" -I"$M/include" "${u[@]}")
-  xcrun clang++ -c -std=c++20 "${f[@]}" "${c[@]}" -o "$W/o/Moteur.o" ipad/Moteur.mm || rate=1
-  xcrun clang -c -target $triple -isysroot "$S" -O1 "${c[@]}" -include stddef.h -o "$W/o/natif.o" -x c "$M/ios/native-code.h" || rate=1
-else xcrun clang++ -c -std=c++20 "${f[@]}" -o "$W/o/Moteur.o" ipad/MoteurVide.mm || rate=1; fi
+  xcrun --sdk $sdk clang++ -c -std=c++20 "${f[@]}" "${c[@]}" -o "$W/o/Moteur.o" ipad/Moteur.mm || rate=1
+  xcrun --sdk $sdk clang -c -target $triple -isysroot "$S" -O1 "${c[@]}" -include stddef.h -o "$W/o/natif.o" -x c "$M/ios/native-code.h" || rate=1
+else xcrun --sdk $sdk clang++ -c -std=c++20 "${f[@]}" -o "$W/o/Moteur.o" ipad/MoteurVide.mm || rate=1; fi
 sources=(mac/Couleurs.swift mac/Vues.swift mac/Ruban.swift ipad/Compat.swift ipad/Saisie.swift ipad/Page.swift ipad/Seance.swift ipad/App.swift ipad/Essai.swift)
-xcrun swiftc -c -wmo -O -target $triple -sdk "$S" -parse-as-library -module-name Plume -import-objc-header ipad/Moteur.h -Xcc -Iipad ${ESSAI:+-D ESSAI} -o "$W/o/ecran.o" "${sources[@]}" || rate=1
+xcrun --sdk $sdk swiftc -c -wmo -O -target $triple -sdk "$S" -parse-as-library -module-name Plume -import-objc-header ipad/Moteur.h -Xcc -Iipad ${ESSAI:+-D ESSAI} -o "$W/o/ecran.o" "${sources[@]}" || rate=1
 [ $rate = 0 ]
 if [ -z "$vide" ]; then for x in "$L"/*; do libs+=("$x"); done; fi
-xcrun swiftc -target $triple -sdk "$S" -o "$A/Plume" "$W"/o/*.o ${libs[@]+"${libs[@]}"} -lc++ -lz -liconv -lobjc -Xlinker -dead_strip \
+xcrun --sdk $sdk swiftc -target $triple -sdk "$S" -o "$A/PlumeApp" "$W"/o/*.o ${libs[@]+"${libs[@]}"} -lc++ -lz -liconv -lobjc -Xlinker -dead_strip \
   -framework UIKit -framework SwiftUI -framework CoreGraphics -framework CoreText -framework CoreFoundation -framework QuartzCore -framework QuickLookThumbnailing -framework UniformTypeIdentifiers -framework Security -framework CoreServices -framework ImageIO 2> "$W/lien.txt" || { grep -v "^ld: warning" "$W/lien.txt" | head -90; exit 1; }
 python3 - "$A/Info.plist" $sdk "$W/i.plist" <<'P'
 import plistlib,sys
 types=[("Document texte",["org.oasis-open.opendocument.text","org.openxmlformats.wordprocessingml.document","com.microsoft.word.doc","public.rtf","public.plain-text"]),("Tableur",["org.oasis-open.opendocument.spreadsheet","org.openxmlformats.spreadsheetml.sheet","com.microsoft.excel.xls","public.comma-separated-values-text"]),("Présentation",["org.oasis-open.opendocument.presentation","org.openxmlformats.presentationml.presentation","com.microsoft.powerpoint.ppt"]),("Dessin",["org.oasis-open.opendocument.graphics"])]
-d={"CFBundleIdentifier":"app.plume.ipad","CFBundleName":"Plume","CFBundleDisplayName":"Plume","CFBundleExecutable":"Plume","CFBundlePackageType":"APPL","CFBundleShortVersionString":"1.0","CFBundleVersion":"1","CFBundleDevelopmentRegion":"fr","CFBundleLocalizations":["fr"],"MinimumOSVersion":"17.4","UIDeviceFamily":[2,1],"LSRequiresIPhoneOS":True,
+d={"CFBundleIdentifier":"app.plume.ipad","CFBundleName":"Plume","CFBundleDisplayName":"Plume","CFBundleExecutable":"PlumeApp","CFBundlePackageType":"APPL","CFBundleShortVersionString":"1.0","CFBundleVersion":"1","CFBundleDevelopmentRegion":"fr","CFBundleLocalizations":["fr"],"MinimumOSVersion":"17.4","UIDeviceFamily":[2,1],"LSRequiresIPhoneOS":True,
 "UILaunchScreen":{},"UIApplicationSceneManifest":{"UIApplicationSupportsMultipleScenes":False},"UISupportedInterfaceOrientations":["UIInterfaceOrientation"+x for x in("Portrait","PortraitUpsideDown","LandscapeLeft","LandscapeRight")],
 "UIFileSharingEnabled":True,"LSSupportsOpeningDocumentsInPlace":True,"UIApplicationSupportsIndirectInputEvents":True,"NSPhotoLibraryUsageDescription":"Pour insérer vos photos dans un document.","NSCameraUsageDescription":"Pour insérer une photo dans un document.","ITSAppUsesNonExemptEncryption":False,
 "CFBundleSupportedPlatforms":["iPhoneOS" if sys.argv[2]=="iphoneos" else "iPhoneSimulator"],"DTPlatformName":sys.argv[2],"CFBundleDocumentTypes":[{"CFBundleTypeName":n,"CFBundleTypeRole":"Editor","LSHandlerRank":"Alternate","LSItemContentTypes":t} for n,t in types]}

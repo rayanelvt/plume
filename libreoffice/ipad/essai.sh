@@ -15,7 +15,7 @@ joue() { # joue nom "gestes"
     xcrun simctl spawn $D launchctl list 2>/dev/null | grep -q app.plume.ipad || { echo "PLANTAGE pendant $1"; sleep 4; ls -t ~/Library/Logs/DiagnosticReports/Plume* 2>/dev/null | head -1 | xargs -I{} python3 ipad/plante.py {}; break; }
     sleep 0.2; t=$((t+1))
   done
-  grep -a "ESSAI\|Plume\|xception\|rror\|LOK\|office" "/tmp/$1.txt" | grep -v "^ESSAI$" | sed 's/^.*Plume\[[0-9:a-f]*\]//' | cut -c1-600 | head -${4:-90}
+  grep -a "ESSAI\|Plume\|xception\|rror\|LOK\|office" "/tmp/$1.txt" | grep -v "^ESSAI$" | sed 's/^.*PlumeApp\[[0-9:a-f]*\]//' | cut -c1-600 | head -${4:-90}
 }
 if [ "$1" = vide ]; then
   joue vide "attends 2;; photo accueil;; palette;; photo themes;; palette;; ouvre private:factory/swriter;; photo texte;; onglet Insertion;; photo insertion;; volet;; onglet Accueil;; photo volet;; volet;; theme lavande;; photo lavande;; ferme;; ouvre private:factory/scalc;; photo tableur;; ferme;; theme clair;; ouvre private:factory/simpress;; photo diapos"
