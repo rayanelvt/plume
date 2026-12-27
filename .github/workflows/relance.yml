@@ -1,0 +1,16 @@
+name: Relancer si aucune machine Mac n'était libre
+on:
+  workflow_run:
+    workflows: ["Plume complet", "Plume pour iPad", "Moteur pour iPad"]
+    types: [completed]
+permissions: { actions: write, checks: read }
+jobs:
+  relance:
+    if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 12
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: '${{ github.token }}', R: '${{ github.repository }}', N: '${{ github.event.workflow_run.id }}' }
+    steps:
+      - run: |
+          for j in $(gh api "repos/$R/actions/runs/$N/jobs" -q '.jobs[].id'); do
+            if gh api "repos/$R/check-runs/$j/annotations" -q '.[].message' | grep -q "not acquired by Runner"; then gh api -X POST "repos/$R/actions/runs/$N/rerun"; echo relancé; exit 0; fi
+          done; echo "vraie fin, rien à relancer"
