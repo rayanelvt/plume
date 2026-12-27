@@ -38,7 +38,7 @@ froid froid_neuf neuf; osascript -e 'tell application "Plume" to quit' 2>&1 | he
 pkill -9 -x soffice; sleep 1; rm -rf ~/Library/Application\ Support/Plume; "$bin" --headless --convert-to docx --outdir /tmp /tmp/Jardin.fodt > /dev/null 2>&1
 open -a "$app" --stderr /tmp/plume.log /tmp/Jardin.docx; sleep 12; taille
 souris() { /tmp/glisse $1 $2 $1 $2; sleep ${3:-2}; }
-souris 336 91; souris 479 386 1; photo main_prise
+souris 336 91; souris 473 539 1; photo main_prise
 /tmp/glisse 270 217 500 217; sleep 1; photo main_trait
 touches 'key code 53'; garde Word; contient /tmp/Jardin.docx word/document.xml 'w:fill="FDE661"' "le feutre en main surligne"
 # Le surligneur sur une sélection, puis tout annuler : le bouton Annuler doit suivre.
@@ -49,8 +49,9 @@ bouton() { osascript -e "tell application \"System Events\" to tell process \"so
 bouton "Panneau de réglages"; souris 944 139; photo volet_page; bouton "Panneau de réglages"
 souris 998 91; touches 'keystroke "Personn"'; touches 'key code 36'; sleep 2; photo personnaliser; touches 'key code 53'; sleep 1
 touches 'keystroke "f" using {control down, command down}'; sleep 4; photo plein_ecran; touches 'keystroke "f" using {control down, command down}'; sleep 4; photo plein_ecran_fini; touches 'keystroke "f" using {control down, command down}'; sleep 3; touches 'key code 53'; sleep 3; photo plein_ecran_echap; bouton "Apparence"; touches 'key code 53'; sleep 1; photo theme_echap
+quitte() { pkill -9 -x soffice; sleep 2; find ~/Library/Application\ Support/Plume -name registrymodifications.xcu -exec sed -i '' '/Recovery/d' {} +; } # sans proposer de récupérer le document
 # « Mettre à jour selon la sélection » (clic droit sur un style) : le style lui-même doit changer dans le fichier Word.
-pkill -9 -x soffice; sleep 2; "$bin" --headless --convert-to docx --outdir /tmp /tmp/Jardin.fodt > /dev/null 2>&1
+quitte; "$bin" --headless --convert-to docx --outdir /tmp /tmp/Jardin.fodt > /dev/null 2>&1
 open -a "$app" --stderr /tmp/plume.log /tmp/Jardin.docx; sleep 11; taille; bouton "Panneau de réglages"
 /tmp/glisse 124 194 325 194; sleep 1; touches 'keystroke "i" using command down'; sleep 1; /tmp/droit 800 240; sleep 1; photo style_menu; souris 640 276; photo style_maj; garde Word
 python3 - <<'P'
@@ -60,7 +61,7 @@ t = next((b for b in re.findall(r"<w:style .*?</w:style>", s, re.S) if '<w:name 
 print("FIDÈLE" if re.search(r"<w:i( w:val=\"(true|1)\")?/>", t) else "ÉCHEC", "/tmp/Jardin.docx : le style mis à jour est enregistré")
 P
 # Une version d'avant laissait ses barres et son panneau : la mise à jour doit passer d'elle-même aux onglets.
-osascript -e 'tell application "Plume" to quit' 2>&1 | head -1; sleep 3; pkill -9 -x soffice; sleep 1
+osascript -e 'tell application "Plume" to quit' 2>&1 | head -1; sleep 3; quitte
 defaults read app.plume.suite | grep onglets
 for m in text.TextDocument presentation.PresentationDocument; do defaults delete app.plume.suite "plume.onglets2.com.sun.star.$m"; done
 open -a "$app" --stderr /tmp/plume.log /tmp/Jardin.docx; sleep 11; photo apres_maj
