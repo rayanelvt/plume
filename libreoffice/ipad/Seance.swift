@@ -160,6 +160,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         case "Presentation", "PresentationCurrentSlide": page.resignFirstResponder(); if c == "Presentation" { partie = 0; feuille?.partie = 0 }; diaporama = true
         case "AddDirect": ouvre("private:factory/swriter", modele: false)
         case "NewDoc": ferme()
+        case "PlumeAdapte": page.ajuste(); relit()
         default: return false
         }
         return true

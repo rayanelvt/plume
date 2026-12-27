@@ -151,9 +151,10 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
         let e = doc.lis(Array(l)) as [String: NSDictionary]
         if e != etats { etats = e }
         let s = doc.situation as NSDictionary
+        let autre = s["doc"] as? NSNumber != situation["doc"] as? NSNumber
         if s != situation { situation = s }
         if feutreEnMain != Pont.enMain { feutreEnMain = Pont.enMain }
-        if texte && styles.isEmpty { relitStyles() }
+        if texte && (styles.isEmpty || autre) { relitStyles() }
         let g = s["genre"] as? String ?? ""
         if g != genre {
             let avant = contextuel, venait = genre
@@ -365,6 +366,7 @@ private struct Special: View {
             }
         default:
             let z = Int(vie.nombre("ZoomValue") ?? 100)
+            m.ajoute("Adapter à la fenêtre") { [vie] in vie.fais("PlumeAdapte") }; m.addItem(.separator())
             for k in [50, 75, 100, 125, 150, 200] { m.ajoute("\(k) %", coche: z == k) { [vie] in vie.zoom(k) } }
             m.addItem(.separator())
             m.ajoute("Page entière") { [vie] in vie.fais("ZoomPage") }; m.ajoute("Largeur de la page") { [vie] in vie.fais("ZoomPageWidth") }; m.ajoute("Autre…") { [vie] in vie.fais("Zoom") }
@@ -935,7 +937,7 @@ private struct Pied: View {
             let z = Int(vie.nombre("ZoomValue") ?? 100)
             HStack(spacing: 2) {
                 Button { vie.zoom((z - 1) / 10 * 10) } label: { Image(systemName: "minus").font(.system(size: pt(9), weight: .semibold)).frame(width: doigt(20), height: doigt(20)).contentShape(.rect) }.accessibilityLabel("Zoom arrière")
-                Button("\(z) %") { vie.zoom(100) }.monospacedDigit().frame(minWidth: 38).help("Revenir à 100 %")
+                Button("\(z) %") { vie.fais("PlumeAdapte") }.monospacedDigit().frame(minWidth: 38).help("Adapter la page à la fenêtre")
                 Button { vie.zoom((z + 10) / 10 * 10) } label: { Image(systemName: "plus").font(.system(size: pt(9), weight: .semibold)).frame(width: doigt(20), height: doigt(20)).contentShape(.rect) }.accessibilityLabel("Zoom avant")
             }
             .buttonStyle(.plain)

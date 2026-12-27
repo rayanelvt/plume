@@ -12,13 +12,13 @@ concurrency:
 jobs:
   mac:
     runs-on: macos-26
-    timeout-minutes: 25
+    timeout-minutes: 50
     steps:
       - uses: actions/checkout@v4
       - name: Fabriquer
         run: bash libreoffice/mac/fabriquer.sh
       - name: Ouvrir et photographier
-        run: bash libreoffice/mac/photographier.sh ${{ contains(github.event.head_commit.message, '[gestes]') && 'gestes' || contains(github.event.head_commit.message, '[atelier]') && 'atelier' || contains(github.event.head_commit.message, '[toucher]') && 'toucher' || contains(github.event.head_commit.message, '[styles]') && 'styles' || contains(github.event.head_commit.message, '[fidelite]') && 'fidelite' || '' }}
+        run: bash libreoffice/mac/photographier.sh ${{ contains(github.event.head_commit.message, '[gestes]') && 'gestes' || contains(github.event.head_commit.message, '[atelier]') && 'atelier' || contains(github.event.head_commit.message, '[toucher]') && 'toucher' || contains(github.event.head_commit.message, '[options]') && 'options' || contains(github.event.head_commit.message, '[styles]') && 'styles' || contains(github.event.head_commit.message, '[fidelite]') && 'fidelite' || '' }}
       # Seulement pour les versions à essayer : le message du commit contient [publier].
       - name: Publier le téléchargement
         if: contains(github.event.head_commit.message, '[publier]')

@@ -203,6 +203,11 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
 #if !TARGET_OS_OSX
     if ([self.ecran prend:cmd avec:a]) return;
 #endif
+#if TARGET_OS_OSX
+    if ([cmd isEqual:@"PlumeAdapte"]) { self.zoomMain = NO; self.zoomMis = 0; return [self adapte]; }
+    if ([cmd hasPrefix:@"Zoom"]) self.zoomMain = YES;
+    if (getenv("PLUME_ARBRE")) NSLog(@"Plume, LANCE %@ %@", cmd, [a.description stringByReplacingOccurrencesOfString:@"\n" withString:@""]);
+#endif
     if ([cmd isEqual:@"FullScreen"]) return [self plein];
     if ([cmd isEqual:@"SearchDialog"] && !a.count) return [self cherche:nil];
     surMoteur(^{
@@ -243,6 +248,7 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
     @try { try {
         auto k = cadre->getController(); auto m = k.is() ? k->getModel() : uno::Reference<frame::XModel>();
         if (!m.is()) return r;
+        r[@"doc"] = @((long long)m.get()); // un autre fichier peut s'ouvrir dans la même fenêtre
         if (auto v = self.vue; v.is()) lit(v, @"", {"ZoomValue"});
 #if !TARGET_OS_OSX
         r[@"ZoomValue"] = @(self.zoom); // l'écran de l'iPad a son propre zoom
@@ -476,6 +482,8 @@ static void ensemble(const uno::Reference<frame::XModel> &m, NSString *titre, vo
 - (void)pose:(NSDictionary<NSString *, id> *)a sur:(NSString *)quoi {
 #if !TARGET_OS_OSX
     if (NSNumber *z = a[@"ZoomValue:short"]) return [self.ecran zoome:z.doubleValue];
+#else
+    if (a[@"ZoomValue:short"]) self.zoomMain = YES;
 #endif
     surMoteur(^{
         try {
@@ -490,7 +498,7 @@ static void ensemble(const uno::Reference<frame::XModel> &m, NSString *titre, vo
 - (NSArray *)boutons { return boutonsDe(self.module) ?: @[]; }
 #if TARGET_OS_OSX
 - (void)ouvreVolet:(BOOL)oui {
-    self.reserve = oui ? 268 : 0;
+    self.reserve = oui ? 268 : 0; [self performSelector:@selector(adapte) withObject:nil afterDelay:0.25];
     try { auto l = self.rangement; if (l.is()) { l->setDockingAreaAcceptor(uno::Reference<ui::XDockingAreaAcceptor>(new Place(self))); l->doLayout(); } } catch (const uno::Exception &) {}
     [self dispose];
 }
@@ -501,6 +509,27 @@ static void ensemble(const uno::Reference<frame::XModel> &m, NSString *titre, vo
     // L'ancienne barre de recherche, appelée par un menu : la nôtre prend sa place.
     try { auto l = self.rangement; OUString b("private:resource/toolbar/findbar"); if (l.is() && l->isElementVisible(b)) { l->hideElement(b); if (!self.bulle.shown) [self cherche:nil]; } } catch (const uno::Exception &) {}
     [self.ruban actualise];
+}
+/// La page suit la fenêtre : plus grande en plein écran, entière dans une petite fenêtre. Un zoom choisi à la main est gardé.
+- (void)adapte {
+    if (!self.ruban || self.zoomMain || self.fenetre.inLiveResize) return;
+    try {
+        if ([self.module hasSuffix:@"PresentationDocument"] || [self.module hasSuffix:@"DrawingDocument"]) return envoie(cadre, @".uno:ZoomPage");
+        auto v = self.vue; auto p = self.page; auto w = cadre->getComponentWindow();
+        if (![self.module hasSuffix:@"TextDocument"] || !v.is() || !p.is() || !w.is()) return;
+        sal_Int16 avant = 100; v->getPropertyValue(OUString("ZoomValue")) >>= avant;
+        if (self.zoomMis && avant != self.zoomMis) { self.zoomMain = YES; return; } // pincement, molette
+        sal_Int32 l = 0; p->getPropertyValue(OUString("Width")) >>= l;
+        uno::Reference<awt::XDevice> d(w, uno::UNO_QUERY); if (!d.is() || l <= 0) return;
+        double feuille = l / 100000.0 * d->getInfo().PixelPerMeterX, place = w->getPosSize().Width - 30;
+        if (feuille < 50 || place < 100) return;
+        int z = int(lround(100 * std::clamp(place * 0.66 / feuille, std::min(1.0, (place - 40) / feuille), 2.0)));
+        z = std::clamp(z, 40, 200);
+        if (getenv("PLUME_ARBRE")) NSLog(@"Plume, page : %.0f dans %.0f, zoom %d vers %d", feuille, place, avant, z);
+        if (z != avant) { v->setPropertyValue(OUString("ZoomType"), uno::Any(sal_Int16(3))); v->setPropertyValue(OUString("ZoomValue"), uno::Any(sal_Int16(z))); }
+        self.zoomMis = z;
+    } catch (const uno::Exception &) {}
+    [self bientot];
 }
 
 /// Du texte vient d'être choisi à la souris : les gestes les plus utiles apparaissent juste au-dessus, comme dans Word.

@@ -45,7 +45,9 @@ static void plante(int n) {
 // MARK: Thèmes
 
 #import "Themes.h"
-static void surMoteur(void (^f)(void)) { dispatch_async(dispatch_get_main_queue(), f); }
+/// Sur la boucle, pas dans la file principale : une commande peut ouvrir une fenêtre qui attend une réponse,
+/// et la file entière (boutons, bulles, panneaux d'Apple) resterait alors bloquée derrière elle.
+static void surMoteur(void (^f)(void)) { CFRunLoopPerformBlock(CFRunLoopGetMain(), kCFRunLoopCommonModes, f); CFRunLoopWakeUp(CFRunLoopGetMain()); }
 // LibreOffice demande ses couleurs à NSColor : on répond avec celles du thème.
 static void remplace(SEL s, NSString *cle) {
     Method m = class_getClassMethod(NSColor.class, s);
@@ -116,7 +118,8 @@ static void garde(void) {
 @property (strong) NSPanel *lisere;
 @property NSRect repos;
 @property int reserve; // largeur du panneau
-@property int fois;
+@property int fois, zoomMis; // le dernier zoom choisi pour la fenêtre
+@property BOOL zoomMain; // la personne a choisi le sien
 @property (strong) NSView *accueil;
 @property (strong) Degrade *degrade;
 @property (strong) NSPopover *bulle;
@@ -142,7 +145,7 @@ static void rattrape() {
 
 static NSMapTable<NSWindow *, Fenetre *> *suivies;
 @interface Fenetre (Document)
-- (BOOL)peint:(int)couleur; - (void)dispose; - (void)range1; - (void)ouvreVolet:(BOOL)oui; - (void)bientot; - (void)relit; - (void)rangeGestes;
+- (BOOL)peint:(int)couleur; - (void)dispose; - (void)range1; - (void)adapte; - (void)ouvreVolet:(BOOL)oui; - (void)bientot; - (void)relit; - (void)rangeGestes;
 @end
 
 @implementation Fenetre
@@ -177,7 +180,7 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
 }
 - (void)geste:(NSToolbarItem *)x {
     NSString *u = @{@"annuler": @".uno:Undo", @"retablir": @".uno:Redo"}[x.itemIdentifier];
-    if (u) dispatch_async(dispatch_get_main_queue(), ^{ envoie(self->cadre, u); });
+    if (u) surMoteur(^{ envoie(self->cadre, u); [self bientot]; });
 }
 - (BOOL)validateToolbarItem:(NSToolbarItem *)x {
     NSString *i = x.itemIdentifier;
@@ -236,11 +239,12 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
 }
 - (void)bascule:(NSNotification *)n { // la barre change de fenêtre un peu après l'animation
     if ([n.name isEqual:NSWindowDidExitFullScreenNotification]) for (double t : {0.0, 0.35, 1.05}) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(t * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self repose]; });
-    [self place];
-    for (double t : {0.3, 1.0}) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(t * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self place]; [self relit]; });
+    [self place]; self.zoomMain = NO; self.zoomMis = 0;
+    for (double t : {0.3, 1.0}) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(t * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self place]; [self adapte]; [self relit]; });
 }
 - (void)taille:(NSNotification *)n {
     static BOOL encours = NO;
+    if (self.ruban) { [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(adapte) object:nil]; [self performSelector:@selector(adapte) withObject:nil afterDelay:0.2 inModes:@[NSRunLoopCommonModes]]; }
     if (encours || !self.ruban || self.fenetre.inLiveResize || !etat(cadre, @".uno:FullScreen").coche) return;
     encours = YES; dispatch_async(dispatch_get_main_queue(), ^{ [self plein]; }); dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ encours = NO; });
 }
@@ -298,7 +302,7 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
         f.titleVisibility = NSWindowTitleVisible;
         [NSAnimationContext runAnimationGroup:^(NSAnimationContext *x) { x.duration = 0.25; a.animator.alphaValue = 0; } completionHandler:^{ [a removeFromSuperview]; }];
     }
-    if (self.ruban) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 7), dispatch_get_main_queue(), ^{ [self range1]; [self ouvreVolet:NO]; [self relit]; [self place]; });
+    if (self.ruban) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, NSEC_PER_SEC / 7), dispatch_get_main_queue(), ^{ [self range1]; [self ouvreVolet:NO]; [self relit]; [self place]; self.zoomMain = NO; self.zoomMis = 0; [self performSelector:@selector(adapte) withObject:nil afterDelay:0.5]; });
     [self performSelector:@selector(range) withObject:nil afterDelay:0.3];
 }
 /// Demande à LibreOffice de replacer ses barres sous la nôtre.
@@ -465,7 +469,7 @@ static Fenetre *devant(void) { return [suivies objectForKey:NSApp.mainWindow] ?:
     if (x) envoie(x->cadre, uno);
 }
 + (void)ouvre:(NSString *)url modele:(BOOL)modele {
-    dispatch_async(dispatch_get_main_queue(), ^{
+    surMoteur(^{
         try {
             uno::Reference<frame::XComponentLoader> l(bureau(), uno::UNO_QUERY);
             uno::Sequence<beans::PropertyValue> a(modele ? 1 : 0);
@@ -503,6 +507,7 @@ static Fenetre *devant(void) { return [suivies objectForKey:NSApp.mainWindow] ?:
 }
 @end
 
+#import "Essai.h"
 void PlumeDessin(void); // Dessin.mm
 __attribute__((constructor)) static void demarre(void) {
     @autoreleasepool {
@@ -539,7 +544,7 @@ __attribute__((constructor)) static void demarre(void) {
                 BOOL vue = NO;
                 for (NSWindow *w in NSApp.windows) if (w.visible && (w.styleMask & NSWindowStyleMaskTitled)) vue = YES;
                 if (!vue || ++calme < 4) return;
-                pret = YES; [Pont applique]; aplatis(); ecoute();
+                pret = YES; [Pont applique]; aplatis(); ecoute(); essaie();
                 if (getenv("PLUME_ARBRE")) for (int n : {SIGSEGV, SIGABRT, SIGBUS, SIGTRAP, SIGILL}) suite = signal(n, plante);
             }
             examine();
