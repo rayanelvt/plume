@@ -8,7 +8,7 @@ NS_ASSUME_NONNULL_BEGIN
 + (UIColor *)colorWithSRGBRed:(CGFloat)r green:(CGFloat)v blue:(CGFloat)b alpha:(CGFloat)a;
 - (UIColor *)blendedColorWithFraction:(CGFloat)n ofColor:(UIColor *)c;
 /// Les couleurs du thème choisi.
-@property (class, readonly) UIColor *windowBackgroundColor;
-@property (class, readonly) UIColor *underPageBackgroundColor;
+@property (class, readonly) UIColor *windowBackgroundColor NS_SWIFT_NAME(windowBackgroundColor);
+@property (class, readonly) UIColor *underPageBackgroundColor NS_SWIFT_NAME(underPageBackgroundColor);
 @end
 NS_ASSUME_NONNULL_END
