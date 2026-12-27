@@ -947,26 +947,48 @@ private struct Pied: View {
         .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(nsColor: PlumeFond()))
     }
 }
+// La petite barre n'est jamais la fenêtre active : SwiftUI y ignore les clics, une vraie vue les prend.
+private extension View {
+    #if os(macOS)
+    func premierClic(_ f: @escaping () -> Void) -> some View { overlay(Clic(f: f)) }
+    #else
+    func premierClic(_ f: @escaping () -> Void) -> some View { self }
+    #endif
+}
+#if os(macOS)
+private struct Clic: NSViewRepresentable {
+    let f: () -> Void
+    final class Zone: NSView {
+        var f: () -> Void = {}
+        override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
+        override func mouseDown(with event: NSEvent) { wantsLayer = true; layer?.cornerRadius = 8; layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.12).cgColor }
+        override func mouseUp(with event: NSEvent) { layer?.backgroundColor = nil; if bounds.contains(convert(event.locationInWindow, from: nil)) { f() } }
+    }
+    func makeNSView(context: Context) -> Zone { let z = Zone(); z.f = f; z.setAccessibilityElement(false); return z }
+    func updateNSView(_ z: Zone, context: Context) { z.f = f }
+}
+#endif
 private struct Gestes: View {
     @ObservedObject var vie: Vie
     @State private var a = Attache()
     @ObservedObject private var ambiance = Ambiance.seule
+    private func choix() {
+        let m = Carte()
+        for s in vie.principaux { m.ajoute(s.nom, coche: vie.courant == s.id) { [vie] in vie.applique(s) } }
+        if let s = vie.styles.first(where: { $0.id == vie.courant }) { m.addItem(.separator()); m.ajoute("Mettre à jour « \(s.nom) » selon la sélection", actif: vie.ecart != nil) { [vie] in vie.maj(s) } }
+        if let v = a.vue { m.montre(sous: v) }
+    }
     var body: some View {
         HStack(spacing: 2) {
-            Button {
-                let m = Carte()
-                for s in vie.principaux { m.ajoute(s.nom, coche: vie.courant == s.id) { [vie] in vie.applique(s) } }
-                if let s = vie.styles.first(where: { $0.id == vie.courant }) { m.addItem(.separator()); m.ajoute("Mettre à jour « \(s.nom) » selon la sélection", actif: vie.ecart != nil) { [vie] in vie.maj(s) } }
-                if let v = a.vue { m.montre(sous: v) }
-            } label: { HStack(spacing: 4) { Text("Style").font(.system(size: pt(12))); Chevron() } }.buttonStyle(Touche(serre: false)).background(Ancre(a: a))
+            Button { choix() } label: { HStack(spacing: 4) { Text("Style").font(.system(size: pt(12))); Chevron() } }.buttonStyle(Touche(serre: false)).background(Ancre(a: a)).premierClic { choix() }
             Trait1()
             ForEach([("Bold", "bold", "Gras"), ("Italic", "italic", "Italique"), ("Underline", "underline", "Souligné")], id: \.0) { c, s, n in
-                Button { vie.fais(c) } label: { Image(systemName: s).font(.system(size: pt(13))) }.buttonStyle(Touche(active: vie.coche(c))).help(n).accessibilityLabel(n)
+                Button { vie.fais(c) } label: { Image(systemName: s).font(.system(size: pt(13))) }.buttonStyle(Touche(active: vie.coche(c))).premierClic { vie.fais(c) }.help(n).accessibilityLabel(n)
             }
-            Button { _ = Pont.surligne(Pont.feutre); vie.actualise() } label: { Image(systemName: "highlighter").font(.system(size: pt(13))) }.buttonStyle(Touche()).help("Surligner").accessibilityLabel("Surligner")
+            Button { _ = Pont.surligne(Pont.feutre); vie.actualise() } label: { Image(systemName: "highlighter").font(.system(size: pt(13))) }.buttonStyle(Touche()).premierClic { _ = Pont.surligne(Pont.feutre); vie.actualise() }.help("Surligner").accessibilityLabel("Surligner")
             Trait1()
-            Button { vie.fais("HyperlinkDialog") } label: { Image(systemName: "link").font(.system(size: pt(13))) }.buttonStyle(Touche()).help("Lien").accessibilityLabel("Lien")
-            Button { vie.fais("InsertAnnotation") } label: { Image(systemName: "text.bubble").font(.system(size: pt(13))) }.buttonStyle(Touche()).help("Commenter").accessibilityLabel("Commenter")
+            Button { vie.fais("HyperlinkDialog") } label: { Image(systemName: "link").font(.system(size: pt(13))) }.buttonStyle(Touche()).premierClic { vie.fais("HyperlinkDialog") }.help("Lien").accessibilityLabel("Lien")
+            Button { vie.fais("InsertAnnotation") } label: { Image(systemName: "text.bubble").font(.system(size: pt(13))) }.buttonStyle(Touche()).premierClic { vie.fais("InsertAnnotation") }.help("Commenter").accessibilityLabel("Commenter")
         }
         .padding(4)
         .background(ambiance.theme.fond, in: .rect(cornerRadius: 12, style: .continuous))

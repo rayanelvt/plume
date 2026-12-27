@@ -36,8 +36,8 @@ static NSArray<NSString *> *toutes(Fenetre *x) {
 static NSArray<NSWindow *> *visibles(void) { return [NSApp.windows filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSWindow *w, id b) { return w.visible && w.frame.size.width > 60 && w.frame.size.height > 40 && ![w.className containsString:@"StatusBar"]; }]]; }
 static void essaie(void) {
     if (!getenv("PLUME_TOUT")) return;
-    static NSArray<NSString *> *l; static NSUInteger i = 0; static int phase = 0, base = 0; static NSArray *avant; static NSString *etatAvant; static __strong Fenetre *x; static int essais = 0;
-    static NSRegularExpression *non = [NSRegularExpression regularExpressionWithPattern:@"^(Quit|Close|Reload|Print|Save|Open$|OpenRemote|OpenTemplate|NewDoc|New|AddDirect|FullScreen|MacroRecorder|Export|Send|Restart|Presentation|Twain|EditDoc|SwitchControl|CheckOut|CheckIn|Cancel|WebHtml|Terminate|SafeMode|CompareDoc|MergeDoc|Undo|Redo|MoreDic|Zoom|DesignerDialog|SearchDialog|Rehearse|AutoPilot|OpenReadOnly|PlumeAdapte|BasicIDE|InsertAVMedia$|InsertDoc$|InsertGraphic$|HelpIndex|BrowseView|PrintLayout)" options:0 error:nil];
+    static NSArray<NSString *> *l; static NSUInteger i = 0; static int phase = 0, base = 0; static NSArray *avant; static bool cote = false; static NSString *etatAvant; static __strong Fenetre *x; static int essais = 0;
+    static NSRegularExpression *non = [NSRegularExpression regularExpressionWithPattern:@"^(TraceChangeMode|Quit|Close|Reload|Print|Save|Open$|OpenRemote|OpenTemplate|NewDoc|New|AddDirect|FullScreen|MacroRecorder|Export|Send|Restart|Presentation|Twain|EditDoc|SwitchControl|CheckOut|CheckIn|Cancel|WebHtml|Terminate|SafeMode|CompareDoc|MergeDoc|Undo|Redo|MoreDic|Zoom|DesignerDialog|SearchDialog|Rehearse|AutoPilot|OpenReadOnly|PlumeAdapte|BasicIDE|InsertAVMedia$|InsertDoc$|InsertGraphic$|HelpIndex|BrowseView|PrintLayout)" options:0 error:nil];
     [[NSRunLoop mainRunLoop] addTimer:[NSTimer timerWithTimeInterval:0.2 repeats:YES block:^(NSTimer *t) {
         @autoreleasepool { try {
             if (!x) {
@@ -49,7 +49,7 @@ static void essaie(void) {
                 while (i < l.count && [non firstMatchInString:l[i] options:0 range:NSMakeRange(0, l[i].length)]) i++;
                 if (i >= l.count) { [t invalidate]; NSLog(@"TOUT fin"); return; }
                 try { choisis(x); } catch (const uno::Exception &e) { NSLog(@"TOUT %@ : sélection impossible %@", l[i], versNS(e.Message)); }
-                base = faits(x).getLength(); avant = visibles(); auto e = etat(x->cadre, [@".uno:" stringByAppendingString:l[i]]); etatAvant = e.dispo ? (e.coche ? @"coché" : @"libre") : @"GRISÉ";
+                cote = etat(x->cadre, @".uno:Sidebar").coche; base = faits(x).getLength(); avant = visibles(); auto e = etat(x->cadre, [@".uno:" stringByAppendingString:l[i]]); etatAvant = e.dispo ? (e.coche ? @"coché" : @"libre") : @"GRISÉ";
                 essais = 0; phase = 1; if (!e.dispo) { NSLog(@"TOUT %@ | GRISÉ", l[i]); i++; phase = 0; return; }
                 [x lance:l[i] avec:@{}]; return;
             }
@@ -59,6 +59,7 @@ static void essaie(void) {
                 for (sal_Int32 k = 0; k < std::min<sal_Int32>(2, u.getLength() - base); k++) [r addObject:versNS(u[k])];
                 NSMutableArray *f = [NSMutableArray new]; for (NSWindow *w in visibles()) if (![avant containsObject:w]) [f addObject:[NSString stringWithFormat:@"%@ « %@ »", w.className, w.title]];
                 auto e = etat(x->cadre, [@".uno:" stringByAppendingString:l[i]]); NSString *ap = e.dispo ? (e.coche ? @"coché" : @"libre") : @"GRISÉ";
+                if (etat(x->cadre, @".uno:Sidebar").coche != cote) [f addObject:@"PANNEAU"];
                 BOOL rien = !r.count && !f.count && [ap isEqual:etatAvant];
                 NSLog(@"TOUT %@ | %@ → %@ | %@ | %@%@", l[i], etatAvant, ap, [r componentsJoinedByString:@", "], [f componentsJoinedByString:@", "], rien ? @" RIEN" : @"");
                 phase = 3; essais = 0; return;
@@ -80,6 +81,7 @@ static void essaie(void) {
                 for (int k = 0; m.is() && k < 6 && faits(x).getLength() > base; k++) try { m->undo(); } catch (const uno::Exception &) { NSLog(@"TOUT %@ : annuler refusé", l[i]); break; }
                 auto e = etat(x->cadre, [@".uno:" stringByAppendingString:l[i]]);
                 if (e.dispo && e.coche != [etatAvant isEqual:@"coché"]) envoie(x->cadre, [@".uno:" stringByAppendingString:l[i]]); // une bascule revient
+                if (etat(x->cadre, @".uno:Sidebar").coche != cote) envoie(x->cadre, @".uno:Sidebar");
                 [x.fenetre makeKeyWindow]; i++; phase = 0;
             }
         } catch (const uno::Exception &e) { NSLog(@"TOUT %@ : EXCEPTION %@", i < l.count ? l[i] : @"", versNS(e.Message)); i++; phase = 0; } }

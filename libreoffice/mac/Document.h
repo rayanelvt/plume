@@ -53,17 +53,11 @@ static uno::Any versAny(NSString *cle, id v, NSString **nom) {
 }
 
 #if TARGET_OS_OSX
-/// La petite barre au-dessus du texte ne prend jamais la main, et ses boutons répondent quand même : le temps d'un clic, elle se dit active.
+/// La petite barre au-dessus du texte ne prend jamais la main.
 @interface Barrette : NSPanel
 @end
-@implementation Barrette { BOOL clic; }
-- (BOOL)isKeyWindow { return clic || super.isKeyWindow; }
+@implementation Barrette
 - (BOOL)canBecomeKeyWindow { return NO; }
-- (void)sendEvent:(NSEvent *)e {
-    clic = e.type == NSEventTypeLeftMouseDown || e.type == NSEventTypeLeftMouseUp || e.type == NSEventTypeLeftMouseDragged;
-    if (getenv("PLUME_ARBRE") && e.type == NSEventTypeLeftMouseDown) NSLog(@"Plume, BARRETTE clic sur %@", [self.contentView hitTest:[self.contentView.superview convertPoint:e.locationInWindow fromView:nil]].className);
-    [super sendEvent:e]; clic = NO;
-}
 @end
 /// LibreOffice laisse au panneau la place demandée, à droite de la page.
 struct Place : ui::XDockingAreaAcceptor {
@@ -226,7 +220,7 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
         try {
             uno::Sequence<beans::PropertyValue> p(a.count); int i = 0;
             for (NSString *k in a) { NSString *n; uno::Any v = versAny(k, a[k], &n); p.getArray()[i].Name = versUno(n); p.getArray()[i++].Value = v; }
-            uno::Reference<frame::XDispatchProvider> q(self->cadre, uno::UNO_QUERY); util::URL u = adresse(versUno([@".uno:" stringByAppendingString:cmd]));
+            uno::Reference<frame::XDispatchProvider> q(self->cadre, uno::UNO_QUERY); util::URL u = vraie([@".uno:" stringByAppendingString:cmd]);
             auto d = q.is() ? q->queryDispatch(u, OUString("_self"), 0) : uno::Reference<frame::XDispatch>();
             if (d.is()) d->dispatch(u, p); else NSBeep();
 #if TARGET_OS_OSX

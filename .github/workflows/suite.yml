@@ -13,10 +13,10 @@ jobs:
   mac:
     runs-on: macos-26
     timeout-minutes: 50
-    strategy: # le contrôle des options se partage entre quatre machines
+    strategy: # le contrôle des options se partage entre cinq machines
       fail-fast: false
       matrix:
-        partie: ${{ fromJSON(contains(github.event.head_commit.message, '[options]') && '["clics", "texte", "tableur", "diapos"]' || '["tout"]') }}
+        partie: ${{ fromJSON(contains(github.event.head_commit.message, '[options]') && '["clics", "scenes", "texte", "tableur", "diapos"]' || '["tout"]') }}
     steps:
       - uses: actions/checkout@v4
       - name: Fabriquer

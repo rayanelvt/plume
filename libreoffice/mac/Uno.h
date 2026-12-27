@@ -61,11 +61,33 @@ static util::URL adresse(const OUString &s) {
     if (t.is()) t->parseStrict(u);
     return u;
 }
+/// Une centaine de commandes sont des raccourcis vers une autre (« Diapositive suivante » → NextPage, « Titre 1 » → StyleApply?…).
+/// LibreOffice le note à part et ne les reconnaît pas sous leur propre nom : sans ce détour, elles resteraient grisées.
+static util::URL vraie(NSString *uno) {
+    static NSMutableDictionary<NSString *, NSString *> *su = [NSMutableDictionary new];
+    NSString *r = su[uno];
+    if (!r) {
+        r = uno; BOOL lu = NO;
+        try {
+            auto d = service<container::XNameAccess>("com.sun.star.frame.UICommandDescription"); OUString c = versUno(uno);
+            for (const char *n : {"text.TextDocument", "sheet.SpreadsheetDocument", "presentation.PresentationDocument", "drawing.DrawingDocument"}) {
+                uno::Reference<container::XNameAccess> m; OUString k = versUno([@"com.sun.star." stringByAppendingString:@(n)]);
+                if (!d.is() || !d->hasByName(k) || !(d->getByName(k) >>= m) || !m.is()) continue;
+                lu = YES; if (!m->hasByName(c)) continue;
+                uno::Sequence<beans::PropertyValue> p; m->getByName(c) >>= p; OUString s;
+                for (sal_Int32 i = 0; i < p.getLength(); i++) if (p[i].Name == "TargetURL" && (p[i].Value >>= s) && s.startsWith(".uno:")) r = versNS(s);
+                if (r != uno) break;
+            }
+        } catch (const uno::Exception &) {}
+        if (lu) su[uno] = r;
+    }
+    return adresse(versUno(r));
+}
 static void envoie(const uno::Reference<frame::XFrame> &f, NSString *uno) {
     try {
         uno::Reference<frame::XDispatchProvider> p(f, uno::UNO_QUERY);
         if (!p.is()) return;
-        util::URL u = adresse(versUno(uno));
+        util::URL u = vraie(uno);
         auto d = p->queryDispatch(u, OUString("_self"), 0);
         if (d.is()) d->dispatch(u, {}); else NSBeep();
     } catch (const uno::Exception &e) { NSLog(@"Plume : %@", versNS(e.Message)); }
@@ -97,7 +119,7 @@ static Reponse etat(const uno::Reference<frame::XFrame> &f, NSString *uno, uno::
     Etat *e = new Etat; uno::Reference<frame::XStatusListener> l(e); // l le garde en vie
     try {
         uno::Reference<frame::XDispatchProvider> p(f, uno::UNO_QUERY);
-        util::URL u = adresse(versUno(uno));
+        util::URL u = vraie(uno);
         auto d = p.is() ? p->queryDispatch(u, OUString("_self"), 0) : uno::Reference<frame::XDispatch>();
         if (d.is()) { d->addStatusListener(l, u); d->removeStatusListener(l, u); if (!e->recu) e->dispo = true; }
     } catch (const uno::Exception &) {}

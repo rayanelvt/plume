@@ -185,6 +185,8 @@ for f in glob.glob(f"{cfg}/soffice.cfg/**/*.ui", recursive=True):
     t = re.sub(r'(<property name="(?:label|title)" translatable="yes" context="([^"]*)">)_?([A-Z][a-z]+)(</property>)',
                lambda m: m[1] + mots[m[3]] + m[4] if m[3] in mots and (m[2] == "stock" or m[3] == "Hyperlink") else m[0], s)
     if t != s: n += 1; open(f, "w", encoding="utf-8").write(t)
+    u = re.sub(r'(<property name="(?:label|title)">)_?([A-Z][a-z]+)(</property>)', lambda m: m[1] + mots.get(m[2], m[2]) + m[3] if m[2] in mots else m[0], t)
+    if u != t: open(f, "w", encoding="utf-8").write(u)
 print("fenêtres aux boutons traduits :", n)
 
 # Barre du bas : l'essentiel. La langue, le style de page… restent dans les menus.
@@ -210,7 +212,7 @@ commun = composant("Office", "Common",
     + prop("SymbolSet", "short", 0) + prop("SidebarIconSize", "short", 1)
     + (prop("SymbolStyle", "string", clair) if "sukapura" not in clair else "") + "</node>")
 # Les coins gris aux marges : masqués, le menu Affichage les remet.
-writer = composant("Office", "Writer", '<node oor:name="Content"><node oor:name="Display">' + prop("TextBoundaries", "boolean", "false") + '</node></node><node oor:name="Layout"><node oor:name="Window">' + prop("HorizontalRuler", "boolean", "false") + prop("VerticalRuler", "boolean", "false") + "</node></node>")
+writer = composant("Office", "Writer", '<node oor:name="Content"><node oor:name="Display">' + prop("TextBoundaries", "boolean", "false") + '</node></node><node oor:name="Layout"><node oor:name="Window">' + prop("ShowRulers", "boolean", "false") + "</node></node>")
 # Le panneau de réglages : ouvert dès le premier lancement, sauf sur Mac où il a son bouton.
 def panneau(m): return (f'<node oor:name="{m}/10336" oor:op="fuse"><node oor:name="UserData">'
                         + '<prop oor:name="Data" oor:type="xs:string" oor:op="fuse"><value>V2,V,0,AL:(5,16,0/0/420/700,420;700)</value></prop></node>' + prop("Visible", "boolean", str(not barre_mac).lower()) + "</node>")

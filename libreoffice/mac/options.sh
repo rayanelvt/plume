@@ -25,11 +25,30 @@ cat > /tmp/ecran.swift <<'E'
 import CoreGraphics
 let d = CGMainDisplayID(), l = (CGDisplayCopyAllDisplayModes(d, [kCGDisplayShowDuplicateLowResolutionModes: true] as CFDictionary) as? [CGDisplayMode]) ?? []
 print("écrans :", Set(l.map { "\($0.width)x\($0.height)" }).sorted())
-if let m = l.filter({ $0.width >= 1400 && $0.width <= 1920 }).max(by: { $0.width < $1.width }) { print("choisi", m.width, m.height, CGDisplaySetDisplayMode(d, m, nil).rawValue) }
+if let m = l.filter({ $0.width >= 1400 && $0.width <= 1920 }).max(by: { $0.width < $1.width }) { print("choisi", m.width, m.height, { var c: CGDisplayConfigRef?; CGBeginDisplayConfiguration(&c); CGConfigureDisplayWithDisplayMode(c, d, m, nil); return CGCompleteDisplayConfiguration(c, .permanently).rawValue }()) }
 E
 swiftc -o /tmp/ecran /tmp/ecran.swift && /tmp/ecran; sleep 2
 rm -f /tmp/a2.log; open -a "$app" --env PLUME_ARBRE=1 --stderr /tmp/a2.log /tmp/Jardin.docx; sleep 12; photo grand_fenetre; vert; photo grand_plein; va "Panneau de réglages"; sleep 1; photo grand_panneau
 grep -a "Plume, page" /tmp/a2.log | cut -c1-200 | tail -8; quitte
+fi
+python3 - <<'P'
+p = "".join(f'''<draw:page draw:name="{n}"><draw:frame svg:x="3cm" svg:y="3cm" svg:width="18cm" svg:height="4cm"><draw:text-box><text:p>{n}</text:p></draw:text-box></draw:frame></draw:page>''' for n in ("Le jardin", "Les étapes", "Merci"))
+open("/tmp/Expo.fodp", "w").write(f'''<?xml version="1.0" encoding="UTF-8"?><office:document xmlns:office="urn:oasis:names:tc:opendocument:xmlns:office:1.0" xmlns:draw="urn:oasis:names:tc:opendocument:xmlns:drawing:1.0" xmlns:text="urn:oasis:names:tc:opendocument:xmlns:text:1.0" xmlns:svg="urn:oasis:names:tc:opendocument:xmlns:svg-compatible:1.0" office:version="1.3" office:mimetype="application/vnd.oasis.opendocument.presentation"><office:body><office:presentation>{p}</office:presentation></office:body></office:document>''')
+P
+"$bin" --headless --convert-to pptx --outdir /tmp /tmp/Expo.fodp > /dev/null 2>&1
+if [ "$2" = scenes ]; then
+defaults write com.apple.dock autohide -bool true; killall Dock
+open -a "$app" --env PLUME_ARBRE=1 --stderr /tmp/a1.log /tmp/Jardin.docx; sleep 12; taille
+va "Insertion"; va "Zone de texte"; /tmp/glisse 300 480 520 560; sleep 1; touches 'keystroke "Bonjour"'; sleep 1; photo s_zone; echappe; echappe
+va "Affichage"; va "Règle"; photo s_regle; va "Règle"; va "Plus"; photo s_affichage; echappe
+va "Accueil"; souris 260 300; va "Plus d'outils"; photo s_suite; echappe
+osascript -e 'tell application "System Events" to tell process "soffice" to click menu bar item "Outils" of menu bar 1' > /dev/null 2>&1 & sleep 2; photo s_outils; echappe; echappe
+quitte; open -a "$app" --env PLUME_ARBRE=1 --stderr /tmp/a2.log /tmp/Expo.pptx; sleep 12; taille; photo s_expo
+va "Animations"; va "Transitions"; sleep 1; photo s_transitions
+va "Diapositive"; va "Format"; sleep 1; photo s_format; echappe; va "Dupliquer"; va "Plus"; photo s_diapo_plus; echappe
+va "Insertion"; va "Zone de texte"; /tmp/glisse 400 480 620 540; sleep 1; touches 'keystroke "Bonjour"'; sleep 1; photo s_expo_zone; echappe
+va "Affichage"; va "Trieuse"; sleep 1; photo s_trieuse
+grep -ah "FAIT\|xception" /tmp/a1.log /tmp/a2.log | sed 's/^.*soffice\[[0-9:a-f]*\] //' | cut -c1-200; quitte
 fi
 "$bin" --headless --convert-to ods --outdir /tmp modeles/budget.ots > /dev/null 2>&1
 tout() { # tout nom ouverture…
@@ -37,4 +56,4 @@ tout() { # tout nom ouverture…
   photo "tout_$n"; echo "=== $n"; grep -a "TOUT\|xception\|Plume," /tmp/t.log | sed 's/^.*soffice\[[0-9:a-f]*\] //' | cut -c1-240; quitte; }
 [ "$2" != texte ] || tout texte /tmp/Jardin.docx
 [ "$2" != tableur ] || tout tableur /tmp/budget.ods
-[ "$2" != diapos ] || tout diapos --args --impress
+[ "$2" != diapos ] || tout diapos /tmp/Expo.pptx
