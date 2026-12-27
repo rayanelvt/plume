@@ -99,8 +99,12 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
 /// LibreOffice garde l'ancienne image (vide au début) tant que personne ne redemande la nouvelle.
 - (void)redessine:(const Prop &)p {
     if (!p.is()) return;
-    prends(p, "ReplacementGraphic"); prends(p, "Graphic");
-    try { uno::Reference<awt::XWindowPeer> w(cadre->getComponentWindow(), uno::UNO_QUERY); if (w.is()) w->invalidate(awt::InvalidateStyle::CHILDREN | awt::InvalidateStyle::NOERASE); } catch (const uno::Exception &) {}
+    // Avant le premier affichage, la demande ne sert à rien : on la refait juste après.
+    Prop q = p; auto f = ^{
+        prends(q, "ReplacementGraphic");
+        try { uno::Reference<awt::XWindowPeer> w(self->cadre->getComponentWindow(), uno::UNO_QUERY); if (w.is()) w->invalidate(awt::InvalidateStyle::CHILDREN | awt::InvalidateStyle::NOERASE); } catch (const uno::Exception &) {}
+    };
+    f(); for (double t : {0.15, 0.7}) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(t * NSEC_PER_SEC)), dispatch_get_main_queue(), f);
 }
 - (void)insereDiagramme:(NSString *)genre {
     try {
