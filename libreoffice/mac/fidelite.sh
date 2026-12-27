@@ -48,11 +48,21 @@ echo "couleurs de surlignage : $(unzip -p /tmp/Jardin.docx word/document.xml | g
 bouton() { osascript -e "tell application \"System Events\" to tell process \"soffice\" to click (first UI element of toolbar 1 of window 1 whose description is \"$1\")" > /tmp/b.log 2>&1 & sleep 2; cut -c1-200 /tmp/b.log; }
 bouton "Panneau de réglages"; souris 944 139; photo volet_page; bouton "Panneau de réglages"
 souris 998 91; touches 'keystroke "Personn"'; touches 'key code 36'; sleep 2; photo personnaliser; touches 'key code 53'; sleep 1
-touches 'keystroke "f" using {control down, command down}'; sleep 4; photo plein_ecran; touches 'keystroke "f" using {control down, command down}'; sleep 4; photo plein_ecran_fini; touches 'keystroke "f" using {control down, command down}'; sleep 3; touches 'key code 53'; sleep 3; photo plein_ecran_echap; bouton "Thème"; touches 'key code 53'; sleep 1; photo theme_echap
+touches 'keystroke "f" using {control down, command down}'; sleep 4; photo plein_ecran; touches 'keystroke "f" using {control down, command down}'; sleep 4; photo plein_ecran_fini; touches 'keystroke "f" using {control down, command down}'; sleep 3; touches 'key code 53'; sleep 3; photo plein_ecran_echap; bouton "Apparence"; touches 'key code 53'; sleep 1; photo theme_echap
+# « Mettre à jour selon la sélection » : le style lui-même doit changer dans le fichier Word.
+pkill -9 -x soffice; sleep 2; "$bin" --headless --convert-to docx --outdir /tmp /tmp/Jardin.fodt > /dev/null 2>&1
+open -a "$app" --stderr /tmp/plume.log /tmp/Jardin.docx; sleep 11; taille; bouton "Panneau de réglages"
+/tmp/glisse 124 194 325 194; sleep 1; touches 'keystroke "i" using command down'; sleep 1; /tmp/droit 800 240; sleep 1; photo style_menu; souris 640 276; photo style_maj; garde Word
+python3 - <<'P'
+import re, zipfile
+s = zipfile.ZipFile("/tmp/Jardin.docx").read("word/styles.xml").decode()
+t = next((b for b in re.findall(r"<w:style .*?</w:style>", s, re.S) if '<w:name w:val="Title"' in b), "")
+print("FIDÈLE" if re.search(r"<w:i( w:val=\"(true|1)\")?/>", t) else "ÉCHEC", "/tmp/Jardin.docx : le style mis à jour est enregistré")
+P
 # Une version d'avant laissait ses barres et son panneau : la mise à jour doit passer d'elle-même aux onglets.
 osascript -e 'tell application "Plume" to quit' 2>&1 | head -1; sleep 3; pkill -9 -x soffice; sleep 1
 defaults read app.plume.suite | grep onglets
-for m in text.TextDocument presentation.PresentationDocument; do defaults delete app.plume.suite "plume.onglets.com.sun.star.$m"; done
+for m in text.TextDocument presentation.PresentationDocument; do defaults delete app.plume.suite "plume.onglets2.com.sun.star.$m"; done
 open -a "$app" --stderr /tmp/plume.log /tmp/Jardin.docx; sleep 11; photo apres_maj
 "$bin" --impress & sleep 7; taille; photo diapos
 touches 'keystroke "p" using command down'; sleep 4; photo imprimer

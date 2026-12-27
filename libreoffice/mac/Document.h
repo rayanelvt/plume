@@ -504,6 +504,12 @@ static void ecoute(void) {
         k.allowsContextMenuPlugIns = NO;
         for (NSMenuItem *i in k.itemArray.copy) if ([i.identifier.lowercaseString containsString:@"autofill"] || [i.title isEqual:@"Remplir"] || [i.title isEqual:@"AutoFill"]) { NSInteger j = [k indexOfItem:i]; [k removeItem:i]; if (j > 0 && j == k.numberOfItems && [k itemAtIndex:j - 1].separatorItem) [k removeItemAtIndex:j - 1]; }
     }];
+    // macOS l'ajoute parfois après l'ouverture : on cache alors la ligne (la retirer pendant l'ajout ferait planter).
+    [NSNotificationCenter.defaultCenter addObserverForName:NSMenuDidAddItemNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+        NSMenu *k = n.object; NSInteger j = [n.userInfo[@"NSMenuItemIndex"] integerValue]; if (j < 0 || j >= k.numberOfItems || k.supermenu || [k.className hasPrefix:@"SalNS"] || [k.className containsString:@"Carte"]) return;
+        NSMenuItem *i = [k itemAtIndex:j]; if (![i.identifier.lowercaseString containsString:@"autofill"] && ![i.title isEqual:@"Remplir"] && ![i.title isEqual:@"AutoFill"]) return;
+        i.hidden = YES; if (j > 0 && [k itemAtIndex:j - 1].separatorItem) [k itemAtIndex:j - 1].hidden = YES;
+    }];
     static NSPoint debut;
     [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown | NSEventMaskLeftMouseUp | NSEventMaskKeyDown | NSEventMaskKeyUp | NSEventMaskScrollWheel handler:^NSEvent *(NSEvent *e) {
         if (e.type == NSEventTypeKeyDown && e.keyCode == 53) for (NSWindow *w in NSApp.windows) if (w.visible && [w.className containsString:@"Popover"]) {
