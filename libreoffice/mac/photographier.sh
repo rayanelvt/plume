@@ -42,3 +42,4 @@ for f in t["frames"][:22]: print(" ",j["usedImages"][f["imageIndex"]].get("name"
 P
 done
 exit 0
+# Version publiée : styles, plein écran et commandes raccourcies réparés.
