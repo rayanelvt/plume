@@ -4,9 +4,11 @@ ici=$PWD; tag=libreoffice-26.8.4.1-macfix1; depart=$(date +%s)
 sw_vers; xcodebuild -version; df -h / | tail -1; sysctl -n hw.ncpu
 export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
 brew install -q autoconf automake libtool ccache gperf bison flex pkgconf nasm make gettext ninja coreutils 2>&1 | tail -3
-brew unlink pkgconf >/dev/null 2>&1 || true # LibreOffice refuse celui de Homebrew et apporte le sien
 brew unlink meson >/dev/null 2>&1 || true # sans lui, LibreOffice prend sa propre copie, qui marche avec son Python
 export PATH="$(brew --prefix)/opt/make/libexec/gnubin:$(brew --prefix)/opt/bison/bin:$(brew --prefix)/opt/flex/bin:$(brew --prefix)/opt/gettext/bin:$PATH"
+# pkgconf est obligatoire, mais sans les bibliothèques de Homebrew : elles se mêleraient à celles de l'iPad.
+mkdir -p outils vide; printf '#!/bin/sh\nexport PKG_CONFIG_LIBDIR=%s/vide\nexec %s "$@"\n' "$ici" "$(brew --prefix)/bin/pkgconf" > outils/pkgconf; chmod +x outils/pkgconf; cp outils/pkgconf outils/pkg-config
+export PATH="$ici/outils:$PATH"; pkgconf --version
 mkdir -p tarballs cc; ccache -M 4G >/dev/null; ccache -o compression_level=5; ccache -z >/dev/null
 [ -d coeur ] || git clone -q --depth 1 -b $tag https://github.com/LibreOffice/core.git coeur
 cd coeur; git submodule update --init --depth 1 dictionaries translations
@@ -14,7 +16,7 @@ cd coeur; git submodule update --init --depth 1 dictionaries translations
 tail -5 "$ici/config.txt"
 # On s'arrête avant la limite de six heures pour garder ce qui est fait.
 reste=$((315 * 60 - $(date +%s) + depart)); code=0
-gtimeout $reste make build-nocheck > "$ici/make.txt" 2>&1 || code=$?
+gtimeout $reste make -k build > "$ici/make.txt" 2>&1 || code=$?
 ccache -s | head -12; df -h / | tail -1; grep -c '^\[build' "$ici/make.txt" || true
 if [ $code = 124 ]; then echo "fini=non" >> $GITHUB_OUTPUT; tail -3 "$ici/make.txt"; exit 0; fi
 if [ $code != 0 ]; then grep -n -B12 'error:\|\*\*\* \|Error ' "$ici/make.txt" | tail -120; tail -30 "$ici/make.txt"; exit 1; fi
