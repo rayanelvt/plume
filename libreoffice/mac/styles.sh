@@ -19,6 +19,6 @@ touches 'keystroke "f" using command down'; sleep 1; touches 'keystroke "jardin"
 vert; photo vert; /tmp/glisse 700 91 700 91; sleep 1; va "Insertion"; photo vert_rangee; bouton "Apparence"; photo vert_theme; echappe
 touches 'keystroke "f" using {control down, command down}'; sleep 4; photo vert_fini
 grep -i "plume" /tmp/a1.log | grep -v ARBRE | tail -24 | cut -c1-500; grep "Terminating\|reason" /tmp/a1.log
-python3 -c 1; bash mac/diag.sh
+. mac/diag.sh
 "$bin" --calc & sleep 7; taille; va "Données"; va "Plus"; photo tableur
 "$bin" --impress & sleep 7; taille; va "Diapositive"; va "Thème"; photo presentation
