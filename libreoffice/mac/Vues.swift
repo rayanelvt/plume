@@ -173,7 +173,6 @@ struct Feutre: View {
     @State private var forme = 0
     @State private var epaisseur = 1
     @State private var couleur = 0xFFE66D
-    @State private var teinte = 0.14
     @State private var enMain = Pont.enMain
     @Environment(\.dismiss) private var ferme
     private var code: Int { (couleur & 0xFCFCF0) | 0x010200 | (forme * 3 + epaisseur) }
@@ -201,19 +200,16 @@ struct Feutre: View {
             .pickerStyle(.segmented).labelsHidden()
             HStack(spacing: 0) {
                 ForEach(Self.couleurs, id: \.1) { nom, k in
-                    Button { couleur = k; applique() } label: {
+                    Button { couleur = k; Recentes.ajoute(k, "feutre"); applique() } label: {
                         Circle().fill(teint(k)).overlay(Circle().strokeBorder(.primary.opacity(0.12))).frame(width: 22, height: 22).padding(3)
                             .overlay(Circle().strokeBorder(ambiance.theme.accent, lineWidth: 2).opacity(couleur & 0xFCFCF0 == k & 0xFCFCF0 ? 1 : 0))
                     }
                     .buttonStyle(Souple()).help(nom).accessibilityLabel(nom).frame(maxWidth: .infinity)
                 }
             }
-            HStack(spacing: 10) {
-                Text("Autre teinte").font(.system(size: 12)).foregroundStyle(.secondary)
-                Slider(value: $teinte, in: 0...1) { bouge in if !bouge { applique() } }
-                    .onChange(of: teinte) { couleur = Self.pastel(teinte) }
-                Circle().fill(teint(couleur)).overlay(Circle().strokeBorder(.primary.opacity(0.12))).frame(width: 20, height: 20)
-            }
+            RangeeRecentes("feutre", choisie: couleur) { couleur = $0; applique() }
+            Grille(doux: true, choisie: couleur) { couleur = $0; Recentes.ajoute($0, "feutre"); applique() }
+            Libre(depart: couleur) { couleur = $0; Recentes.ajoute($0, "feutre"); applique() }
             Divider()
             Toggle(isOn: Binding(get: { enMain }, set: { enMain = $0; Pont.feutre = Int32(code); Pont.enMain = $0; if $0 { ferme() } })) {
                 VStack(alignment: .leading, spacing: 1) {
@@ -230,16 +226,12 @@ struct Feutre: View {
         .onAppear {
             let k = Int(Pont.feutre), c = k & 15
             forme = min(c / 3, 4); epaisseur = c % 3
-            couleur = Self.couleurs.first { $0.1 & 0xFCFCF0 == k & 0xFCFCF0 }?.1 ?? k
+            couleur = Self.couleurs.first { $0.1 & 0xFCFCF0 == k & 0xFCFCF0 }?.1 ?? Recentes.lis(UserDefaults.standard.string(forKey: Recentes.cle("feutre")) ?? "").first { $0 & 0xFCFCF0 == k & 0xFCFCF0 } ?? k
         }
     }
     /// Le choix sert tout de suite s'il y a du texte sélectionné, et reste pour la suite.
     private func applique() { Pont.feutre = Int32(code); _ = Pont.surligne(Int32(code)) }
     private func teint(_ k: Int) -> Color { Color(.sRGB, red: Double(k >> 16 & 255) / 255, green: Double(k >> 8 & 255) / 255, blue: Double(k & 255) / 255) }
-    private static func pastel(_ t: Double) -> Int {
-        let c = NSColor(colorSpace: .sRGB, hue: t, saturation: 0.34, brightness: 1, alpha: 1)
-        return Int(c.redComponent * 255) << 16 | Int(c.greenComponent * 255) << 8 | Int(c.blueComponent * 255)
-    }
 }
 
 private struct Trait: Shape {

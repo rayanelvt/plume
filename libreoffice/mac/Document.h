@@ -3,7 +3,17 @@
 #include <com/sun/star/awt/FontSlant.hpp>
 #include <com/sun/star/awt/PosSize.hpp>
 #include <com/sun/star/awt/XDevice.hpp>
+#include <com/sun/star/beans/XPropertyState.hpp>
+#include <com/sun/star/container/XEnumerationAccess.hpp>
+#include <com/sun/star/container/XNameContainer.hpp>
 #include <com/sun/star/container/XNameReplace.hpp>
+#include <com/sun/star/document/XUndoManagerSupplier.hpp>
+#include <com/sun/star/lang/XMultiServiceFactory.hpp>
+#include <com/sun/star/style/ParagraphAdjust.hpp>
+#include <com/sun/star/text/XParagraphCursor.hpp>
+#include <com/sun/star/text/XTextDocument.hpp>
+#include <com/sun/star/util/XSearchable.hpp>
+#include <com/sun/star/view/XSelectionSupplier.hpp>
 #include <com/sun/star/drawing/XShape.hpp>
 #include <com/sun/star/frame/status/FontHeight.hpp>
 #include <com/sun/star/frame/status/Template.hpp>
@@ -73,6 +83,18 @@ struct Place : ui::XDockingAreaAcceptor {
     }
 };
 
+using Allure = std::vector<std::pair<OUString, uno::Any>>;
+static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSString *, id> *a);
+@interface Fenetre (Styles)
+- (BOOL)differe:(NSString *)i;
+@end
+@interface Fenetre (Acces)
+- (uno::Reference<container::XNameAccess>)famille:(const char *)n;
+- (uno::Reference<beans::XPropertySet>)page;
+- (uno::Reference<beans::XPropertySet>)vue;
+- (uno::Reference<beans::XPropertySet>)curseur;
+- (uno::Reference<frame::XLayoutManager>)rangement;
+@end
 @implementation Fenetre (Document)
 - (uno::Reference<frame::XLayoutManager>)rangement {
     uno::Reference<beans::XPropertySet> p(cadre, uno::UNO_QUERY); uno::Reference<frame::XLayoutManager> l;
@@ -150,6 +172,8 @@ struct Place : ui::XDockingAreaAcceptor {
     return r;
 }
 - (void)lance:(NSString *)cmd avec:(NSDictionary<NSString *, id> *)a {
+    if ([cmd isEqual:@"FullScreen"]) return [self plein];
+    if ([cmd isEqual:@"SearchDialog"] && !a.count) return [self cherche:nil];
     dispatch_async(dispatch_get_main_queue(), ^{
         try {
             uno::Sequence<beans::PropertyValue> p(a.count); int i = 0;
@@ -204,6 +228,7 @@ struct Place : ui::XDockingAreaAcceptor {
             if (!genre.length) try { uno::Reference<uno::XInterface> x; if ((c->getPropertyValue(OUString("TextTable")) >>= x) && x.is()) genre = @"tableau"; } catch (const uno::Exception &) {}
             lit(c, @"", {"ParaTopMargin", "ParaBottomMargin", "ParaLeftMargin", "ParaRightMargin", "ParaFirstLineIndent", "ParaStyleName"});
             try { style::LineSpacing z; if ((c->getPropertyValue(OUString("ParaLineSpacing")) >>= z) && z.Mode == style::LineSpacingMode::PROP) r[@"interligne"] = @(z.Height / 100.0); } catch (const uno::Exception &) {}
+            if (!genre.length || [genre isEqual:@"tableau"]) r[@"differe"] = @([self differe:r[@"ParaStyleName"]]);
             if (auto p = self.page; p.is()) {
                 lit(p, @"page.", {"Width", "Height", "IsLandscape", "LeftMargin", "RightMargin", "TopMargin", "BottomMargin", "HeaderIsOn", "FooterIsOn"});
                 uno::Reference<text::XTextColumns> q; if ((p->getPropertyValue(OUString("TextColumns")) >>= q) && q.is()) r[@"page.colonnes"] = @(std::max<int>(1, q->getColumnCount()));
@@ -230,23 +255,195 @@ struct Place : ui::XDockingAreaAcceptor {
     } catch (const uno::Exception &e) { NSLog(@"Plume, styles : %@", versNS(e.Message)); }
     return r;
 }
+@end
+static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSString *, id> *a) {
+    for (NSString *k in [a.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
+        if ([k isEqual:@"interligne"]) { style::LineSpacing z; z.Mode = style::LineSpacingMode::PROP; z.Height = sal_Int16(lround([a[k] doubleValue] * 100)); p->setPropertyValue(OUString("ParaLineSpacing"), uno::Any(z)); continue; }
+        if ([k isEqual:@"colonnes"]) {
+            uno::Reference<text::XTextColumns> q; p->getPropertyValue(OUString("TextColumns")) >>= q;
+            if (!q.is()) continue;
+            q->setColumnCount([a[k] shortValue]);
+            uno::Reference<beans::XPropertySet> e(q, uno::UNO_QUERY); if (e.is()) try { e->setPropertyValue(OUString("AutomaticDistance"), uno::Any(sal_Int32(800))); } catch (const uno::Exception &) {}
+            p->setPropertyValue(OUString("TextColumns"), uno::Any(q)); continue;
+        }
+        if ([k isEqual:@"italique"]) { p->setPropertyValue(OUString("CharPosture"), uno::Any([a[k] boolValue] ? awt::FontSlant_ITALIC : awt::FontSlant_NONE)); continue; }
+        NSString *n; uno::Any v = versAny(k, a[k], &n); p->setPropertyValue(versUno(n), v);
+    }
+}
+
+/// Ce qu'un style de paragraphe reprend d'un texte.
+static const std::initializer_list<const char *> allure = {"CharFontName", "CharFontStyleName", "CharFontFamily", "CharFontPitch", "CharFontCharSet", "CharHeight", "CharWeight", "CharPosture", "CharUnderline", "CharUnderlineColor", "CharUnderlineHasColor", "CharStrikeout", "CharColor", "CharCaseMap", "CharKerning", "CharScaleWidth", "CharShadowed", "CharContoured",
+    "ParaAdjust", "ParaLineSpacing", "ParaTopMargin", "ParaBottomMargin", "ParaLeftMargin", "ParaRightMargin", "ParaFirstLineIndent", "ParaKeepTogether", "ParaContextMargin", "ParaBackColor"};
+/// Plusieurs changements, un seul « Annuler ».
+static void ensemble(const uno::Reference<frame::XModel> &m, NSString *titre, void (^f)(void)) {
+    uno::Reference<document::XUndoManagerSupplier> s(m, uno::UNO_QUERY); auto u = s.is() ? s->getUndoManager() : uno::Reference<document::XUndoManager>();
+    if (u.is()) u->enterUndoContext(versUno(titre));
+    try { f(); } catch (const uno::Exception &e) { NSLog(@"Plume, %@ : %@", titre, versNS(e.Message)); }
+    if (u.is()) try { u->leaveUndoContext(); } catch (const uno::Exception &) {}
+}
+
+@implementation Fenetre (Styles)
+- (uno::Reference<frame::XModel>)modele { auto k = cadre->getController(); return k.is() ? k->getModel() : uno::Reference<frame::XModel>(); }
+- (std::vector<uno::Reference<text::XTextRange>>)choix {
+    std::vector<uno::Reference<text::XTextRange>> r; auto m = self.modele;
+    uno::Reference<container::XIndexAccess> l(m.is() ? m->getCurrentSelection() : uno::Reference<uno::XInterface>(), uno::UNO_QUERY);
+    if (l.is()) for (sal_Int32 i = 0; i < l->getCount(); i++) { uno::Reference<text::XTextRange> t; l->getByIndex(i) >>= t; if (t.is() && t->getText().is()) r.push_back(t); }
+    return r;
+}
+/// L'allure du premier caractère choisi, ou de là où l'on écrit. « direct » : seulement ce qui s'écarte du style.
+- (Allure)allureDe:(const uno::Reference<text::XTextRange> &)t direct:(BOOL)direct {
+    Allure r;
+    auto c = t->getText()->createTextCursorByRange(t);
+    if (!c->isCollapsed()) { c->collapseToStart(); c->goRight(1, true); }
+    uno::Reference<beans::XPropertySet> p(c, uno::UNO_QUERY); uno::Reference<beans::XPropertyState> e(c, uno::UNO_QUERY);
+    for (const char *n : allure) try {
+        OUString o = OUString::createFromAscii(n);
+        if (direct && e.is() && e->getPropertyState(o) != beans::PropertyState_DIRECT_VALUE) continue;
+        uno::Any v = p->getPropertyValue(o); if (v.hasValue()) r.push_back({o, v});
+    } catch (const uno::Exception &) {}
+    return r;
+}
+- (uno::Reference<beans::XPropertySet>)style:(NSString *)i {
+    uno::Reference<beans::XPropertySet> r; auto f = [self famille:"ParagraphStyles"];
+    if (f.is() && f->hasByName(versUno(i))) f->getByName(versUno(i)) >>= r;
+    return r;
+}
+/// Le texte choisi a-t-il été modifié à la main par rapport à son style ?
+- (BOOL)differe:(NSString *)i {
+    if (!i.length) return NO;
+    try {
+        auto l = self.choix; auto s = [self style:i];
+        if (l.empty() || !s.is()) return NO;
+        for (auto &x : [self allureDe:l[0] direct:YES]) if (s->getPropertyValue(x.first) != x.second) return YES;
+    } catch (const uno::Exception &) {}
+    return NO;
+}
+/// Le style prend l'allure du texte choisi, puis ce texte suit de nouveau son style.
+- (void)copie:(const Allure &)a dans:(NSString *)i {
+    auto s = [self style:i];
+    if (!s.is()) return;
+    for (auto &x : a) try { if (s->getPropertyValue(x.first) != x.second) s->setPropertyValue(x.first, x.second); } catch (const uno::Exception &) {}
+    for (auto &t : self.choix) {
+        auto c = t->getText()->createTextCursorByRange(t);
+        if (c->isCollapsed()) { uno::Reference<text::XParagraphCursor> q(c, uno::UNO_QUERY); if (q.is()) { q->gotoStartOfParagraph(false); q->gotoEndOfParagraph(true); } }
+        uno::Reference<beans::XPropertySet> p(c, uno::UNO_QUERY); uno::Reference<beans::XPropertyState> e(c, uno::UNO_QUERY);
+        p->setPropertyValue(OUString("ParaStyleName"), uno::Any(versUno(i)));
+        if (e.is()) for (const char *n : allure) try { e->setPropertyToDefault(OUString::createFromAscii(n)); } catch (const uno::Exception &) {}
+    }
+}
+- (void)majStyle:(NSString *)i {
+    try {
+        auto l = self.choix; if (l.empty()) return NSBeep();
+        Allure a = [self allureDe:l[0] direct:NO];
+        ensemble(self.modele, @"Mettre à jour le style", ^{ [self copie:a dans:i]; });
+    } catch (const uno::Exception &e) { NSLog(@"Plume, style : %@", versNS(e.Message)); }
+    [self bientot];
+}
+- (NSString *)creeStyle:(NSString *)nom {
+    __block NSString *fait = nil;
+    try {
+        auto l = self.choix; auto m = self.modele; auto f = [self famille:"ParagraphStyles"];
+        uno::Reference<container::XNameContainer> c(f, uno::UNO_QUERY); uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY);
+        if (l.empty() || !c.is() || !u.is()) return nil;
+        NSString *n = nom; for (int k = 2; c->hasByName(versUno(n)); k++) n = [NSString stringWithFormat:@"%@ %d", nom, k];
+        Allure a = [self allureDe:l[0] direct:NO];
+        ensemble(m, @"Nouveau style", ^{
+            uno::Reference<style::XStyle> s(u->createInstance(OUString("com.sun.star.style.ParagraphStyle")), uno::UNO_QUERY);
+            c->insertByName(versUno(n), uno::Any(s));
+            if (s.is()) s->setParentStyle(OUString("Standard"));
+            [self copie:a dans:n]; fait = n;
+        });
+    } catch (const uno::Exception &e) { NSLog(@"Plume, nouveau style : %@", versNS(e.Message)); }
+    [self bientot];
+    return fait;
+}
+- (NSDictionary *)litStyle:(NSString *)i {
+    NSMutableDictionary *r = [NSMutableDictionary new];
+    try {
+        auto p = [self style:i]; if (!p.is()) return r;
+        for (const char *n : {"CharFontName", "CharHeight", "CharWeight", "CharUnderline", "CharColor", "ParaTopMargin", "ParaBottomMargin", "ParaLeftMargin", "ParaFirstLineIndent"}) try { if (id o = versObjet(p->getPropertyValue(OUString::createFromAscii(n)))) r[@(n)] = o; } catch (const uno::Exception &) {}
+        awt::FontSlant o = awt::FontSlant_NONE; p->getPropertyValue(OUString("CharPosture")) >>= o; r[@"italique"] = @(o != awt::FontSlant_NONE);
+        uno::Any j = p->getPropertyValue(OUString("ParaAdjust")); style::ParagraphAdjust q; sal_Int16 h = 0; if (j >>= q) h = sal_Int16(q); else j >>= h; r[@"ParaAdjust"] = @(h);
+        style::LineSpacing z; r[@"interligne"] = @1; if ((p->getPropertyValue(OUString("ParaLineSpacing")) >>= z) && z.Mode == style::LineSpacingMode::PROP) r[@"interligne"] = @(z.Height / 100.0);
+    } catch (const uno::Exception &) {}
+    return r;
+}
+- (void)regleStyle:(NSString *)i avec:(NSDictionary<NSString *, id> *)a {
+    auto p = [self style:i]; if (p.is()) ensemble(self.modele, @"Modifier le style", ^{ regle(p, a); });
+    [self bientot];
+}
+- (void)renommeStyle:(NSString *)i en:(NSString *)n {
+    try { uno::Reference<container::XNamed> p([self style:i], uno::UNO_QUERY); auto f = [self famille:"ParagraphStyles"]; if (p.is() && f.is() && !f->hasByName(versUno(n))) p->setName(versUno(n)); else NSBeep(); } catch (const uno::Exception &) { NSBeep(); }
+    [self bientot];
+}
+- (void)supprimeStyle:(NSString *)i {
+    try { uno::Reference<container::XNameContainer> c([self famille:"ParagraphStyles"], uno::UNO_QUERY); if (c.is()) c->removeByName(versUno(i)); } catch (const uno::Exception &) { NSBeep(); }
+    [self bientot];
+}
+- (uno::Reference<container::XIndexAccess>)trouve:(NSString *)t regles:(NSArray<NSString *> *)oui {
+    uno::Reference<util::XSearchable> s(self.modele, uno::UNO_QUERY); if (!s.is() || !t.length) return {};
+    auto d = s->createSearchDescriptor(); d->setSearchString(versUno(t));
+    for (NSString *n in oui) d->setPropertyValue(versUno(n), uno::Any(true));
+    return s->findAll(d);
+}
+- (void)choisisStyle:(NSString *)i {
+    try { auto l = [self trouve:i regles:@[@"SearchStyles"]]; uno::Reference<view::XSelectionSupplier> k(cadre->getController(), uno::UNO_QUERY); if (l.is() && l->getCount() && k.is()) k->select(uno::Any(l)); else NSBeep(); } catch (const uno::Exception &) { NSBeep(); }
+    [self bientot];
+}
+- (int)compte:(NSString *)t casse:(BOOL)c mot:(BOOL)m {
+    if (![self.module hasSuffix:@"TextDocument"]) return -1;
+    NSMutableArray *l = [NSMutableArray new]; if (c) [l addObject:@"SearchCaseSensitive"]; if (m) [l addObject:@"SearchWords"];
+    try { auto r = [self trouve:t regles:l]; return r.is() ? r->getCount() : 0; } catch (const uno::Exception &) { return -1; }
+}
+/// Les titres, dans l'ordre du document.
+- (std::vector<std::pair<int, uno::Reference<text::XTextRange>>>)titres {
+    std::vector<std::pair<int, uno::Reference<text::XTextRange>>> r;
+    uno::Reference<text::XTextDocument> d(self.modele, uno::UNO_QUERY); uno::Reference<container::XEnumerationAccess> a(d.is() ? d->getText() : uno::Reference<text::XText>(), uno::UNO_QUERY);
+    if (!a.is()) return r;
+    for (auto e = a->createEnumeration(); e->hasMoreElements();) try {
+        uno::Any v = e->nextElement(); uno::Reference<text::XTextRange> t; uno::Reference<beans::XPropertySet> p; v >>= t; v >>= p;
+        if (!t.is() || !p.is()) continue;
+        sal_Int16 n = 0; OUString s; p->getPropertyValue(OUString("OutlineLevel")) >>= n; p->getPropertyValue(OUString("ParaStyleName")) >>= s;
+        if (s == "Title") n = 1;
+        if (n > 0 && !t->getString().isEmpty()) r.push_back({n, t});
+    } catch (const uno::Exception &) {}
+    return r;
+}
+- (NSArray<NSDictionary *> *)planDuTexte {
+    NSMutableArray *r = [NSMutableArray new];
+    try { for (auto &x : self.titres) [r addObject:@{@"niveau": @(x.first), @"titre": versNS(x.second->getString())}]; } catch (const uno::Exception &) {}
+    return r;
+}
+- (void)vaAuTitre:(NSInteger)i {
+    try { auto l = self.titres; uno::Reference<text::XTextViewCursorSupplier> s(cadre->getController(), uno::UNO_QUERY); if (s.is() && i < NSInteger(l.size())) s->getViewCursor()->gotoRange(l[i].second->getStart(), false); } catch (const uno::Exception &) {}
+    [self bientot];
+}
+/// Toutes les commandes que ce module connaît, avec leur nom.
+- (NSArray<NSArray<NSString *> *> *)commandes {
+    static NSMutableDictionary *su = [NSMutableDictionary new];
+    if (su[self.module]) return su[self.module];
+    NSMutableArray *r = [NSMutableArray new];
+    try {
+        auto d = service<container::XNameAccess>("com.sun.star.frame.UICommandDescription"); uno::Reference<container::XNameAccess> m;
+        if (d.is()) d->getByName(versUno(self.module)) >>= m;
+        if (m.is()) for (auto &n : m->getElementNames()) {
+            NSString *c = versNS(n); if (![c hasPrefix:@".uno:"] || [c containsString:@"?"]) continue;
+            c = [c substringFromIndex:5]; NSString *nom = [self nomDe:c];
+            if (nom.length > 1 && ![nom isEqual:c] && ![nom containsString:@"$"] && ![nom containsString:@"%"]) [r addObject:@[c, nom]];
+        }
+    } catch (const uno::Exception &) {}
+    return su[self.module] = r;
+}
+@end
+
+@implementation Fenetre (Document2)
 /// « texte » (la sélection), « page » (son style de page) ou « vue ». interligne et colonnes ont leur propre forme.
 - (void)pose:(NSDictionary<NSString *, id> *)a sur:(NSString *)quoi {
     dispatch_async(dispatch_get_main_queue(), ^{
         try {
             auto p = [quoi isEqual:@"page"] ? self.page : [quoi isEqual:@"vue"] ? self.vue : self.curseur;
             if (!p.is()) return;
-            for (NSString *k in [a.allKeys sortedArrayUsingSelector:@selector(compare:)]) {
-                if ([k isEqual:@"interligne"]) { style::LineSpacing z; z.Mode = style::LineSpacingMode::PROP; z.Height = sal_Int16(lround([a[k] doubleValue] * 100)); p->setPropertyValue(OUString("ParaLineSpacing"), uno::Any(z)); continue; }
-                if ([k isEqual:@"colonnes"]) {
-                    uno::Reference<text::XTextColumns> q; p->getPropertyValue(OUString("TextColumns")) >>= q;
-                    if (!q.is()) continue;
-                    q->setColumnCount([a[k] shortValue]);
-                    uno::Reference<beans::XPropertySet> e(q, uno::UNO_QUERY); if (e.is()) try { e->setPropertyValue(OUString("AutomaticDistance"), uno::Any(sal_Int32(800))); } catch (const uno::Exception &) {}
-                    p->setPropertyValue(OUString("TextColumns"), uno::Any(q)); continue;
-                }
-                NSString *n; uno::Any v = versAny(k, a[k], &n); p->setPropertyValue(versUno(n), v);
-            }
+            regle(p, a);
         } catch (const uno::Exception &e) { NSLog(@"Plume, %@ : %@", a, versNS(e.Message)); }
         [self bientot];
     });
@@ -263,8 +460,6 @@ struct Place : ui::XDockingAreaAcceptor {
 - (void)relit {
     if (!self.ruban || !self.fenetre.visible) return;
     [self.ruban actualise];
-    // Plein écran : pas de petite fenêtre flottante, on en sort par Affichage › Plein écran ou son raccourci.
-    try { auto l = self.rangement; OUString r = versUno(@"private:resource/toolbar/fullscreenbar"); if (l.is() && l->isElementVisible(r)) l->hideElement(r); } catch (const uno::Exception &) {}
 }
 
 /// Du texte vient d'être choisi à la souris : les gestes les plus utiles apparaissent juste au-dessus, comme dans Word.
@@ -294,14 +489,12 @@ static void ecoute(void) {
         }
         Fenetre *x = [suivies objectForKey:e.window];
         if (!x.ruban) return e;
-        // Plein écran : le même raccourci pour entrer et sortir, et Échap pour sortir.
+        // Plein écran : le même raccourci pour entrer et sortir, et Échap pour sortir. ⌘F : notre recherche.
         if (e.type == NSEventTypeKeyDown && !x.oreille) {
             NSEventModifierFlags m = e.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagShift | NSEventModifierFlagOption);
-            BOOL plein = etat(x->cadre, @".uno:FullScreen").coche;
-            if ((m == (NSEventModifierFlagCommand | NSEventModifierFlagControl) && [e.charactersIgnoringModifiers.lowercaseString isEqual:@"f"]) || (plein && !m && e.keyCode == 53)) {
-                dispatch_async(dispatch_get_main_queue(), ^{ envoie(x->cadre, @".uno:FullScreen"); });
-                return nil;
-            }
+            BOOL f = [e.charactersIgnoringModifiers.lowercaseString isEqual:@"f"];
+            if ((f && m == (NSEventModifierFlagCommand | NSEventModifierFlagControl)) || (!m && e.keyCode == 53 && [x.module hasSuffix:@"TextDocument"] && ![x.situation[@"genre"] length] && (x.fenetre.styleMask & NSWindowStyleMaskFullScreen))) { dispatch_async(dispatch_get_main_queue(), ^{ [x plein]; }); return nil; }
+            if (f && m == NSEventModifierFlagCommand) { dispatch_async(dispatch_get_main_queue(), ^{ [x cherche:nil]; }); return nil; }
         }
         if (e.type == NSEventTypeLeftMouseDown) debut = e.locationInWindow;
         if (e.type != NSEventTypeLeftMouseUp && e.type != NSEventTypeKeyUp) { [x rangeGestes]; return e; }

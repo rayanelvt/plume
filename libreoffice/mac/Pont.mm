@@ -274,6 +274,7 @@ static void garde(void) {
 @interface PlumeRuban : NSObject
 - (instancetype)initWithDoc:(id<Doc>)d;
 - (NSView *)onglets; - (NSView *)ruban; - (NSView *)volet; - (NSView *)pied; - (NSView *)gestes;
+- (NSViewController *)recherche;
 - (void)actualise; - (void)bascule;
 + (BOOL)connait:(NSString *)module;
 @end
@@ -340,7 +341,7 @@ static NSMapTable<NSWindow *, Fenetre *> *suivies;
 @implementation Fenetre
 - (NSArray<NSToolbarItemIdentifier> *)elements {
     if ([self.module hasSuffix:@"StartModule"]) return @[NSToolbarFlexibleSpaceItemIdentifier, @"theme"];
-    if (self.ruban) return @[NSToolbarFlexibleSpaceItemIdentifier, @"onglets", NSToolbarFlexibleSpaceItemIdentifier, @"annuler", @"retablir", NSToolbarSpaceItemIdentifier, @"theme", @"panneau"];
+    if (self.ruban) return @[NSToolbarFlexibleSpaceItemIdentifier, @"onglets", NSToolbarFlexibleSpaceItemIdentifier, @"annuler", @"retablir", NSToolbarSpaceItemIdentifier, @"chercher", @"theme", @"panneau"];
     return @[NSToolbarFlexibleSpaceItemIdentifier, @"annuler", @"retablir", NSToolbarSpaceItemIdentifier, @"theme", @"panneau"];
 }
 - (NSArray<NSToolbarItemIdentifier> *)toolbarDefaultItemIdentifiers:(NSToolbar *)t { return self.elements; }
@@ -356,11 +357,11 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
         x.view = self.ruban.onglets; x.label = @"Onglets"; x.visibilityPriority = NSToolbarItemVisibilityPriorityHigh;
         return x;
     }
-    NSArray<NSString *> *d = @{@"theme": @[@"Thème", @"paintpalette"], @"panneau": @[@"Panneau de réglages", @"sidebar.right"],
+    NSArray<NSString *> *d = @{@"theme": @[@"Thème", @"paintpalette"], @"chercher": @[@"Rechercher", @"magnifyingglass"], @"panneau": @[@"Panneau de réglages", @"sidebar.right"],
         @"annuler": @[@"Annuler", @"arrow.uturn.backward", @".uno:Undo"], @"retablir": @[@"Rétablir", @"arrow.uturn.forward", @".uno:Redo"]}[i];
     if (!d) return nil;
     NSToolbarItem *x = [[NSToolbarItem alloc] initWithItemIdentifier:i];
-    x.target = self; x.action = [i isEqual:@"theme"] ? @selector(palette:) : d.count > 2 ? @selector(geste:) : @selector(panneau:);
+    x.target = self; x.action = [i isEqual:@"theme"] ? @selector(palette:) : [i isEqual:@"chercher"] ? @selector(cherche:) : d.count > 2 ? @selector(geste:) : @selector(panneau:);
     x.label = x.toolTip = d[0];
     x.image = symbole(d[1], x.label);
     x.bordered = YES;
@@ -430,6 +431,23 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
 - (void)palette:(NSToolbarItem *)x {
     if (self.bulle.shown) return [self.bulle close];
     [self montre:[NSClassFromString(@"PlumeVues") palette] sous:@"theme"];
+}
+- (void)fermeBulle { [self.bulle close]; }
+- (void)cherche:(id)x {
+    if (!self.ruban) return envoie(cadre, @".uno:SearchDialog");
+    if (self.bulle.shown) return [self.bulle close];
+    [self montre:self.ruban.recherche sous:@"chercher"];
+}
+/// Un seul plein écran, celui du Mac : celui de LibreOffice est échangé contre lui.
+- (void)plein {
+    BOOL ancien = etat(cadre, @".uno:FullScreen").coche;
+    if (ancien) envoie(cadre, @".uno:FullScreen");
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, ancien ? NSEC_PER_SEC / 2 : 0), dispatch_get_main_queue(), ^{ [self.fenetre toggleFullScreen:nil]; });
+}
+- (void)taille:(NSNotification *)n {
+    static BOOL encours = NO;
+    if (encours || !self.ruban || self.fenetre.inLiveResize || !etat(cadre, @".uno:FullScreen").coche) return;
+    encours = YES; dispatch_async(dispatch_get_main_queue(), ^{ [self plein]; }); dispatch_after(dispatch_time(DISPATCH_TIME_NOW, 3 * NSEC_PER_SEC), dispatch_get_main_queue(), ^{ encours = NO; });
 }
 
 - (void)change:(NSString *)module {
@@ -515,13 +533,17 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
     self.degrade.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
     self.degrade.needsDisplay = YES;
     if (self.outils) {
-        self.outils.frame = NSMakeRect(0, r.size.height - h, r.size.width, 44);
-        self.outils.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
-        NSView *cadreVue = f.contentView.superview;
-        if (cadreVue.subviews.lastObject != self.outils) [cadreVue addSubview:self.outils positioned:NSWindowAbove relativeTo:nil];
-        for (NSNotificationName n in @[NSWindowDidEnterFullScreenNotification, NSWindowDidExitFullScreenNotification]) {
+        // En plein écran, macOS met la barre dans une fenêtre à part, posée devant : la rangée la suit.
+        NSView *boite = self.rangee.view, *hote = f.contentView.superview;
+        BOOL ailleurs = (f.styleMask & NSWindowStyleMaskFullScreen) && boite.window && boite.window != f;
+        if (ailleurs) hote = boite;
+        self.outils.frame = ailleurs ? boite.bounds : NSMakeRect(0, r.size.height - h, r.size.width, 44);
+        self.outils.autoresizingMask = NSViewWidthSizable | (ailleurs ? NSViewHeightSizable : NSViewMinYMargin);
+        if (hote.subviews.lastObject != self.outils) [hote addSubview:self.outils positioned:NSWindowAbove relativeTo:nil];
+        if (getenv("PLUME_ARBRE")) NSLog(@"Plume, rangée : plein %d, ailleurs %d, %@ dans %@, boîte %@ dans %@", !!(f.styleMask & NSWindowStyleMaskFullScreen), ailleurs, NSStringFromRect(self.outils.frame), self.outils.window.className, NSStringFromRect([boite convertRect:boite.bounds toView:nil]), boite.window.className);
+        for (NSNotificationName n in @[NSWindowDidEnterFullScreenNotification, NSWindowDidExitFullScreenNotification, NSWindowDidResizeNotification]) {
             [NSNotificationCenter.defaultCenter removeObserver:self name:n object:f];
-            [NSNotificationCenter.defaultCenter addObserver:self selector:@selector(place) name:n object:f];
+            [NSNotificationCenter.defaultCenter addObserver:self selector:n == NSWindowDidResizeNotification ? @selector(taille:) : @selector(place) name:n object:f];
         }
     }
     f.backgroundColor = NSColor.windowBackgroundColor;

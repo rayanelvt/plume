@@ -15,6 +15,22 @@ NS_ASSUME_NONNULL_BEGIN
 @property (readonly) NSArray<NSDictionary<NSString *, id> *> *styles;
 - (void)pose:(NSDictionary<NSString *, id> *)a sur:(NSString *)quoi NS_SWIFT_NAME(pose(_:sur:));
 - (void)ouvreVolet:(BOOL)oui NS_SWIFT_NAME(ouvreVolet(_:));
+/// Les styles de paragraphe, désignés par leur « id ».
+- (void)majStyle:(NSString *)i NS_SWIFT_NAME(majStyle(_:));
+- (nullable NSString *)creeStyle:(NSString *)nom NS_SWIFT_NAME(creeStyle(_:));
+- (NSDictionary<NSString *, id> *)litStyle:(NSString *)i NS_SWIFT_NAME(litStyle(_:));
+- (void)regleStyle:(NSString *)i avec:(NSDictionary<NSString *, id> *)a NS_SWIFT_NAME(regleStyle(_:avec:));
+- (void)renommeStyle:(NSString *)i en:(NSString *)n NS_SWIFT_NAME(renommeStyle(_:en:));
+- (void)supprimeStyle:(NSString *)i NS_SWIFT_NAME(supprimeStyle(_:));
+- (void)choisisStyle:(NSString *)i NS_SWIFT_NAME(choisisStyle(_:));
+/// Combien de fois ce texte apparaît ; -1 si on ne peut pas compter.
+- (int)compte:(NSString *)t casse:(BOOL)c mot:(BOOL)m NS_SWIFT_NAME(compte(_:casse:mot:));
+/// niveau, titre
+@property (readonly) NSArray<NSDictionary<NSString *, id> *> *planDuTexte;
+- (void)vaAuTitre:(NSInteger)i NS_SWIFT_NAME(vaAuTitre(_:));
+- (void)fermeBulle;
+/// [commande, nom]
+@property (readonly) NSArray<NSArray<NSString *> *> *commandes;
 @end
 /// Relie les vues Apple au moteur de LibreOffice.
 @interface Pont : NSObject

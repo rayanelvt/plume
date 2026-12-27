@@ -13,6 +13,11 @@ import SwiftUI
     @objc func volet() -> NSView { vue(Volet(vie: vie)) }
     @objc func pied() -> NSView { vue(Pied(vie: vie)) }
     @objc func gestes() -> NSView { vue(Gestes(vie: vie), fixe: true) }
+    @objc func recherche() -> NSViewController {
+        let h = NSHostingController(rootView: AnyView(Recherche(vie: vie).modifier(Teinte())))
+        h.sizingOptions = .preferredContentSize
+        return h
+    }
     @objc func actualise() { vie.actualise() }
     @objc func bascule() { vie.volet.toggle(); vie.doc?.ouvreVolet(vie.volet); vie.actualise() }
     private func vue(_ v: some View, fixe: Bool = false) -> NSView {
@@ -63,6 +68,7 @@ private struct Style: Identifiable, Equatable {
     let couleur: Int
 }
 
+private struct Trouve { var quoi = "", par = "", casse = false, mot = false, outil = false, remplace = false }
 @MainActor private final class Vie: ObservableObject {
     struct Plan { var onglets: [(String, [[Outil]])] = []; var contexte: [String: (String, [[Outil]])] = [:]; var volet: [(String, [Outil])] = [] }
     private static let tout: [String: Any] = {
@@ -87,6 +93,8 @@ private struct Style: Identifiable, Equatable {
     let texte: Bool
     @Published var onglet = "Accueil" { didSet { actualise() } }
     @Published var volet = false
+    @Published var compose = false
+    @Published var trouve = Trouve()
     @Published private(set) var etats: [String: NSDictionary] = [:]
     @Published private(set) var situation: NSDictionary = [:]
     @Published private(set) var styles: [Style] = []
@@ -153,10 +161,12 @@ private struct Style: Identifiable, Equatable {
     func fais(_ c: String, _ a: [String: Any] = [:]) { doc?.lance(c, avec: a) }
     func pose(_ a: [String: Any], sur quoi: String = "texte") { doc?.pose(a, sur: quoi) }
     func nom(_ o: Outil) -> String { !o.nom.isEmpty ? o.nom.replacingOccurrences(of: "…", with: "") : doc?.nom(de: o.id) ?? o.id }
-    func applique(_ s: Style) {
-        let l = s.id == "Standard" ? (doc?.styles.first { $0["id"] as? String == "Standard" }?["nom"] as? String ?? s.nom) : s.nom
-        fais("StyleApply", ["Style": l, "FamilyName": "ParagraphStyles"])
-    }
+    /// Le nom sous lequel LibreOffice connaît le style.
+    func vrai(_ s: Style) -> String { s.id == "Standard" ? (doc?.styles.first { $0["id"] as? String == "Standard" }?["nom"] as? String ?? s.nom) : s.nom }
+    func applique(_ s: Style) { fais("StyleApply", ["Style": vrai(s), "FamilyName": "ParagraphStyles"]) }
+    /// Le style du texte choisi, quand ce texte s'en écarte.
+    var ecart: Style? { situation["differe"] as? Bool == true ? styles.first { $0.id == courant } : nil }
+    func maj(_ s: Style) { doc?.majStyle(s.id); relitStyles() }
     /// Un menu du système, avec l'état du moment.
     func menu(_ cmds: [String], sous v: NSView?) {
         guard let doc, let v else { return }
@@ -243,7 +253,7 @@ private struct Bouton: View {
             .buttonStyle(Touche(active: o.genre == .bouton && vie.coche(o.id), serre: !texte))
             .disabled(o.genre != .menu && !vie.dispo(o.id))
             .background(Ancre(a: a)).help(nom).accessibilityLabel(nom)
-            .bulle( $ouvert) { Nuancier(titre: nom) { vie.fais(o.id, ["\(o.id):long": $0]); ouvert = false } }
+            .bulle($ouvert) { Nuancier(titre: nom, actuelle: (vie.etats[o.id]?["valeur"] as? NSNumber)?.intValue) { vie.fais(o.id, ["\(o.id):long": $0]); ouvert = false } }
         }
     }
     private func etiquette(_ nom: String, _ texte: Bool) -> some View {
@@ -252,60 +262,6 @@ private struct Bouton: View {
             if texte { Text(nom).font(.system(size: 12)).fixedSize() }
             if o.genre == .menu { Chevron() }
         }
-    }
-}
-
-/// Des couleurs choisies pour aller ensemble, et une teinte libre.
-private struct Nuancier: View {
-    let titre: String
-    let choisis: (Int) -> Void
-    private static let teintes = [0x1D1D1F, 0x6E6E73, 0xC7C7CC, 0xFFFFFF, 0xC0392B, 0xE67E22, 0xD4A017, 0x3E8E5A, 0x2C6FAE, 0x7256B8,
-                                  0xB8477F, 0x8A6A3B, 0x4A7A55, 0x14717F, 0x4F58BE, 0xF9CBD6, 0xFFD3B5, 0xFBE8A6, 0xD8E5B4, 0xBFE6DC,
-                                  0xBFDCF5, 0xCDD1F8, 0xE6D0F3, 0xEFE0BF, 0xE8D5C6, 0xF5F5F7, 0xFDF6E3, 0xEAF4EC, 0xE6EEF6, 0xF6EEEE]
-    @State private var teinte = 0.6
-    @State private var clarte = 0.5
-    private func rvb(_ k: Int) -> Color { Color(.sRGB, red: Double(k >> 16 & 255) / 255, green: Double(k >> 8 & 255) / 255, blue: Double(k & 255) / 255) }
-    private var libre: Int { Melange.code(teinte, clarte) }
-    var body: some View {
-        VStack(alignment: .leading, spacing: 12) {
-            Text(titre).font(.system(size: 13, weight: .semibold))
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(22), spacing: 6), count: 10), spacing: 6) {
-                ForEach(Self.teintes, id: \.self) { k in
-                    Button { choisis(k) } label: { Circle().fill(rvb(k)).overlay(Circle().strokeBorder(.primary.opacity(0.13))).frame(width: 22, height: 22) }
-                        .buttonStyle(Souple()).accessibilityLabel(String(format: "Couleur %06X", k))
-                }
-            }
-            HStack(spacing: 10) {
-                VStack(spacing: 6) { Arcenciel(valeur: $teinte); Slider(value: $clarte).controlSize(.mini).accessibilityLabel("Clarté") }
-                Button { choisis(libre) } label: { Circle().fill(rvb(libre)).overlay(Circle().strokeBorder(.primary.opacity(0.13))).frame(width: 30, height: 30) }
-                    .buttonStyle(Souple()).help("Utiliser cette teinte").accessibilityLabel("Utiliser cette teinte")
-            }
-            Button("Aucune, automatique") { choisis(-1) }.buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.secondary)
-        }
-        .padding(16).frame(width: 306)
-    }
-}
-enum Melange {
-    /// 0 : foncé, 1 : très clair.
-    static func code(_ teinte: Double, _ clarte: Double) -> Int {
-        let s = clarte < 0.5 ? 0.72 : 0.72 - (clarte - 0.5) * 1.24, b = clarte < 0.5 ? 0.3 + clarte * 0.9 : 0.75 + (clarte - 0.5) * 0.5
-        let c = NSColor(colorSpace: .sRGB, hue: teinte, saturation: s, brightness: min(b, 1), alpha: 1)
-        return Int(c.redComponent * 255) << 16 | Int(c.greenComponent * 255) << 8 | Int(c.blueComponent * 255)
-    }
-}
-struct Arcenciel: View {
-    @Binding var valeur: Double
-    var body: some View {
-        GeometryReader { g in
-            ZStack(alignment: .leading) {
-                Capsule().fill(LinearGradient(colors: stride(from: 0.0, through: 1, by: 0.1).map { Color(hue: $0, saturation: 0.55, brightness: 0.92) }, startPoint: .leading, endPoint: .trailing)).frame(height: 8)
-                Circle().fill(.white).shadow(color: .black.opacity(0.25), radius: 1.5, y: 0.5).frame(width: 16, height: 16).offset(x: valeur * (g.size.width - 16))
-            }
-            .frame(maxHeight: .infinity).contentShape(.rect)
-            .gesture(DragGesture(minimumDistance: 0).onChanged { valeur = min(1, max(0, ($0.location.x - 8) / max(1, g.size.width - 16))) })
-        }
-        .frame(height: 18).accessibilityElement().accessibilityLabel("Teinte").accessibilityValue("\(Int(valeur * 100)) %")
-        .accessibilityAdjustableAction { valeur = min(1, max(0, valeur + ($0 == .increment ? 0.05 : -0.05))) }
     }
 }
 
@@ -329,7 +285,7 @@ private struct Special: View {
             }
         }
         .buttonStyle(Touche(serre: !ecrit)).background(Ancre(a: a)).help(nom).accessibilityLabel(nom)
-        .bulle( $ouvert) {
+        .bulle($ouvert) {
             if quoi == "@tableau" { Quadrille { c, l in ouvert = false; vie.fais("InsertTable", ["Columns:long": c, "Rows:long": l]) } plus: { ouvert = false; vie.fais("InsertTable") } }
             else { Formes(vie: vie) { ouvert = false; vie.fais($0) } }
         }
@@ -428,6 +384,8 @@ private struct Formes: View {
 
 private struct ChoixPolice: View {
     @ObservedObject var vie: Vie
+    var actuelle: String? = nil
+    var choisis: ((String) -> Void)? = nil
     let fini: () -> Void
     private static let toutes = NSFontManager.shared.availableFontFamilies.filter { !$0.hasPrefix(".") }.sorted { $0.localizedCaseInsensitiveCompare($1) == .orderedAscending }
     @State private var cherche = ""
@@ -440,7 +398,7 @@ private struct ChoixPolice: View {
                 LazyVStack(spacing: 0) {
                     ForEach(l, id: \.self) { f in
                         Button { prends(f) } label: {
-                            HStack { Text(f).font(.custom(f, size: 14)).lineLimit(1); Spacer(); if f == vie.valeur("CharFontName") { Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tint) } }.frame(height: 28)
+                            HStack { Text(f).font(.custom(f, size: 14)).lineLimit(1); Spacer(); if f == actuelle ?? vie.valeur("CharFontName") { Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tint) } }.frame(height: 28)
                         }
                         .buttonStyle(Touche(serre: false))
                     }
@@ -451,7 +409,7 @@ private struct ChoixPolice: View {
         .padding(12).frame(width: 270)
     }
     private func prends(_ f: String) {
-        vie.fais("CharFontName", ["CharFontName:police": f])
+        if let choisis { choisis(f) } else { vie.fais("CharFontName", ["CharFontName:police": f]) }
         recentes = ([f] + recentes.split(separator: "|").map(String.init).filter { $0 != f }).prefix(5).joined(separator: "|"); fini()
     }
 }
@@ -465,7 +423,7 @@ private struct BoutonPolice: View {
             HStack(spacing: 4) { Text(f.isEmpty ? "Plusieurs polices" : f).font(.system(size: 12)).lineLimit(1); Spacer(minLength: 2); Chevron() }.frame(width: large.map { $0 - 16 }).frame(maxWidth: large == nil ? .infinity : nil)
         }
         .buttonStyle(Champ()).help("Police").accessibilityLabel("Police").accessibilityValue(f)
-        .bulle( $ouvert) { ChoixPolice(vie: vie) { ouvert = false } }
+        .bulle($ouvert) { ChoixPolice(vie: vie) { ouvert = false } }
     }
 }
 private struct Champ: ButtonStyle { // un champ calme : pas de cadre, un fond à peine teinté
@@ -494,21 +452,20 @@ private struct BoutonEncre: View {
     var body: some View {
         let k = (vie.etats["Color"]?["valeur"] as? NSNumber)?.intValue ?? -1
         Button { ouvert.toggle() } label: {
-            VStack(spacing: 1) { Text("A").font(.system(size: 13, weight: .medium)); Capsule().fill(k < 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(couleur(k))).frame(width: 13, height: 2.5) }
+            VStack(spacing: 1) { Text("A").font(.system(size: 13, weight: .medium)); Capsule().fill(k < 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(couleurDe(k))).frame(width: 13, height: 2.5) }
         }
         .buttonStyle(Touche()).help("Couleur du texte").accessibilityLabel("Couleur du texte")
-        .bulle( $ouvert) { Nuancier(titre: "Couleur du texte") { vie.fais("Color", ["Color:long": $0]); ouvert = false } }
+        .bulle($ouvert) { Nuancier(titre: "Couleur du texte", actuelle: k) { vie.fais("Color", ["Color:long": $0]); ouvert = false } }
     }
 }
 private let francais = Locale(identifier: "fr_FR")
-private func couleur(_ k: Int) -> Color { Color(.sRGB, red: Double(k >> 16 & 255) / 255, green: Double(k >> 8 & 255) / 255, blue: Double(k & 255) / 255) }
 private struct BoutonFeutre: View {
     @ObservedObject var vie: Vie
     @State private var ouvert = false
     var body: some View {
         Button { ouvert.toggle() } label: { Image(systemName: vie.feutreEnMain ? "pencil.tip.crop.circle.fill" : "highlighter").font(.system(size: 13)) }
             .buttonStyle(Touche(active: vie.feutreEnMain)).help("Surligneur").accessibilityLabel("Surligneur")
-            .bulle( $ouvert) { Feutre().padding(18) }
+            .bulle($ouvert) { Feutre().padding(18) }
     }
 }
 private struct BoutonInterligne: View {
@@ -590,7 +547,14 @@ private struct Accueil1: View {
         let groupes = l.reduce(into: [(String, [[String: Any]])]()) { r, b in let g = b["groupe"] as? String ?? ""; if r.last?.0 == g { r[r.count - 1].1.append(b) } else { r.append((g, [b])) } }.sorted { rang($0.0) < rang($1.0) }
         ForEach(Array(groupes.enumerated()), id: \.offset) { i, g in
             if i > 0 { Trait1() }
-            HStack(spacing: 2) { ForEach(g.1, id: \.nomCommande) { outil($0) } }
+            HStack(spacing: 2) {
+                ForEach(g.1, id: \.nomCommande) { b in
+                    outil(b).contextMenu {
+                        Button("Retirer de la barre") { vie.accueil.removeAll { $0 == b.nomCommande } }
+                        Button("Personnaliser la barre…") { vie.compose = true }
+                    }
+                }
+            }
         }
         if vie.texte && vie.accueil.contains("StyleApply") { Trait1(); Galerie(vie: vie) }
     }
@@ -626,6 +590,7 @@ private struct Galerie: View {
             ForEach(vie.principaux.filter { $0.id != "Text body" && $0.id != "Subtitle" && $0.id != "Quotations" }) { s in
                 Button { vie.applique(s) } label: { Apercu(s: s, plafond: 14).padding(.horizontal, 10).frame(height: 28) }
                     .buttonStyle(Puce(la: vie.courant == s.id)).help("Style « \(s.nom) »").accessibilityLabel("Style \(s.nom)").accessibilityAddTraits(vie.courant == s.id ? .isSelected : [])
+                    .gestesStyle(vie, s)
             }
         }
     }
@@ -636,7 +601,7 @@ private struct BoutonStyles: View { // toujours visible, même dans une fenêtre
     var body: some View {
             Button { vie.relitStyles(); ouvert.toggle() } label: { HStack(spacing: 4) { Text("Styles").font(.system(size: 12)); Chevron() } }
                 .buttonStyle(Touche(serre: false)).help("Tous les styles")
-                .bulle( $ouvert) { TousStyles(vie: vie) { ouvert = false } }
+                .bulle($ouvert) { TousStyles(vie: vie) { ouvert = false } }
     }
 }
 private struct Puce: ButtonStyle {
@@ -650,7 +615,7 @@ private struct Apercu: View {
     let s: Style; let plafond: Double
     var body: some View {
         let t = min(plafond, max(11.5, s.taille * 0.85))
-        Text(s.nom).font(s.police.isEmpty ? .system(size: t) : .custom(s.police, size: t)).fontWeight(s.gras ? .bold : .regular).italic(s.italique).foregroundStyle(s.couleur > 0 ? AnyShapeStyle(couleur(s.couleur)) : AnyShapeStyle(.primary)).lineLimit(1).fixedSize()
+        Text(s.nom).font(s.police.isEmpty ? .system(size: t) : .custom(s.police, size: t)).fontWeight(s.gras ? .bold : .regular).italic(s.italique).foregroundStyle(s.couleur > 0 ? AnyShapeStyle(couleurDe(s.couleur)) : AnyShapeStyle(.primary)).lineLimit(1).fixedSize()
     }
 }
 private struct TousStyles: View {
@@ -668,12 +633,7 @@ private struct TousStyles: View {
             }
             .frame(height: 340)
             Divider()
-            HStack {
-                Button("Nouveau depuis le texte…") { fini(); vie.fais("StyleNewByExample") }
-                Spacer()
-                Button("Modifier…") { fini(); vie.fais("EditStyle") }
-            }
-            .buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.tint)
+            NouveauStyle(vie: vie)
         }
         .padding(12).frame(width: 300)
     }
@@ -681,7 +641,7 @@ private struct TousStyles: View {
         if !l.isEmpty {
             if !t.isEmpty { Text(t).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary).padding(.leading, 8).padding(.top, 8).padding(.bottom, 2) }
             ForEach(l) { s in
-                Button { vie.applique(s); fini() } label: { HStack { Apercu(s: s, plafond: 19); Spacer(minLength: 0); if vie.courant == s.id { Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tint) } }.frame(height: 32) }.buttonStyle(Touche(serre: false))
+                Button { vie.applique(s); fini() } label: { HStack { Apercu(s: s, plafond: 19); Spacer(minLength: 0); if vie.courant == s.id { Image(systemName: "checkmark").font(.system(size: 10, weight: .semibold)).foregroundStyle(.tint) } }.frame(height: 32) }.buttonStyle(Touche(serre: false)).gestesStyle(vie, s)
             }
         }
     }
@@ -691,7 +651,6 @@ private struct TousStyles: View {
 private struct Suite: View {
     @ObservedObject var vie: Vie
     @State private var a = Attache()
-    @State private var compose = false
     var body: some View {
         Button {
             guard let v = a.vue else { return }
@@ -703,11 +662,11 @@ private struct Suite: View {
             }
             m.addItem(.separator())
             if vie.texte { let k = "plume.sansGestes", non = UserDefaults.standard.bool(forKey: k); m.ajoute("Petite barre sur la sélection", coche: !non) { UserDefaults.standard.set(!non, forKey: k) } }
-            m.ajoute("Personnaliser la barre…") { compose = true }
+            m.ajoute("Personnaliser la barre…") { [vie] in vie.compose = true }
             m.montre(sous: v)
         } label: { Image(systemName: "ellipsis").font(.system(size: 13)) }
         .buttonStyle(Touche()).background(Ancre(a: a)).help("Plus d'outils").accessibilityLabel("Plus d'outils")
-        .bulle( $compose) { Atelier(vie: vie) }
+        .bulle($vie.compose) { Atelier(vie: vie) }
     }
 }
 /// Composer sa barre : un clic pose ou retire un outil, la barre change aussitôt.
@@ -769,7 +728,7 @@ private struct Volet: View {
         VStack(spacing: 0) {
             if vie.texte {
                 HStack(spacing: 2) {
-                    ForEach(["Texte", "Page"], id: \.self) { n in
+                    ForEach(["Texte", "Page", "Plan"], id: \.self) { n in
                         Button { page = n } label: {
                             Text(n).font(.system(size: 12, weight: page == n ? .semibold : .regular)).foregroundStyle(.primary.opacity(page == n ? 0.95 : 0.6)).frame(maxWidth: .infinity).frame(height: 24)
                                 .background(.background.opacity(page == n ? 1 : 0), in: .rect(cornerRadius: 7, style: .continuous)).contentShape(.rect)
@@ -781,7 +740,7 @@ private struct Volet: View {
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
-                    if vie.texte { if page == "Texte" { texte } else { pages } }
+                    if vie.texte { if page == "Texte" { texte } else if page == "Page" { pages } else { Sommaire(vie: vie) } }
                     else {
                         ForEach(vie.plan.volet, id: \.0) { t, l in
                             Section1(t) {
@@ -820,7 +779,12 @@ private struct Volet: View {
             VStack(spacing: 2) {
                 ForEach(vie.principaux) { s in
                     Button { vie.applique(s) } label: { HStack { Apercu(s: s, plafond: 18); Spacer(minLength: 0) }.frame(height: 32) }
-                        .buttonStyle(Rang(la: vie.courant == s.id)).accessibilityLabel("Style \(s.nom)").accessibilityAddTraits(vie.courant == s.id ? .isSelected : [])
+                        .buttonStyle(Rang(la: vie.courant == s.id)).accessibilityLabel("Style \(s.nom)").accessibilityAddTraits(vie.courant == s.id ? .isSelected : []).gestesStyle(vie, s)
+                }
+                if let s = vie.styles.first(where: { $0.id == vie.courant }), !vie.principaux.contains(s) { Button { } label: { HStack { Apercu(s: s, plafond: 18); Spacer(minLength: 0) }.frame(height: 32) }.buttonStyle(Rang(la: true)).gestesStyle(vie, s) }
+                if let s = vie.ecart {
+                    Button { vie.maj(s) } label: { Label("Mettre à jour « \(s.nom) »", systemImage: "arrow.triangle.2.circlepath").font(.system(size: 12)).lineLimit(1).frame(maxWidth: .infinity).frame(height: 28).background(.tint.opacity(0.12), in: .rect(cornerRadius: 8, style: .continuous)).contentShape(.rect) }
+                        .buttonStyle(.plain).foregroundStyle(.tint).padding(.top, 4).help("Le style prend l'allure du texte choisi, partout dans le document")
                 }
             }
         }
@@ -915,6 +879,7 @@ private struct Gestes: View {
             Button {
                 let m = Carte()
                 for s in vie.principaux { m.ajoute(s.nom, coche: vie.courant == s.id) { [vie] in vie.applique(s) } }
+                if let s = vie.styles.first(where: { $0.id == vie.courant }) { m.addItem(.separator()); m.ajoute("Mettre à jour « \(s.nom) » selon la sélection", actif: vie.ecart != nil) { [vie] in vie.maj(s) } }
                 if let v = a.vue { m.montre(sous: v) }
             } label: { HStack(spacing: 4) { Text("Style").font(.system(size: 12)); Chevron() } }.buttonStyle(Touche(serre: false)).background(Ancre(a: a))
             Trait1()
@@ -930,5 +895,190 @@ private struct Gestes: View {
         .background(ambiance.theme.fond, in: .rect(cornerRadius: 12, style: .continuous))
         .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.primary.opacity(0.09)))
         .shadow(color: .black.opacity(0.14), radius: 9, y: 3).padding(14).fixedSize()
+    }
+}
+
+// MARK: Les styles
+
+private extension View { func gestesStyle(_ vie: Vie, _ s: Style) -> some View { modifier(GestesStyle(vie: vie, s: s)) } }
+/// Le clic droit sur un style, partout où il s'affiche.
+private struct GestesStyle: ViewModifier {
+    let vie: Vie; let s: Style
+    private enum Quoi { case regle, nomme, cree }
+    @State private var quoi = Quoi.regle
+    @State private var ouvert = false
+    private func ouvre(_ q: Quoi) { quoi = q; DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { ouvert = true } }
+    func body(content: Content) -> some View {
+        content.contextMenu {
+            Button("Appliquer") { vie.applique(s) }
+            Button("Mettre à jour selon la sélection") { vie.maj(s) }
+            Button("Modifier…") { ouvre(.regle) }
+            Divider()
+            Button("Nouveau style depuis la sélection…") { ouvre(.cree) }
+            Button("Sélectionner tout le texte de ce style") { vie.doc?.choisisStyle(s.id) }.disabled(!s.utilise)
+            if s.perso {
+                Divider()
+                Button("Renommer…") { ouvre(.nomme) }
+                Button("Supprimer", role: .destructive) { vie.doc?.supprimeStyle(s.id); vie.relitStyles() }
+            }
+        }
+        .bulle($ouvert) {
+            switch quoi {
+            case .regle: Editeur(vie: vie, s: s) { ouvert = false }
+            case .nomme: Nommer(titre: "Renommer le style", depart: s.nom, action: "Renommer") { vie.doc?.renommeStyle(s.id, en: $0); vie.relitStyles(); ouvert = false }
+            case .cree: Nommer(titre: "Nouveau style", depart: "", action: "Créer") { _ = vie.doc?.creeStyle($0); vie.relitStyles(); ouvert = false }
+            }
+        }
+    }
+}
+private struct Nommer: View {
+    let titre: String; let depart: String; let action: String; let fini: (String) -> Void
+    @State private var nom = ""
+    @FocusState private var la: Bool
+    private func valide() { let n = nom.trimmingCharacters(in: .whitespaces); if !n.isEmpty { fini(n) } }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 10) {
+            Text(titre).font(.system(size: 13, weight: .semibold))
+            HStack { TextField("Nom du style", text: $nom).textFieldStyle(.roundedBorder).focused($la).onSubmit(valide); Button(action, action: valide).buttonStyle(.borderedProminent) }
+        }
+        .padding(16).frame(width: 290).onAppear { nom = depart; la = true }
+    }
+}
+private struct NouveauStyle: View {
+    let vie: Vie
+    @State private var nomme = false
+    var body: some View {
+        if nomme { Nommer(titre: "Nouveau style, d'après le texte choisi", depart: "", action: "Créer") { _ = vie.doc?.creeStyle($0); vie.relitStyles(); nomme = false }.padding(-12) }
+        else { HStack { Button("Nouveau depuis le texte…") { nomme = true }.foregroundStyle(.tint); Spacer(); Text("Clic droit : options").foregroundStyle(.secondary) }.buttonStyle(.plain).font(.system(size: 12)) }
+    }
+}
+/// Régler un style : chaque geste change tout de suite le document.
+private struct Editeur: View {
+    @ObservedObject var vie: Vie
+    let s: Style
+    let fini: () -> Void
+    @State private var v: [String: Any] = [:]
+    @State private var police = false
+    @State private var encre = false
+    private func n(_ k: String) -> Double { (v[k] as? NSNumber)?.doubleValue ?? 0 }
+    private func pose(_ a: [String: Any]) { vie.doc?.regleStyle(s.id, avec: a); v = vie.doc?.litStyle(s.id) ?? [:]; vie.relitStyles() }
+    var body: some View {
+        let nomPolice = v["CharFontName"] as? String ?? "", gras = n("CharWeight") > 110, ital = v["italique"] as? Bool ?? false, soul = n("CharUnderline") > 0, k = v["CharColor"] as? Int ?? -1
+        VStack(alignment: .leading, spacing: 12) {
+            Text(s.nom).font(.custom(nomPolice, size: min(26, max(12, n("CharHeight"))))).fontWeight(gras ? .bold : .regular).italic(ital).underline(soul)
+                .foregroundStyle(k < 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(couleurDe(k))).lineLimit(1).frame(maxWidth: .infinity).frame(height: 56)
+                .background(.primary.opacity(0.04), in: .rect(cornerRadius: 10, style: .continuous))
+            Button { police.toggle() } label: { HStack { Text(nomPolice).font(.system(size: 12)).lineLimit(1); Spacer(); Chevron() } }.buttonStyle(Champ()).accessibilityLabel("Police du style")
+                .bulle($police) { ChoixPolice(vie: vie, actuelle: nomPolice, choisis: { pose(["CharFontName": $0]) }) { police = false } }
+            HStack(spacing: 2) {
+                bascule("bold", "Gras", gras) { pose(["CharWeight:float": gras ? 100 : 150]) }
+                bascule("italic", "Italique", ital) { pose(["italique": !ital]) }
+                bascule("underline", "Souligné", soul) { pose(["CharUnderline:short": soul ? 0 : 1]) }
+                Button { encre.toggle() } label: { VStack(spacing: 1) { Text("A").font(.system(size: 13, weight: .medium)); Capsule().fill(k < 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(couleurDe(k))).frame(width: 13, height: 2.5) } }
+                    .buttonStyle(Touche()).help("Couleur").accessibilityLabel("Couleur du style").bulle($encre) { Nuancier(titre: "Couleur du style", actuelle: k) { pose(["CharColor:long": $0]); encre = false } }
+                Spacer(minLength: 8)
+                ForEach([(0, "text.alignleft", "À gauche"), (3, "text.aligncenter", "Centrer"), (1, "text.alignright", "À droite"), (2, "text.justify", "Justifier")], id: \.0) { i, g, t in bascule(g, t, Int(n("ParaAdjust")) == i) { pose(["ParaAdjust:long": i]) } }
+            }
+            VStack(spacing: 6) {
+                Pas("Taille", n("CharHeight"), 1, 4...200, "pt") { pose(["CharHeight:float": $0]) }
+                Pas("Interligne", max(0.5, n("interligne")), 0.05, 0.5...5, "") { pose(["interligne": $0]) }
+                Pas("Espace avant", n("ParaTopMargin") / 35.278, 2, 0...200, "pt") { pose(["ParaTopMargin:long": ($0 * 35.278).rounded()]) }
+                Pas("Espace après", n("ParaBottomMargin") / 35.278, 2, 0...200, "pt") { pose(["ParaBottomMargin:long": ($0 * 35.278).rounded()]) }
+            }
+            HStack {
+                Button("Tous les réglages…") { fini(); vie.fais("EditStyle", ["Param": vie.vrai(s), "Family:short": 2]) }.buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.tint)
+                Spacer(); Button("Terminé", action: fini).controlSize(.small).buttonStyle(.borderedProminent)
+            }
+        }
+        .padding(16).frame(width: 300).onAppear { v = vie.doc?.litStyle(s.id) ?? [:] }
+    }
+    private func bascule(_ g: String, _ t: String, _ la: Bool, _ f: @escaping () -> Void) -> some View { Button(action: f) { Image(systemName: g).font(.system(size: 13)) }.buttonStyle(Touche(active: la)).help(t).accessibilityLabel(t).accessibilityAddTraits(la ? .isSelected : []) }
+}
+
+// MARK: Le plan et la recherche
+
+/// Les titres du document : un clic y mène.
+private struct Sommaire: View {
+    @ObservedObject var vie: Vie
+    @State private var l: [(Int, Int, String)] = []
+    private func relit() { l = (vie.doc?.planDuTexte ?? []).enumerated().map { ($0.offset, $0.element["niveau"] as? Int ?? 1, $0.element["titre"] as? String ?? "") } }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 1) {
+            if l.isEmpty { Text("Donnez le style « Titre 1 » à un paragraphe : il apparaîtra ici, et un clic vous y mènera.").font(.system(size: 12)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            ForEach(l, id: \.0) { i, n, t in
+                Button { vie.doc?.vaAuTitre(i) } label: { Text(t).font(.system(size: n == 1 ? 13 : 12, weight: n == 1 ? .semibold : .regular)).foregroundStyle(.primary.opacity(n < 3 ? 0.9 : 0.6)).lineLimit(1).padding(.leading, Double(n - 1) * 12).frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(Touche(serre: false))
+            }
+        }
+        .onAppear(perform: relit).onReceive(vie.$etats.debounce(for: .seconds(1), scheduler: RunLoop.main)) { _ in relit() }
+    }
+}
+/// La loupe : dans le document, ou parmi tous les outils.
+private struct Recherche: View {
+    @ObservedObject var vie: Vie
+    @State private var compte = -1
+    @State private var outils: [[String]] = []
+    @FocusState private var la: Bool
+    var body: some View {
+        let t = vie.trouve
+        VStack(alignment: .leading, spacing: 12) {
+            Picker("Où chercher", selection: $vie.trouve.outil) { Text("Dans le document").tag(false); Text("Un outil").tag(true) }.pickerStyle(.segmented).labelsHidden()
+            HStack(spacing: 6) {
+                Image(systemName: "magnifyingglass").font(.system(size: 12)).foregroundStyle(.secondary)
+                TextField(t.outil ? "Tableau, marges, couleur…" : "Chercher", text: $vie.trouve.quoi).textFieldStyle(.plain).font(.system(size: 14)).focused($la).onSubmit { if t.outil { if let o = outils.first { lance(o[0]) } } else { va(0) } }
+                if !t.outil && compte >= 0 && !t.quoi.isEmpty { Text(compte == 0 ? "Aucun" : "\(compte)").font(.system(size: 11)).monospacedDigit().foregroundStyle(.secondary) }
+            }
+            .padding(.horizontal, 10).frame(height: 32).background(.primary.opacity(0.06), in: .rect(cornerRadius: 9, style: .continuous))
+            if t.outil { liste } else { document }
+        }
+        .padding(16).frame(width: 330)
+        .onAppear { la = true; cherche() }.onChange(of: vie.trouve.quoi) { cherche() }.onChange(of: vie.trouve.outil) { la = true; cherche() }.onChange(of: vie.trouve.casse) { cherche() }.onChange(of: vie.trouve.mot) { cherche() }
+    }
+    private var document: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack(spacing: 14) {
+                Toggle("Majuscules", isOn: $vie.trouve.casse); Toggle("Mot entier", isOn: $vie.trouve.mot); Spacer()
+                HStack(spacing: 2) {
+                    Button { va(0, arriere: true) } label: { Image(systemName: "chevron.up").font(.system(size: 12)) }.help("Précédent").accessibilityLabel("Précédent")
+                    Button { va(0) } label: { Image(systemName: "chevron.down").font(.system(size: 12)) }.help("Suivant").accessibilityLabel("Suivant")
+                }
+                .buttonStyle(Touche()).disabled(vie.trouve.quoi.isEmpty)
+            }
+            .toggleStyle(.checkbox).font(.system(size: 12))
+            HStack(spacing: 8) {
+                TextField("Remplacer par", text: $vie.trouve.par).textFieldStyle(.roundedBorder)
+                Button("Un") { va(2) }.help("Remplacer celui-ci"); Button("Tout") { va(3) }.help("Tout remplacer")
+            }
+            .controlSize(.regular).disabled(vie.trouve.quoi.isEmpty)
+            Button("Plus d'options…") { vie.doc?.fermeBulle(); vie.fais("SearchDialog", ["Complet:bool": true]) }.buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.tint)
+        }
+    }
+    private var liste: some View {
+        ScrollView {
+            LazyVStack(spacing: 0) {
+                ForEach(outils, id: \.[0]) { o in
+                    Button { lance(o[0]) } label: { HStack(spacing: 8) { Picto(vie: vie, symbole: "", cmd: o[0]); Text(o[1].replacingOccurrences(of: "…", with: "")).font(.system(size: 13)).lineLimit(1); Spacer(minLength: 0) } }.buttonStyle(Touche(serre: false))
+                }
+                if outils.isEmpty { Text(vie.trouve.quoi.isEmpty ? "Tapez le nom de ce que vous voulez faire." : "Aucun outil de ce nom.").font(.system(size: 12)).foregroundStyle(.secondary).padding(.top, 12) }
+            }
+        }
+        .frame(height: 230)
+    }
+    private func lance(_ c: String) { vie.doc?.fermeBulle(); vie.fais(c) }
+    private func va(_ quoi: Int, arriere: Bool = false) {
+        let t = vie.trouve; guard !t.quoi.isEmpty else { return }
+        vie.fais("ExecuteSearch", ["SearchItem.SearchString": t.quoi, "SearchItem.ReplaceString": t.par, "SearchItem.Backward:bool": arriere, "SearchItem.Command:short": quoi, "SearchItem.SearchFlags:long": t.mot ? 16 : 0,
+                                   "SearchItem.TransliterateFlags:long": t.casse ? 0 : 256, "SearchItem.AlgorithmType:short": 0, "SearchItem.AlgorithmType2:short": 1, "SearchItem.StyleFamily:short": 2, "Quiet:bool": true])
+        if quoi > 1 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { cherche() } }
+    }
+    private func cherche() {
+        let t = vie.trouve
+        if !t.outil { compte = t.quoi.isEmpty ? -1 : Int(vie.doc?.compte(t.quoi, casse: t.casse, mot: t.mot) ?? -1); return }
+        func plat(_ s: String) -> String { s.folding(options: [.diacriticInsensitive, .caseInsensitive], locale: francais) }
+        let mots = plat(t.quoi).split(separator: " ").map(String.init)
+        guard let q = mots.first, let doc = vie.doc else { outils = []; return }
+        var vus = Set<String>()
+        let l = doc.commandes.map { ($0, plat($0[1])) }.filter { c in mots.allSatisfy { c.1.contains($0) } }.sorted { ($0.1.hasPrefix(q) ? 0 : 1, $0.1.count) < ($1.1.hasPrefix(q) ? 0 : 1, $1.1.count) }.filter { vus.insert($0.1).inserted }.prefix(40).map(\.0)
+        let e = doc.lis(l.map { $0[0] })
+        outils = l.filter { e[$0[0]]?["dispo"] as? Bool ?? true }
     }
 }

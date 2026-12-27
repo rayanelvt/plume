@@ -9,4 +9,11 @@ if a[0] != a[2] || a[1] != a[3] { for i in 1...12 { let t = Double(i) / 12; e(.l
 if a.count > 4 { usleep(UInt32(a[4] * 1_000_000)) }
 e(.leftMouseUp, a[2], a[3])
 S
-swiftc -o /tmp/glisse /tmp/glisse.swift
+swiftc -o /tmp/glisse /tmp/glisse.swift &
+cat > /tmp/droit.swift <<'S'
+import CoreGraphics
+import Foundation
+let a = CommandLine.arguments.dropFirst().compactMap(Double.init), p = CGPoint(x: a[0], y: a[1])
+for (t, b) in [(CGEventType.mouseMoved, CGMouseButton.left), (.rightMouseDown, .right), (.rightMouseUp, .right)] { CGEvent(mouseEventSource: nil, mouseType: t, mouseCursorPosition: p, mouseButton: b)?.post(tap: .cghidEventTap); usleep(80000) }
+S
+swiftc -o /tmp/droit /tmp/droit.swift; wait %1 2>/dev/null; true
