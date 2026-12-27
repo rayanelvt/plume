@@ -7,7 +7,7 @@ brew install -q autoconf automake libtool ccache gperf bison flex pkgconf nasm m
 brew unlink meson >/dev/null 2>&1 || true # sans lui, LibreOffice prend sa propre copie, qui marche avec son Python
 export PATH="$(brew --prefix)/opt/make/libexec/gnubin:$(brew --prefix)/opt/bison/bin:$(brew --prefix)/opt/flex/bin:$(brew --prefix)/opt/gettext/bin:$PATH"
 # pkgconf est obligatoire, mais sans les bibliothèques de Homebrew : elles se mêleraient à celles de l'iPad.
-mkdir -p outils vide; printf '#!/bin/sh\nexport PKG_CONFIG_LIBDIR=%s/vide\nexec %s "$@"\n' "$ici" "$(brew --prefix)/bin/pkgconf" > outils/pkgconf; chmod +x outils/pkgconf; cp outils/pkgconf outils/pkg-config
+mkdir -p outils vide; printf '#!/bin/sh\n[ "$1" = --list-all ] && exit 0\nexport PKG_CONFIG_LIBDIR=%s/vide\nexec %s "$@"\n' "$ici" "$(brew --prefix)/bin/pkgconf" > outils/pkgconf; chmod +x outils/pkgconf; cp outils/pkgconf outils/pkg-config
 export PATH="$ici/outils:$PATH"; pkgconf --version
 mkdir -p tarballs cc; ccache -M 4G >/dev/null; ccache -o compression_level=5; ccache -z >/dev/null
 [ -d coeur ] || git clone -q --depth 1 -b $tag https://github.com/LibreOffice/core.git coeur
