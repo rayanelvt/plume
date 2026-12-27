@@ -1,4 +1,4 @@
-# Suite de photographier.sh : modèles, thèmes de document, diagrammes, formes, styles, recherche, plein écran.
+# Suite de photographier.sh : modèles, thèmes de document, diagrammes, formes, styles, recherche, plein écran. (clic droit, thèmes, formes, diagrammes)
 . mac/glisse.sh
 sed -n 4,8p mac/toucher.sh > /tmp/outils.sh; sed -n 3p mac/toucher.sh >> /tmp/outils.sh; . /tmp/outils.sh
 souris() { /tmp/glisse $1 $2 $1 $2; sleep ${3:-1}; }
