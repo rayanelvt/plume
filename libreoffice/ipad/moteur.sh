@@ -3,8 +3,9 @@ set -e
 ici=$PWD; tag=libreoffice-26.8.4.1-macfix1; depart=$(date +%s)
 sw_vers; xcodebuild -version; df -h / | tail -1; sysctl -n hw.ncpu
 export HOMEBREW_NO_AUTO_UPDATE=1 HOMEBREW_NO_INSTALL_CLEANUP=1
-brew install -q autoconf automake libtool ccache gperf bison flex pkgconf nasm make gettext meson ninja coreutils 2>&1 | tail -3
+brew install -q autoconf automake libtool ccache gperf bison flex pkgconf nasm make gettext ninja coreutils 2>&1 | tail -3
 brew unlink pkgconf >/dev/null 2>&1 || true # LibreOffice refuse celui de Homebrew et apporte le sien
+brew unlink meson >/dev/null 2>&1 || true # sans lui, LibreOffice prend sa propre copie, qui marche avec son Python
 export PATH="$(brew --prefix)/opt/make/libexec/gnubin:$(brew --prefix)/opt/bison/bin:$(brew --prefix)/opt/flex/bin:$(brew --prefix)/opt/gettext/bin:$PATH"
 mkdir -p tarballs cc; ccache -M 4G >/dev/null; ccache -o compression_level=5; ccache -z >/dev/null
 [ -d coeur ] || git clone -q --depth 1 -b $tag https://github.com/LibreOffice/core.git coeur
