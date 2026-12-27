@@ -173,6 +173,8 @@ struct Nuancier: View {
 // Les mêmes pièces sur les deux appareils ; sur iPad, un peu plus grandes pour le doigt.
 #if os(macOS)
 let gabaritsDuMoteur = "template/common/presnt"
+let bordsAccueil = Edge.Set.all, pastilles: CGFloat = 44
+extension View { func defilable() -> some View { self } }
 func pt(_ x: CGFloat) -> CGFloat { x }
 func doigt(_ x: CGFloat) -> CGFloat { x }
 @MainActor func nuitDuSysteme() -> Bool { NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }

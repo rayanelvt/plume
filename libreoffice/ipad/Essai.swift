@@ -37,8 +37,9 @@ import UIKit
             case "exporte": var ok = false; s.exporte(a) { u in try? FileManager.default.removeItem(at: Seance.dossier.appending(path: "export." + a)); try? FileManager.default.copyItem(at: u, to: Seance.dossier.appending(path: "export." + a)); ok = true }; for _ in 0..<40 { await dors(0.5); if ok { break } }; NSLog("ESSAI export %@ %d", a, ok)
             case "ferme": var ok = false; s.ferme { ok = true }; for _ in 0..<60 { await dors(0.5); if ok { break } }; await dors(1); NSLog("ESSAI fermé %d, documents : %@", ok, s.recents.map { $0["titre"] ?? "" }.joined(separator: ", "))
             case "diaporama": _ = s.prend("PresentationCurrentSlide", avec: [:]); await dors(2)
+            case "tourne": if let w = dessus()?.view.window?.windowScene { w.requestGeometryUpdate(.iOS(interfaceOrientations: a == "large" ? .landscapeRight : .portrait)) { NSLog("ESSAI tourne refusé %@", "\($0)") } }; await dors(2)
             case "attends": await dors(n[0])
-            case "photo": await dors(0.5); FileManager.default.createFile(atPath: Seance.dossier.appending(path: "." + a + ".photo").path, contents: nil); for _ in 0..<40 { await dors(0.25); if !FileManager.default.fileExists(atPath: Seance.dossier.appending(path: "." + a + ".photo").path) { break } }
+            case "photo": await dors(0.5); FileManager.default.createFile(atPath: Seance.dossier.appending(path: "." + a + ".photo").path, contents: nil); for _ in 0..<400 { await dors(0.25); if !FileManager.default.fileExists(atPath: Seance.dossier.appending(path: "." + a + ".photo").path) { break } }
             default: NSLog("ESSAI inconnu %@", c)
             }
         }

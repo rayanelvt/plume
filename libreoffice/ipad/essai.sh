@@ -18,6 +18,6 @@ joue() { # joue nom "gestes"
   grep -a "ESSAI\|Plume\|xception\|rror\|LOK\|office" "/tmp/$1.txt" | grep -v "^ESSAI$" | sed 's/^.*PlumeApp\[[0-9:a-f]*\]//' | cut -c1-600 | head -${4:-90}
 }
 if [ "$1" = vide ]; then
-  joue vide "attends 2;; photo accueil;; palette;; photo themes;; palette;; ouvre private:factory/swriter;; photo texte;; onglet Insertion;; photo insertion;; volet;; onglet Accueil;; photo volet;; volet;; theme lavande;; photo lavande;; ferme;; ouvre private:factory/scalc;; photo tableur;; ferme;; theme clair;; ouvre private:factory/simpress;; photo diapos"
+  joue vide "attends 2;; photo accueil;; palette;; photo themes;; palette;; ouvre private:factory/swriter;; photo texte;; onglet Insertion;; photo insertion;; volet;; onglet Accueil;; photo volet;; volet;; theme lavande;; photo lavande;; ferme;; ouvre private:factory/scalc;; photo tableur;; ferme;; theme clair;; ouvre private:factory/simpress;; photo diapos;; tourne large;; photo large_diapos;; ferme;; photo large_accueil;; ouvre private:factory/swriter;; photo large_texte;; volet;; photo large_volet" 3000
 else . ipad/essai_moteur.sh; fi
 xcrun simctl shutdown $D; xcrun simctl delete $D; true

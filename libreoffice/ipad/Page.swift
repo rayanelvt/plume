@@ -62,7 +62,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     /// 100 % : un vingtième de point vaut un quinzième de point d'écran, comme sur Mac.
     func zoome(_ z: Double, autour p: CGPoint? = nil) {
         guard let feuille else { return }
-        let avant = e, t = max(cote * 1500 / 400, min(cote * 1500 / 20, (cote * 1500 / z).rounded())); if t == twips && tour > 0 { return }
+        suit = false; let avant = e, t = max(cote * 1500 / 400, min(cote * 1500 / 20, (cote * 1500 / z).rounded())); if t == twips && tour > 0 { return }
         let v = p ?? CGPoint(x: defile.bounds.midX, y: defile.bounds.midY), d = CGPoint(x: (v.x - fond.frame.minX - marge) / avant, y: (v.y - fond.frame.minY - marge) / avant), o = CGPoint(x: v.x - defile.contentOffset.x, y: v.y - defile.contentOffset.y)
         twips = t; feuille.zoom = zoom.rounded(); feuille.tuile(de: Int32(cote * window0), pour: Int32(twips))
         vide(); mesure()
@@ -71,12 +71,14 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     }
     private var window0: CGFloat { window?.screen.scale ?? 2 }
     private func borne(_ p: CGPoint) -> CGPoint { let i = defile.contentInset; return CGPoint(x: max(-i.left, min(p.x, max(-i.left, defile.contentSize.width + i.right - defile.bounds.width))), y: max(-i.top, min(p.y, max(-i.top, defile.contentSize.height + i.bottom - defile.bounds.height)))) }
-    func ajuste() { // la page tient dans la largeur
+    private var suit = true // la page suit la largeur tant que la personne n'a pas choisi son zoom
+    func ajuste(haut: Bool = true) { // la page tient dans la largeur
+        defer { suit = true }
         guard taille.width > 0, bounds.width > 0 else { return }
         let l = pages.map(\.width).max() ?? taille.width
         if calc { return zoome(100) }
         let z = Double((bounds.width - 2 * marge) / l) * 1500
-        zoome(pages.isEmpty ? min(z, Double((bounds.height - 2 * marge) / taille.height) * 1500) : min(z, 130)); defile.contentOffset = borne(CGPoint(x: 0, y: 0))
+        zoome(pages.isEmpty ? min(z, Double((bounds.height - 2 * marge) / taille.height) * 1500) : min(z, 130)); if haut { defile.contentOffset = borne(CGPoint(x: 0, y: 0)) }
     }
     /// Relit la taille du document et de ses pages.
     func mesure() {
@@ -94,7 +96,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     }
     override func layoutSubviews() {
         super.layoutSubviews(); let l = defile.frame.width; defile.frame = bounds
-        if l != bounds.width, feuille != nil { mesure(); if l == 0 { ajuste() } }
+        if l != bounds.width, feuille != nil { mesure(); if l == 0 { ajuste() } else if suit && !calc { ajuste(haut: false) } }
         montre()
     }
     func viewForZooming(in s: UIScrollView) -> UIView? { fond }

@@ -11,6 +11,8 @@ typealias NSPoint = CGPoint
 typealias NSViewRepresentable = UIViewRepresentable
 
 let gabaritsDuMoteur = "share/template/common/presnt"
+let bordsAccueil = Edge.Set.bottom, pastilles: CGFloat = 6
+extension View { func defilable() -> some View { ScrollView(.horizontal) { self }.scrollIndicators(.never).scrollBounceBehavior(.basedOnSize, axes: .horizontal) } }
 func pt(_ x: CGFloat) -> CGFloat { (x * 1.18 * 2).rounded() / 2 }
 func doigt(_ x: CGFloat) -> CGFloat { (x * 1.36).rounded() }
 @MainActor func nuitDuSysteme() -> Bool { UITraitCollection.current.userInterfaceStyle == .dark }

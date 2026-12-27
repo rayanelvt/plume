@@ -13,7 +13,7 @@ private struct Racine: View {
         ZStack {
             if s.feuille != nil { Bureau(s: s, t: t).transition(.opacity) }
             else {
-                PlumeVues.accueil.id(s.tour).overlay(alignment: .topTrailing) { Apparence(s: s).padding(.trailing, 16).padding(.top, 6) }.transition(.opacity)
+                PlumeVues.accueil.id(s.tour).overlay(alignment: .topTrailing) { Apparence(s: s).padding(.trailing, 16).padding(.top, 15) }.transition(.opacity)
             }
             if s.charge { Color.black.opacity(0.08).ignoresSafeArea(); ProgressView().controlSize(.large).padding(28).background(.regularMaterial, in: .rect(cornerRadius: 20)) }
         }
@@ -41,6 +41,8 @@ private struct Rond: View {
 private struct Bureau: View {
     @ObservedObject var s: Seance
     let t: Ambiance.Theme
+    @State private var large: CGFloat = 1100
+    private func onglets(_ v: AnyView) -> some View { ScrollView(.horizontal) { v.frame(maxHeight: .infinity) }.scrollIndicators(.never).scrollBounceBehavior(.basedOnSize, axes: .horizontal).defaultScrollAnchor(.center) }
     var body: some View {
         if let r = s.ruban {
             let p = r.piece
@@ -50,7 +52,7 @@ private struct Bureau: View {
                         HStack(spacing: 2) {
                             Rond("chevron.left", "Documents") { s.ferme() }
                             Button { s.renomme() } label: { Text(s.titre).font(.system(size: 15, weight: .semibold)).lineLimit(1).frame(maxWidth: 170, alignment: .leading) }.buttonStyle(.plain)
-                            ScrollView(.horizontal) { p.onglets.frame(maxHeight: .infinity) }.scrollIndicators(.never).scrollBounceBehavior(.basedOnSize, axes: .horizontal).defaultScrollAnchor(.center)
+                            if large > 1050 { onglets(p.onglets) } else { Spacer(minLength: 0) }
                             Rond("arrow.uturn.backward", "Annuler") { s.feuille?.lance("Undo", avec: [:]) }.disabled(!s.annuler)
                             Rond("arrow.uturn.forward", "Rétablir") { s.feuille?.lance("Redo", avec: [:]) }.disabled(!s.retablir)
                             if s.diapos { Rond("play", "Lancer le diaporama") { _ = s.prend("PresentationCurrentSlide", avec: [:]) } }
@@ -60,6 +62,7 @@ private struct Bureau: View {
                             Rond("sidebar.right", "Panneau de réglages") { r.bascule() }
                         }
                         .padding(.horizontal, 10).frame(height: 50)
+                        if large <= 1050 { onglets(p.onglets).frame(height: 44) } // en vertical, les onglets ont leur propre rangée
                         p.ruban.frame(height: doigt(40))
                     }
                     .background { ZStack { t.fond; if t.id != "clair" { LinearGradient(colors: [t.a, t.b, t.c].map { $0.opacity(0.35) }, startPoint: .leading, endPoint: .trailing); LinearGradient(colors: [t.fond.opacity(0), t.fond], startPoint: .top, endPoint: .bottom) } }.ignoresSafeArea(edges: .top) }
@@ -74,6 +77,7 @@ private struct Bureau: View {
                 if !s.sansBarres { if s.calc { Feuilles(s: s, t: t) }; p.pied.frame(height: 32) }
             }
             .background(t.fond.ignoresSafeArea()).ignoresSafeArea(.keyboard)
+            .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { large = $0 }
             .overlay { Boites(s: s, t: t) }
             .overlay(alignment: .topTrailing) { if s.sansBarres { Rond("arrow.down.right.and.arrow.up.left", "Quitter le plein écran") { s.plein() }.background(.regularMaterial, in: .circle).padding(16) } }
         }

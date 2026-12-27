@@ -280,15 +280,15 @@ private struct Accueil: View {
 
     var body: some View {
         ZStack {
-            Fond(theme: t)
+            Fond(theme: t).ignoresSafeArea()
             HStack(spacing: 0) {
                 colonne
                     .frame(width: pt(216))
                     .padding(10)
                 contenu
             }
+            .ignoresSafeArea(edges: bordsAccueil)
         }
-        .ignoresSafeArea()
         .environment(\.colorScheme, t.sombre ? .dark : .light)
         .tint(t.accent)
         .onAppear {
@@ -302,7 +302,7 @@ private struct Accueil: View {
 
     private var colonne: some View {
         VStack(alignment: .leading, spacing: 2) {
-            Color.clear.frame(height: doigt(44)) // les pastilles de la fenêtre
+            Color.clear.frame(height: pastilles) // les pastilles de la fenêtre
             ForEach(Rayon.allCases) { r in
                 Button { withAnimation(calme ? nil : .easeOut(duration: 0.18)) { rayon = r; recherche = "" } } label: {
                     Ligne(nom: r.rawValue, symbole: r.symbole)
@@ -369,6 +369,7 @@ private struct Accueil: View {
                     }
                     Spacer()
                 }
+                .defilable()
                 .padding(.horizontal, 22).padding(.bottom, 6)
             }
             GeometryReader { g in
