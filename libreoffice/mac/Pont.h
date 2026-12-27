@@ -29,6 +29,15 @@ NS_ASSUME_NONNULL_BEGIN
 @property (readonly) NSArray<NSDictionary<NSString *, id> *> *planDuTexte;
 - (void)vaAuTitre:(NSInteger)i NS_SWIFT_NAME(vaAuTitre(_:));
 - (void)fermeBulle;
+/// Un diagramme : genre, titre, légende, valeurs, grille, empile, relief, lisse, couleurs, lignes, colonnes, donnees.
+- (void)insereDiagramme:(NSString *)genre NS_SWIFT_NAME(insereDiagramme(_:));
+@property (readonly) NSDictionary<NSString *, id> *diagrammeChoisi;
+- (void)regleDiagramme:(NSDictionary<NSString *, id> *)a NS_SWIFT_NAME(regleDiagramme(_:));
+/// La forme ou l'image choisie : fond, trait, epaisseur, tirets, voile, ombre, arrondi, angle, largeur, hauteur.
+@property (readonly) NSDictionary<NSString *, id> *objetChoisi;
+- (void)regleObjet:(NSDictionary<NSString *, id> *)a NS_SWIFT_NAME(regleObjet(_:));
+/// Polices, couleurs et tableaux de tout le document.
+- (void)habille:(NSDictionary<NSString *, id> *)t NS_SWIFT_NAME(habille(_:));
 /// [commande, nom]
 @property (readonly) NSArray<NSArray<NSString *> *> *commandes;
 @end

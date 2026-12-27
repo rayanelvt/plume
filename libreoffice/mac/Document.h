@@ -89,6 +89,8 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
 - (BOOL)differe:(NSString *)i;
 @end
 @interface Fenetre (Acces)
+- (uno::Reference<frame::XModel>)modele;
+- (BOOL)estDiagramme;
 - (uno::Reference<container::XNameAccess>)famille:(const char *)n;
 - (uno::Reference<beans::XPropertySet>)page;
 - (uno::Reference<beans::XPropertySet>)vue;
@@ -234,6 +236,7 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
                 uno::Reference<text::XTextColumns> q; if ((p->getPropertyValue(OUString("TextColumns")) >>= q) && q.is()) r[@"page.colonnes"] = @(std::max<int>(1, q->getColumnCount()));
             }
         }
+        if ([genre isEqual:@"forme"] && self.estDiagramme) genre = @"diagramme";
         r[@"genre"] = genre;
     } catch (const uno::Exception &) {} } @catch (NSException *) {}
     return r;
@@ -459,6 +462,8 @@ static void ensemble(const uno::Reference<frame::XModel> &m, NSString *titre, vo
 - (void)bientot { [NSObject cancelPreviousPerformRequestsWithTarget:self selector:@selector(relit) object:nil]; [self performSelector:@selector(relit) withObject:nil afterDelay:0.12 inModes:@[NSRunLoopCommonModes]]; }
 - (void)relit {
     if (!self.ruban || !self.fenetre.visible) return;
+    // L'ancienne barre de recherche, appelée par un menu : la nôtre prend sa place.
+    try { auto l = self.rangement; OUString b("private:resource/toolbar/findbar"); if (l.is() && l->isElementVisible(b)) { l->hideElement(b); if (!self.bulle.shown) [self cherche:nil]; } } catch (const uno::Exception &) {}
     [self.ruban actualise];
 }
 
@@ -479,7 +484,26 @@ static void ensemble(const uno::Reference<frame::XModel> &m, NSString *titre, vo
 - (void)rangeGestes { NSPanel *b = self.bulleGestes; if (b.parentWindow) { [b.parentWindow removeChildWindow:b]; [b orderOut:nil]; } }
 @end
 
+/// LibreOffice traite lui-même les raccourcis avec Commande, avant tout le monde : ⌘F et ⌃⌘F se prennent ici.
+static BOOL raccourci(NSEvent *e) {
+    if (e.type != NSEventTypeKeyDown || !(e.modifierFlags & NSEventModifierFlagCommand)) return NO;
+    NSEventModifierFlags m = e.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagShift | NSEventModifierFlagOption);
+    if (![e.charactersIgnoringModifiers.lowercaseString isEqual:@"f"]) return NO;
+    Fenetre *x = [suivies objectForKey:NSApp.keyWindow] ?: [suivies objectForKey:NSApp.mainWindow];
+    if (!x.ruban || NSApp.modalWindow) return NO;
+    if (m == (NSEventModifierFlagCommand | NSEventModifierFlagControl)) { dispatch_async(dispatch_get_main_queue(), ^{ [x plein]; }); return YES; }
+    if (m == NSEventModifierFlagCommand) { dispatch_async(dispatch_get_main_queue(), ^{ [x cherche:nil]; }); return YES; }
+    return NO;
+}
 static void ecoute(void) {
+    Method s = class_getInstanceMethod(NSApp.class, @selector(sendEvent:)); IMP avant = method_getImplementation(s);
+    method_setImplementation(s, imp_implementationWithBlock(^(NSApplication *a, NSEvent *e) { if (!raccourci(e)) ((void (*)(id, SEL, NSEvent *))avant)(a, @selector(sendEvent:), e); }));
+    // Nos menus n'ont que nos lignes : ni « Remplir », ni services ajoutés par macOS.
+    [NSNotificationCenter.defaultCenter addObserverForName:NSMenuDidBeginTrackingNotification object:nil queue:nil usingBlock:^(NSNotification *n) {
+        NSMenu *k = n.object; if (k == NSApp.mainMenu || k.supermenu) return;
+        k.allowsContextMenuPlugIns = NO;
+        for (NSMenuItem *i in k.itemArray.copy) if ([i.identifier.lowercaseString containsString:@"autofill"] || [i.title isEqual:@"Remplir"] || [i.title isEqual:@"AutoFill"]) { NSInteger j = [k indexOfItem:i]; [k removeItem:i]; if (j > 0 && j == k.numberOfItems && [k itemAtIndex:j - 1].separatorItem) [k removeItemAtIndex:j - 1]; }
+    }];
     static NSPoint debut;
     [NSEvent addLocalMonitorForEventsMatchingMask:NSEventMaskLeftMouseDown | NSEventMaskLeftMouseUp | NSEventMaskKeyDown | NSEventMaskKeyUp | NSEventMaskScrollWheel handler:^NSEvent *(NSEvent *e) {
         if (e.type == NSEventTypeKeyDown && e.keyCode == 53) for (NSWindow *w in NSApp.windows) if (w.visible && [w.className containsString:@"Popover"]) {
@@ -489,13 +513,7 @@ static void ecoute(void) {
         }
         Fenetre *x = [suivies objectForKey:e.window];
         if (!x.ruban) return e;
-        // Plein écran : le même raccourci pour entrer et sortir, et Échap pour sortir. ⌘F : notre recherche.
-        if (e.type == NSEventTypeKeyDown && !x.oreille) {
-            NSEventModifierFlags m = e.modifierFlags & (NSEventModifierFlagCommand | NSEventModifierFlagControl | NSEventModifierFlagShift | NSEventModifierFlagOption);
-            BOOL f = [e.charactersIgnoringModifiers.lowercaseString isEqual:@"f"];
-            if ((f && m == (NSEventModifierFlagCommand | NSEventModifierFlagControl)) || (!m && e.keyCode == 53 && [x.module hasSuffix:@"TextDocument"] && ![x.situation[@"genre"] length] && (x.fenetre.styleMask & NSWindowStyleMaskFullScreen))) { dispatch_async(dispatch_get_main_queue(), ^{ [x plein]; }); return nil; }
-            if (f && m == NSEventModifierFlagCommand) { dispatch_async(dispatch_get_main_queue(), ^{ [x cherche:nil]; }); return nil; }
-        }
+        if (e.type == NSEventTypeKeyDown && e.keyCode == 53 && !x.oreille && !(e.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask & ~NSEventModifierFlagFunction) && [x.module hasSuffix:@"TextDocument"] && ![x.situation[@"genre"] length] && (x.fenetre.styleMask & NSWindowStyleMaskFullScreen)) { dispatch_async(dispatch_get_main_queue(), ^{ [x plein]; }); return nil; }
         if (e.type == NSEventTypeLeftMouseDown) debut = e.locationInWindow;
         if (e.type != NSEventTypeLeftMouseUp && e.type != NSEventTypeKeyUp) { [x rangeGestes]; return e; }
         [x bientot];

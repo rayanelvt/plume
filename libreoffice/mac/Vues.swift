@@ -267,6 +267,7 @@ private struct Accueil: View {
     @State private var la = false
     @State private var rayon = Rayon.documents
     @State private var recherche = ""
+    @State private var famille = "Tout"
     @State private var recents: [Carte] = []
     @State private var modeles: [Carte] = []
     private var t: Ambiance.Theme { ambiance.theme }
@@ -332,7 +333,7 @@ private struct Accueil: View {
 
     private var visibles: [Carte] {
         let l = rayon == .documents ? recents : modeles
-        return recherche.isEmpty ? l : l.filter { $0.titre.localizedStandardContains(recherche) }
+        return l.filter { (rayon == .documents || famille == "Tout" || $0.famille == famille) && (recherche.isEmpty || $0.titre.localizedStandardContains(recherche) || $0.famille.localizedStandardContains(recherche)) }
     }
 
     private var contenu: some View {
@@ -351,12 +352,25 @@ private struct Accueil: View {
             }
             .padding(.leading, 22).padding(.trailing, 16)
             .frame(height: 52)
+            if rayon == .modeles {
+                HStack(spacing: 6) {
+                    ForEach(Carte.familles, id: \.self) { f in
+                        Button { withAnimation(calme ? nil : .easeOut(duration: 0.18)) { famille = f } } label: {
+                            Text(f).font(.system(size: 12, weight: .medium)).foregroundStyle(famille == f ? .primary : .secondary).padding(.horizontal, 12).frame(height: 28)
+                                .background(.primary.opacity(famille == f ? 0.08 : 0.025), in: .capsule).contentShape(.capsule)
+                        }
+                        .buttonStyle(Souple()).accessibilityAddTraits(famille == f ? .isSelected : [])
+                    }
+                    Spacer()
+                }
+                .padding(.horizontal, 22).padding(.bottom, 6)
+            }
             GeometryReader { g in
                 ScrollView {
                     VStack(alignment: .leading, spacing: 30) {
                         if rayon == .documents && recents.isEmpty {
                             vide
-                            mur(Array(modeles.prefix(9)), g.size.width, "Pour commencer")
+                            mur(Array(modeles.prefix(12)), g.size.width, "Pour commencer")
                         } else if visibles.isEmpty {
                             Text("Rien ne correspond à « \(recherche) ».").foregroundStyle(.secondary).padding(.top, 40).frame(maxWidth: .infinity)
                         } else {
@@ -472,7 +486,10 @@ private struct Carte: Identifiable {
     let titre, url: String
     let image: URL?
     let modele: Bool
+    var famille = ""
     var id: String { url }
+    static let familles = ["Tout", "Travail", "Études", "Maison", "Tableaux", "Présentations"]
+    var pose: Bool { famille != "" && famille != "Présentations" }
     private static let noms = [
         "Beehive": "Ruche", "Blue_Curve": "Courbe bleue", "Blueprint_Plans": "Plan d'architecte", "Candy": "Bonbons", "DNA": "ADN", "Focus": "Focus",
         "Forestbird": "Oiseau des bois", "Freshes": "Fraîcheur", "Grey_Elegant": "Gris élégant", "Growing_Liberty": "Liberté", "Inspiration": "Inspiration",
@@ -482,9 +499,13 @@ private struct Carte: Identifiable {
     static func modeles() -> [Carte] {
         guard let r = Bundle.main.resourceURL,
               let l = try? FileManager.default.contentsOfDirectory(at: r.appending(path: "plume/modeles"), includingPropertiesForKeys: nil) else { return [] }
-        return l.filter { $0.pathExtension == "png" }.sorted { $0.lastPathComponent < $1.lastPathComponent }.map { p in
+        // Les modèles de Plume d'abord, puis les présentations illustrées.
+        let g = r.appending(path: "plume/gabarits")
+        let j = (try? JSONSerialization.jsonObject(with: Data(contentsOf: g.appending(path: "liste.json")))) as? [[String: String]] ?? []
+        let miens = j.map { Carte(titre: $0["titre"] ?? "", url: g.appending(path: $0["fichier"] ?? "").absoluteString, image: g.appending(path: ($0["id"] ?? "") + ".png"), modele: true, famille: $0["famille"] ?? "") }
+        return miens + l.filter { $0.pathExtension == "png" }.sorted { $0.lastPathComponent < $1.lastPathComponent }.map { p in
             let nom = p.deletingPathExtension().lastPathComponent
-            return Carte(titre: noms[nom] ?? nom.replacingOccurrences(of: "_", with: " "), url: r.appending(path: "template/common/presnt/\(nom).otp").absoluteString, image: p, modele: true)
+            return Carte(titre: noms[nom] ?? nom.replacingOccurrences(of: "_", with: " "), url: r.appending(path: "template/common/presnt/\(nom).otp").absoluteString, image: p, modele: true, famille: "Présentations")
         }
     }
 }
@@ -500,7 +521,9 @@ private struct Fiche: View {
             Text(carte.titre).font(.system(size: 14, weight: .semibold)).lineLimit(2).multilineTextAlignment(.leading)
                 .padding(.horizontal, 13).padding(.top, 12).padding(.bottom, 9)
             Group {
-                if let image {
+                if let image, carte.pose { // le haut de la page suffit à la reconnaître
+                    Color.white.aspectRatio(0.92, contentMode: .fit).overlay(alignment: .top) { Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fill) }.clipped()
+                } else if let image {
                     Image(nsImage: image).resizable().aspectRatio(contentMode: .fit).transition(.opacity)
                 } else {
                     Rectangle().fill(.primary.opacity(0.04)).aspectRatio(1.1, contentMode: .fit)

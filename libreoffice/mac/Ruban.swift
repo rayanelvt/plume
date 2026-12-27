@@ -70,7 +70,7 @@ private struct Style: Identifiable, Equatable {
 
 private struct Trouve { var quoi = "", par = "", casse = false, mot = false, outil = false, remplace = false }
 @MainActor private final class Vie: ObservableObject {
-    struct Plan { var onglets: [(String, [[Outil]])] = []; var contexte: [String: (String, [[Outil]])] = [:]; var volet: [(String, [Outil])] = [] }
+    struct Plan { var onglets: [(String, [[Outil]])] = []; var contexte: [String: (String, [[Outil]])] = [:]; var volet: [(String, [Outil])] = []; var plus: [Outil] = [] }
     private static let tout: [String: Any] = {
         guard let u = Bundle.main.resourceURL?.appendingPathComponent("plume/ruban.json"), let d = try? Data(contentsOf: u),
               let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any] else { NSLog("Plume : ruban.json illisible"); return [:] }
@@ -83,6 +83,7 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
         p.onglets = (j["onglets"] as? [[Any]] ?? []).map(page)
         p.contexte = (j["contexte"] as? [String: [Any]] ?? [:]).mapValues(page)
         p.volet = (j["volet"] as? [[String]] ?? []).map { ($0[0], $0.dropFirst().map(Outil.init)) }
+        p.plus = (j["plus"] as? [String] ?? []).map(Outil.init)
         return p
     }
 
@@ -110,15 +111,16 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
             for (_, g) in plan.onglets { for x in g { l += x } }
             for (_, g) in plan.contexte.values { for x in g { l += x } }
             for (_, x) in plan.volet { l += x }
+            l += plan.plus
             let absents = l.filter { !$0.symbole.isEmpty && NSImage(systemSymbolName: $0.symbole, accessibilityDescription: nil) == nil }.map { $0.symbole }
             var cmds = Set<String>()
-            for o in l { if o.genre == .menu { cmds.formUnion(o.sous.filter { $0 != "-" }) } else if o.genre != .special { cmds.insert(o.id) } }
+            for o in l { if o.genre == .menu { cmds.formUnion(o.sous.filter { $0 != "-" && !$0.hasPrefix(">") }) } else if o.genre != .special { cmds.insert(o.id) } }
             NSLog("Plume, symboles absents : %@", absents.joined(separator: " "))
             NSLog("Plume, commandes sans nom : %@", cmds.filter { d.nom(de: $0) == $0 }.sorted().joined(separator: " "))
         }
     }
 
-    var noms: [String] { ["Accueil"] + plan.onglets.map(\.0) + (plan.contexte[genre].map { [$0.0] } ?? []) }
+    var noms: [String] { let l = plan.onglets.map(\.0); return l.filter { $0 == "Fichier" } + ["Accueil"] + l.filter { $0 != "Fichier" } + (plan.contexte[genre].map { [$0.0] } ?? []) }
     var contextuel: String? { plan.contexte[genre]?.0 }
     var groupes: [[Outil]] { onglet == contextuel ? plan.contexte[genre]!.1 : plan.onglets.first { $0.0 == onglet }?.1 ?? [] }
 
@@ -143,7 +145,7 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
             objectWillChange.send(); genre = g
             if onglet == avant { onglet = "Accueil" }
             // Une image ou une forme choisie montre ses outils ; un tableau les propose sans déranger la frappe.
-            else if (g == "image" || g == "forme"), venait != g, let c = contextuel { onglet = c }
+            else if (g == "image" || g == "forme" || g == "diagramme"), venait != g, let c = contextuel { onglet = c }
         }
     }
     func relitStyles() {
@@ -170,10 +172,16 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
     /// Un menu du système, avec l'état du moment.
     func menu(_ cmds: [String], sous v: NSView?) {
         guard let doc, let v else { return }
-        let e = doc.lis(cmds.filter { $0 != "-" }), m = Carte()
+        let e = doc.lis(cmds.filter { $0 != "-" && !$0.hasPrefix(">") }), m = Carte()
+        var ou = m // « >Nom » ouvre un sous-menu, « > » le referme
         for c in cmds {
-            if c == "-" { m.addItem(.separator()); continue }
-            m.ajoute(doc.nom(de: c), actif: e[c]?["dispo"] as? Bool ?? true, coche: e[c]?["coche"] as? Bool ?? false) { [weak self] in self?.fais(c) }
+            if c == "-" { ou.addItem(.separator()); continue }
+            if c.hasPrefix(">") {
+                ou = m
+                if c.count > 1 { let s = Carte(), x = NSMenuItem(title: String(c.dropFirst()), action: nil, keyEquivalent: ""); x.submenu = s; m.addItem(x); ou = s }
+                continue
+            }
+            ou.ajoute(doc.nom(de: c), actif: e[c]?["dispo"] as? Bool ?? true, coche: e[c]?["coche"] as? Bool ?? false) { [weak self] in self?.fais(c) }
         }
         m.montre(sous: v)
     }
@@ -274,10 +282,10 @@ private struct Special: View {
     @State private var a = Attache()
     @State private var ouvert = false
     private static let modele: [String: (String, String)] = ["@tableau": ("Tableau", "tablecells"), "@formes": ("Forme", "square.on.circle"), "@marges": ("Marges", "rectangle.inset.filled"), "@orientation": ("Orientation", "rectangle.portrait.rotate"),
-        "@format": ("Format", "doc"), "@colonnes": ("Colonnes", "text.alignleft"), "@entete": ("En-tête, pied", "rectangle.topthird.inset.filled"), "@disposition": ("Disposition", "rectangle.split.2x2"), "@zoom": ("Zoom", "magnifyingglass")]
+        "@format": ("Format", "doc"), "@colonnes": ("Colonnes", "text.alignleft"), "@entete": ("En-tête, pied", "rectangle.topthird.inset.filled"), "@disposition": ("Disposition", "rectangle.split.2x2"), "@diagramme": ("Diagramme", "chart.bar"), "@theme": ("Thème", "swatchpalette"), "@genre": ("Type", "chart.bar.xaxis"), "@donnees": ("Données", "tablecells"), "@teintes": ("Couleurs", "swatchpalette"), "@zoom": ("Zoom", "magnifyingglass")]
     var body: some View {
         let (nom, s) = Self.modele[quoi] ?? (quoi, "")
-        Button { if quoi == "@tableau" || quoi == "@formes" { ouvert.toggle() } else { menu().montre(sous: a.vue ?? NSView()) } } label: {
+        Button { if ["@tableau", "@formes", "@diagramme", "@theme", "@genre", "@donnees", "@teintes"].contains(quoi) { ouvert.toggle() } else { menu().montre(sous: a.vue ?? NSView()) } } label: {
             HStack(spacing: 5) {
                 Picto(vie: vie, symbole: s, cmd: quoi)
                 if ecrit { Text(quoi == "@zoom" ? "\(Int(vie.nombre("ZoomValue") ?? 100)) %" : nom).font(.system(size: 12)).fixedSize() }
@@ -287,7 +295,18 @@ private struct Special: View {
         .buttonStyle(Touche(serre: !ecrit)).background(Ancre(a: a)).help(nom).accessibilityLabel(nom)
         .bulle($ouvert) {
             if quoi == "@tableau" { Quadrille { c, l in ouvert = false; vie.fais("InsertTable", ["Columns:long": c, "Rows:long": l]) } plus: { ouvert = false; vie.fais("InsertTable") } }
-            else { Formes(vie: vie) { ouvert = false; vie.fais($0) } }
+            else if quoi == "@formes" { Formes(vie: vie) { ouvert = false; vie.fais($0) } }
+            else if quoi == "@theme" { Habits(vie: vie) }
+            else if quoi == "@donnees" { Donnees(vie: vie) { ouvert = false } }
+            else if quoi == "@teintes" { Teintes(vie: vie).padding(16).frame(width: 260) }
+            else {
+                VStack(alignment: .leading, spacing: 10) {
+                    Text(quoi == "@genre" ? "Type de diagramme" : "Insérer un diagramme").font(.system(size: 13, weight: .semibold))
+                    Genres(actuel: quoi == "@genre" ? vie.doc?.diagrammeChoisi["genre"] as? String : nil) { g in ouvert = false; if quoi == "@genre" { vie.doc?.regleDiagramme(["genre": g]) } else { vie.doc?.insereDiagramme(g) } }
+                    if quoi == "@diagramme" && vie.module.hasSuffix("SpreadsheetDocument") { Text("Choisissez d'abord les cellules à représenter.").font(.system(size: 11)).foregroundStyle(.secondary) }
+                }
+                .padding(16)
+            }
         }
     }
     private func menu() -> Carte {
@@ -362,23 +381,43 @@ private struct Quadrille: View {
         .padding(16)
     }
 }
+/// Toutes les formes, rangées par famille.
 private struct Formes: View {
     let vie: Vie
     let choisis: (String) -> Void
-    private static let l: [(String, String, String)] = [("BasicShapes.rectangle", "rectangle", "Rectangle"), ("BasicShapes.round-rectangle", "app", "Rectangle arrondi"), ("BasicShapes.ellipse", "circle", "Ellipse"), ("BasicShapes.isosceles-triangle", "triangle", "Triangle"), ("BasicShapes.diamond", "diamond", "Losange"), ("BasicShapes.hexagon", "hexagon", "Hexagone"),
-        ("Line", "line.diagonal", "Trait"), ("LineArrowEnd", "line.diagonal.arrow", "Flèche fine"), ("ArrowShapes.right-arrow", "arrowshape.right", "Flèche"), ("ArrowShapes.left-right-arrow", "arrow.left.and.right", "Double flèche"), ("StarShapes.star5", "star", "Étoile"), ("StarShapes.bang", "seal", "Éclat"),
-        ("SymbolShapes.heart", "heart", "Cœur"), ("SymbolShapes.sun", "sun.max", "Soleil"), ("SymbolShapes.moon", "moon", "Lune"), ("SymbolShapes.cloud", "cloud", "Nuage"), ("CalloutShapes.round-rectangular-callout", "bubble.left", "Bulle"), ("Freeline_Unfilled", "scribble", "À main levée")]
+    private static let traits: [(String, String, String)] = [("Line", "line.diagonal", "Trait"), ("LineArrowEnd", "line.diagonal.arrow", "Flèche fine"), ("LineArrows", "arrow.up.left.and.arrow.down.right", "Double flèche fine"), ("ConnectorCurve", "point.topleft.down.to.point.bottomright.curvepath", "Connecteur courbe"), ("Connector", "arrow.turn.down.right", "Connecteur"), ("Bezier_Unfilled", "scribble.variable", "Courbe"), ("Polygon_Unfilled", "skew", "Polygone"), ("Freeline_Unfilled", "scribble", "À main levée")]
+    private static let familles: [(String, String)] = [("BasicShapes", "De base"), ("ArrowShapes", "Flèches"), ("StarShapes", "Étoiles et bandeaux"), ("SymbolShapes", "Symboles"), ("CalloutShapes", "Bulles"), ("FlowChartShapes", "Organigramme")]
+    private static let toutes: [String] = ((try? FileManager.default.contentsOfDirectory(atPath: (Bundle.main.resourcePath ?? "") + "/plume/icones")) ?? []).filter { $0.contains("Shapes.") }.map { String($0.dropLast(4)) }.sorted()
+    @State private var cherche = ""
     var body: some View {
         VStack(alignment: .leading, spacing: 10) {
-            Text("Forme").font(.system(size: 13, weight: .semibold))
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(38), spacing: 4), count: 6), spacing: 4) {
-                ForEach(Self.l, id: \.0) { c, s, n in
-                    Button { choisis(c) } label: { Image(systemName: s).font(.system(size: 17, weight: .light)).frame(width: 38, height: 36) }.buttonStyle(Touche()).help(n).accessibilityLabel(n)
+            TextField("Chercher une forme", text: $cherche).textFieldStyle(.roundedBorder)
+            ScrollView {
+                VStack(alignment: .leading, spacing: 12) {
+                    if cherche.isEmpty { groupe("Traits", Self.traits.map { ($0.0, $0.1, $0.2) }) }
+                    ForEach(Self.familles, id: \.0) { f, n in
+                        let l = Self.toutes.filter { $0.hasPrefix(f + ".") }.map { ($0, "", vie.doc?.nom(de: $0) ?? $0) }.filter { cherche.isEmpty || $0.2.localizedCaseInsensitiveContains(cherche) }
+                        if !l.isEmpty { groupe(n, l) }
+                    }
                 }
             }
-            Text("Puis tracez-la sur la page.").font(.system(size: 11)).foregroundStyle(.secondary)
+            .frame(height: 330).scrollIndicators(.never)
+            Text("Choisissez, puis tracez sur la page.").font(.system(size: 11)).foregroundStyle(.secondary)
         }
-        .padding(16)
+        .padding(16).frame(width: 322)
+    }
+    private func groupe(_ t: String, _ l: [(String, String, String)]) -> some View {
+        VStack(alignment: .leading, spacing: 5) {
+            Text(t).font(.system(size: 11, weight: .semibold)).foregroundStyle(.secondary)
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(34), spacing: 2), count: 8), spacing: 2) {
+                ForEach(l, id: \.0) { c, s, n in
+                    Button { choisis(c) } label: {
+                        Group { if s.isEmpty, let i = vie.doc?.dessin(de: c) { Image(nsImage: i).renderingMode(.template).resizable().frame(width: 24, height: 24) } else { Image(systemName: s).font(.system(size: 16, weight: .light)) } }.frame(width: 34, height: 34)
+                    }
+                    .buttonStyle(Touche()).help(n).accessibilityLabel(n)
+                }
+            }
+        }
     }
 }
 
@@ -660,6 +699,13 @@ private struct Suite: View {
                 for b in l { let c = b["menu"] as? String ?? b.nomCommande; s.ajoute(b["nom"] as? String ?? c, actif: e[c]?["dispo"] as? Bool ?? true, coche: e[c]?["coche"] as? Bool ?? false) { [vie] in vie.fais(c) } }
                 let x = NSMenuItem(title: g, action: nil, keyEquivalent: ""); x.submenu = s; m.addItem(x)
             }
+            if let d = vie.doc, !vie.plan.plus.isEmpty {
+                m.addItem(.separator())
+                for o in vie.plan.plus {
+                    let s = Carte(), e = d.lis(o.sous.filter { $0 != "-" }), x = NSMenuItem(title: o.id, action: nil, keyEquivalent: ""); x.submenu = s; m.addItem(x)
+                    for c in o.sous { if c == "-" { s.addItem(.separator()) } else { s.ajoute(d.nom(de: c), actif: e[c]?["dispo"] as? Bool ?? true, coche: e[c]?["coche"] as? Bool ?? false) { [vie] in vie.fais(c) } } }
+                }
+            }
             m.addItem(.separator())
             if vie.texte { let k = "plume.sansGestes", non = UserDefaults.standard.bool(forKey: k); m.ajoute("Petite barre sur la sélection", coche: !non) { UserDefaults.standard.set(!non, forKey: k) } }
             m.ajoute("Personnaliser la barre…") { [vie] in vie.compose = true }
@@ -725,6 +771,17 @@ private struct Volet: View {
     @ObservedObject var vie: Vie
     @State private var page = "Texte"
     var body: some View {
+        let g = vie.situation["genre"] as? String ?? ""
+        VStack(spacing: 0) {
+            if ["forme", "image", "diagramme"].contains(g) {
+                ScrollView { Objet(vie: vie, genre: g).padding(.horizontal, 16).padding(.vertical, 18) }.scrollIndicators(.never)
+            } else { ordinaire }
+        }
+        .frame(maxWidth: .infinity, maxHeight: .infinity)
+        .background(Color(nsColor: PlumeFond()))
+        .overlay(alignment: .leading) { Rectangle().fill(.primary.opacity(0.07)).frame(width: 1) }
+    }
+    private var ordinaire: some View {
         VStack(spacing: 0) {
             if vie.texte {
                 HStack(spacing: 2) {
@@ -756,9 +813,6 @@ private struct Volet: View {
             }
             .scrollIndicators(.never)
         }
-        .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: PlumeFond()))
-        .overlay(alignment: .leading) { Rectangle().fill(.primary.opacity(0.07)).frame(width: 1) }
     }
     private var police: some View {
         VStack(spacing: 8) {
@@ -806,7 +860,7 @@ private struct Volet: View {
         }
     }
     @ViewBuilder private var pages: some View {
-        Section1("Page") { VStack(alignment: .leading, spacing: 4) { ForEach(["@format", "@orientation", "@colonnes", "@entete"], id: \.self) { Special(vie: vie, quoi: $0) } } }
+        Section1("Page") { VStack(alignment: .leading, spacing: 4) { ForEach(["@theme", "@format", "@orientation", "@colonnes", "@entete"], id: \.self) { Special(vie: vie, quoi: $0) } } }
         Section1("Marges") {
             VStack(alignment: .leading, spacing: 10) {
                 Special(vie: vie, quoi: "@marges")
@@ -1080,5 +1134,262 @@ private struct Recherche: View {
         let l = doc.commandes.map { ($0, plat($0[1])) }.filter { c in mots.allSatisfy { c.1.contains($0) } }.sorted { ($0.1.hasPrefix(q) ? 0 : 1, $0.1.count) < ($1.1.hasPrefix(q) ? 0 : 1, $1.1.count) }.filter { vus.insert($0.1).inserted }.prefix(40).map(\.0)
         let e = doc.lis(l.map { $0[0] })
         outils = l.filter { e[$0[0]]?["dispo"] as? Bool ?? true }
+    }
+}
+
+// MARK: Diagrammes, formes et images
+
+private let harmonies: [[Int]] = [[0x3478C6, 0x7DB3E8, 0xF2A65A, 0x6BBF9C, 0xB58BD6, 0xE0798A], [0x2F5D46, 0x5E9C76, 0xA8CDB1, 0xD9B75B, 0xC9804A, 0x7A8F5A], [0xE0798A, 0xF3B6BE, 0xB58BD6, 0xF2A65A, 0x8CC4C9, 0x6C5B7B], [0x1D1D1F, 0x6E6E73, 0xAEAEB4, 0xD1D1D6, 0x48484A, 0x8E8E93],
+                                  [0xC8553D, 0xF28F3B, 0xFFD5C2, 0x588B8B, 0x2D3047, 0x93B7BE], [0x4F58BE, 0x8C93E0, 0xC5C9F5, 0xF2A7C3, 0x7ED0D6, 0xF7D488], [0x14717F, 0x3FA7B5, 0xA6DDE6, 0xF4D58D, 0xBF4342, 0x708D81], [0x8A5A44, 0xC08A6B, 0xE6C9A8, 0x7A8B6F, 0xB0B89A, 0x5C4033]]
+private struct Genres: View {
+    let actuel: String?
+    let choisis: (String) -> Void
+    private static let l = [("colonnes", "chart.bar.fill", "Colonnes"), ("barres", "chart.bar.xaxis", "Barres"), ("courbe", "chart.xyaxis.line", "Courbe"), ("aires", "chart.line.uptrend.xyaxis", "Aires"), ("secteurs", "chart.pie.fill", "Secteurs"), ("anneau", "circle.circle", "Anneau"), ("nuage", "chart.dots.scatter", "Points"), ("radar", "hexagon", "Radar")]
+    var body: some View {
+        LazyVGrid(columns: Array(repeating: GridItem(.flexible(minimum: 50), spacing: 4), count: 4), spacing: 4) {
+            ForEach(Self.l, id: \.0) { c, s, n in
+                Button { choisis(c) } label: { VStack(spacing: 4) { Image(systemName: s).font(.system(size: 17, weight: .light)).rotationEffect(.degrees(c == "barres" ? 90 : 0)).frame(height: 22); Text(n).font(.system(size: 10)).lineLimit(1) }.frame(maxWidth: .infinity).frame(height: 48) }
+                    .buttonStyle(Touche(active: actuel == c)).accessibilityLabel(n).accessibilityAddTraits(actuel == c ? .isSelected : [])
+            }
+        }
+    }
+}
+private struct Teintes: View {
+    @ObservedObject var vie: Vie
+    var body: some View {
+        let k = vie.doc?.diagrammeChoisi["couleurs"] as? [Int] ?? []
+        VStack(alignment: .leading, spacing: 6) {
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 6), GridItem(.flexible(), spacing: 6)], spacing: 6) {
+                ForEach(harmonies, id: \.self) { h in
+                    let la = !k.isEmpty && zip(h, k).allSatisfy { $0 == $1 }
+                    Button { vie.doc?.regleDiagramme(["couleurs": h]) } label: { HStack(spacing: 0) { ForEach(h, id: \.self) { Rectangle().fill(couleurDe($0)) } }.frame(height: 22).clipShape(.rect(cornerRadius: 6)).padding(3).overlay(RoundedRectangle(cornerRadius: 9).strokeBorder(.tint, lineWidth: 1.5).opacity(la ? 1 : 0)) }.buttonStyle(Souple()).accessibilityLabel("Couleurs du diagramme")
+                }
+            }
+        }
+    }
+}
+/// Un petit tableau pour changer les chiffres d'un diagramme.
+private struct Donnees: View {
+    @ObservedObject var vie: Vie
+    let fini: () -> Void
+    @State private var l: [String] = []
+    @State private var c: [String] = []
+    @State private var v: [[String]] = []
+    private func nombre(_ s: String) -> Any { Double(s.replacingOccurrences(of: ",", with: ".").replacingOccurrences(of: " ", with: "")) ?? NSNull() as Any }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Données du diagramme").font(.system(size: 13, weight: .semibold))
+            ScrollView([.horizontal, .vertical]) {
+                Grid(horizontalSpacing: 4, verticalSpacing: 4) {
+                    GridRow {
+                        Color.clear.frame(width: 104, height: 1)
+                        ForEach(c.indices, id: \.self) { i in case1(Binding(get: { i < c.count ? c[i] : "" }, set: { if i < c.count { c[i] = $0 } }), gras: true) }
+                        Button { c.append("Série \(c.count + 1)"); for i in v.indices { v[i].append("") } } label: { Image(systemName: "plus").font(.system(size: 11)) }.buttonStyle(Touche()).help("Ajouter une série").accessibilityLabel("Ajouter une série")
+                    }
+                    ForEach(l.indices, id: \.self) { y in
+                        GridRow {
+                            case1(Binding(get: { y < l.count ? l[y] : "" }, set: { if y < l.count { l[y] = $0 } }), gras: true).frame(width: 104)
+                            ForEach(c.indices, id: \.self) { x in case1(Binding(get: { y < v.count && x < v[y].count ? v[y][x] : "" }, set: { if y < v.count && x < v[y].count { v[y][x] = $0 } }), gras: false) }
+                            Button { if l.count > 1 { l.remove(at: y); v.remove(at: y) } } label: { Image(systemName: "minus").font(.system(size: 11)) }.buttonStyle(Touche()).help("Retirer la ligne").accessibilityLabel("Retirer la ligne")
+                        }
+                    }
+                }
+            }
+            .frame(height: 220)
+            HStack {
+                Button("Ajouter une ligne") { l.append("Ligne \(l.count + 1)"); v.append(Array(repeating: "", count: c.count)) }.buttonStyle(.plain).foregroundStyle(.tint).font(.system(size: 12))
+                if c.count > 1 { Button("Retirer la dernière série") { c.removeLast(); for i in v.indices { v[i].removeLast() } }.buttonStyle(.plain).foregroundStyle(.secondary).font(.system(size: 12)) }
+                Spacer()
+                Button("Appliquer") { vie.doc?.regleDiagramme(["lignes": l, "colonnes": c, "donnees": v.map { $0.map(nombre) }]); fini() }.buttonStyle(.borderedProminent).keyboardShortcut(.defaultAction)
+            }
+        }
+        .padding(16).frame(width: 420)
+        .onAppear {
+            let d = vie.doc?.diagrammeChoisi ?? [:]
+            l = d["lignes"] as? [String] ?? []; c = d["colonnes"] as? [String] ?? []
+            v = (d["donnees"] as? [[Any]] ?? []).map { $0.map { ($0 as? Double).map { $0.formatted(.number.grouping(.never).precision(.fractionLength(0...6)).locale(francais)) } ?? "" } }
+            for i in v.indices where v[i].count < c.count { v[i] += Array(repeating: "", count: c.count - v[i].count) }
+        }
+    }
+    private func case1(_ t: Binding<String>, gras: Bool) -> some View { TextField("", text: t).textFieldStyle(.plain).font(.system(size: 12, weight: gras ? .medium : .regular)).multilineTextAlignment(gras ? .leading : .trailing).padding(.horizontal, 7).frame(minWidth: 74).frame(height: 26).background(.primary.opacity(gras ? 0.07 : 0.035), in: .rect(cornerRadius: 6)) }
+}
+/// Le panneau quand une forme, une image ou un diagramme est choisi.
+private struct Objet: View {
+    @ObservedObject var vie: Vie
+    let genre: String
+    @State private var o: [String: Any] = [:]
+    @State private var d: [String: Any] = [:]
+    @State private var titre = ""
+    @State private var chiffres = false
+    private func n(_ k: String) -> Double { (o[k] as? NSNumber)?.doubleValue ?? 0 }
+    private func relit() { let x = vie.doc?.objetChoisi ?? [:]; if x as NSDictionary != o as NSDictionary { o = x }; if genre == "diagramme" { let y = vie.doc?.diagrammeChoisi ?? [:]; if y as NSDictionary != d as NSDictionary { d = y; titre = y["titre"] as? String ?? "" } } }
+    private func pose(_ a: [String: Any]) { vie.doc?.regleObjet(a); relit() }
+    private func regle(_ a: [String: Any]) { vie.doc?.regleDiagramme(a); relit() }
+    // fond, dégradé vers, trait
+    private static let allures: [(Int, Int, Int)] = [(0x3478C6, -1, -1), (0xDCEBFA, -1, 0x3478C6), (-1, -1, 0x3478C6), (0x7DB3E8, 0x3458C6, -1), (0x3E8E5A, -1, -1), (0xE3F0E6, -1, 0x3E8E5A), (0xF6C28B, 0xE0798A, -1), (0xFBE8A6, -1, -1), (0xF9CBD6, -1, -1), (0xE6D0F3, -1, 0x7256B8), (0x2C2C2E, -1, -1), (0xF2F2F4, -1, -1)]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 20) {
+            if genre == "diagramme" { diagramme } else {
+                if genre == "forme" && o["fond"] != nil { allures }
+                if o["fond"] != nil { fond }
+                if o["trait"] != nil && genre == "forme" { trait }
+                if o["image"] != nil { image }
+                effets
+            }
+            Section1("Taille") {
+                VStack(spacing: 8) {
+                    Pas("Largeur", n("largeur") / 1000, 0.25, 0.1...100, "cm") { pose(["largeur": Int($0 * 1000)]) }
+                    Pas("Hauteur", n("hauteur") / 1000, 0.25, 0.1...100, "cm") { pose(["hauteur": Int($0 * 1000)]) }
+                    if o["angle"] != nil && genre != "diagramme" { Pas("Rotation", n("angle"), 15, -360...360, "°") { pose(["angle": $0.truncatingRemainder(dividingBy: 360)]) } }
+                }
+            }
+            Button("Tous les réglages…") { vie.fais(genre == "image" && vie.texte ? "GraphicDialog" : genre == "diagramme" && vie.texte ? "FrameDialog" : "TransformDialog") }.buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.tint)
+        }
+        .onAppear(perform: relit).onReceive(vie.$etats) { _ in relit() }.onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in relit() }
+    }
+    private var allures: some View {
+        Section1("Allure") {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 6), spacing: 8) {
+                ForEach(Self.allures.indices, id: \.self) { i in
+                    let (f, g, t) = Self.allures[i]
+                    Button { var a: [String: Any] = ["trait": t]; if g >= 0 { a["degrade"] = [f, g] } else { a["fond"] = f }; if t >= 0 { a["epaisseur"] = 50 }; pose(a) } label: {
+                        RoundedRectangle(cornerRadius: 7, style: .continuous).fill(f < 0 ? AnyShapeStyle(.clear) : g < 0 ? AnyShapeStyle(couleurDe(f)) : AnyShapeStyle(LinearGradient(colors: [couleurDe(f), couleurDe(g)], startPoint: .topLeading, endPoint: .bottomTrailing)))
+                            .overlay(RoundedRectangle(cornerRadius: 7, style: .continuous).strokeBorder(t < 0 ? Color.primary.opacity(0.08) : couleurDe(t), lineWidth: t < 0 ? 1 : 1.5)).frame(height: 28)
+                    }
+                    .buttonStyle(Souple()).accessibilityLabel("Allure \(i + 1)")
+                }
+            }
+        }
+    }
+    private var fond: some View {
+        Section1("Fond") {
+            VStack(spacing: 8) {
+                ligne("Couleur") { Puits(titre: "Fond", k: o["fond"] as? Int ?? -1) { pose(["fond": $0]) } }
+                if genre == "forme" { Pas("Transparence", n("voile"), 10, 0...100, "%") { pose(["voile": Int($0)]) } }
+            }
+        }
+    }
+    private var trait: some View {
+        Section1("Contour") {
+            VStack(spacing: 8) {
+                ligne("Couleur") { Puits(titre: "Contour", k: o["trait"] as? Int ?? -1) { pose(["trait": $0]) } }
+                Pas("Épaisseur", n("epaisseur") / 35.278, 0.5, 0...30, "pt") { pose(["epaisseur": Int(($0 * 35.278).rounded())]) }
+                bascule("Pointillés", o["tirets"]) { pose(["tirets": $0]) }
+            }
+        }
+    }
+    private var image: some View {
+        Section1("Image") {
+            VStack(spacing: 8) {
+                Pas("Luminosité", n("clarte"), 5, -100...100, "%") { pose(["clarte": Int($0)]) }
+                Pas("Contraste", n("contraste"), 5, -100...100, "%") { pose(["contraste": Int($0)]) }
+                Pas("Transparence", n("voile"), 10, 0...100, "%") { pose(["voile": Int($0), "image": true]) }
+            }
+        }
+    }
+    @ViewBuilder private var effets: some View {
+        if o["ombre"] != nil || o["arrondi"] != nil {
+            Section1("Effets") {
+                VStack(spacing: 8) {
+                    if o["ombre"] != nil { bascule("Ombre douce", o["ombre"]) { pose(["ombre": $0]) } }
+                    if o["arrondi"] != nil { Pas("Coins arrondis", n("arrondi") / 1000, 0.1, 0...10, "cm") { pose(["arrondi": Int($0 * 1000)]) } }
+                }
+            }
+        }
+    }
+    @ViewBuilder private var diagramme: some View {
+        Section1("Type") { Genres(actuel: d["genre"] as? String) { regle(["genre": $0]) } }
+        Section1("Contenu") {
+            VStack(alignment: .leading, spacing: 8) {
+                TextField("Titre", text: $titre).textFieldStyle(.roundedBorder).onSubmit { regle(["titre": titre]) }
+                if d["propres"] as? Bool ?? false { Button { chiffres = true } label: { Label("Modifier les données…", systemImage: "tablecells").font(.system(size: 12)).frame(maxWidth: .infinity).frame(height: 28).background(.tint.opacity(0.12), in: .rect(cornerRadius: 8, style: .continuous)).contentShape(.rect) }.buttonStyle(.plain).foregroundStyle(.tint).bulle($chiffres) { Donnees(vie: vie) { chiffres = false; relit() } } }
+                else { Text("Les chiffres viennent des cellules : changez-les dans la feuille.").font(.system(size: 11)).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
+            }
+        }
+        Section1("Couleurs") { Teintes(vie: vie) }
+        Section1("Affichage") {
+            VStack(spacing: 8) {
+                ForEach([("legende", "Légende"), ("valeurs", "Valeurs"), ("grille", "Quadrillage"), ("empile", "Empiler"), ("lisse", "Courbes lisses"), ("relief", "Relief")], id: \.0) { k, t in bascule(t, d[k]) { regle([k: $0]) } }
+            }
+        }
+    }
+    private func ligne<C: View>(_ t: String, @ViewBuilder _ c: () -> C) -> some View { HStack { Text(t).font(.system(size: 12)); Spacer(); c() } }
+    private func bascule(_ t: String, _ v: Any?, _ f: @escaping (Bool) -> Void) -> some View { HStack { Text(t).font(.system(size: 12)); Spacer(); Toggle(t, isOn: Binding(get: { v as? Bool ?? false }, set: f)).labelsHidden().toggleStyle(.switch).controlSize(.mini) } }
+}
+private struct Puits: View {
+    let titre: String; let k: Int; let choisis: (Int) -> Void
+    @State private var ouvert = false
+    var body: some View {
+        Button { ouvert.toggle() } label: {
+            HStack(spacing: 6) { RoundedRectangle(cornerRadius: 5).fill(k < 0 ? AnyShapeStyle(.clear) : AnyShapeStyle(couleurDe(k))).overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.primary.opacity(0.15))).overlay { if k < 0 { Image(systemName: "slash.circle").font(.system(size: 10)).foregroundStyle(.secondary) } }.frame(width: 34, height: 18); Chevron() }
+        }
+        .buttonStyle(Champ()).accessibilityLabel("Couleur : \(titre)").bulle($ouvert) { Nuancier(titre: titre, actuelle: k, sans: "Aucun") { choisis($0); ouvert = false } }
+    }
+}
+
+// MARK: Les thèmes de document
+
+private struct Habit: Identifiable {
+    let nom, titres, corps: String; let graisse: Int; let k: [Int] // encre, titre, accent, clair, doux, second
+    var id: String { nom }
+    static let tous = [
+        Habit(nom: "Épure", titres: "Helvetica Neue", corps: "Helvetica Neue", graisse: 150, k: [0x2C2C2E, 0x1D1D1F, 0x0A6CD6, 0xF3F6FA, 0xD8E2EE, 0x6E6E73]),
+        Habit(nom: "Sauge", titres: "Avenir Next", corps: "Georgia", graisse: 150, k: [0x2C332E, 0x2F4A3A, 0x3E8E5A, 0xEDF5EF, 0xCFE0D4, 0x6B7F71]),
+        Habit(nom: "Éditorial", titres: "Didot", corps: "Baskerville", graisse: 100, k: [0x262626, 0x111111, 0x9A3B2E, 0xFAF6F1, 0xE3D8CA, 0x7A6F63]),
+        Habit(nom: "Lavande", titres: "Avenir Next", corps: "Avenir Next", graisse: 125, k: [0x33303D, 0x4A3F73, 0x7A5FC0, 0xF5F2FC, 0xDDD5F0, 0x7D7690]),
+        Habit(nom: "Terracotta", titres: "Palatino", corps: "Palatino", graisse: 150, k: [0x3A2E29, 0x6B3A2A, 0xC0603F, 0xFCF3EE, 0xEBD3C7, 0x8C7468]),
+        Habit(nom: "Océan", titres: "Gill Sans", corps: "Gill Sans", graisse: 150, k: [0x24333B, 0x0F4C5C, 0x14808F, 0xEEF8F9, 0xC5E2E6, 0x5E7A83]),
+        Habit(nom: "Poudre", titres: "Optima", corps: "Avenir Next", graisse: 150, k: [0x3B3034, 0x8A3F5A, 0xC4617F, 0xFDF3F6, 0xF1D3DC, 0x8F7780]),
+        Habit(nom: "Bureau", titres: "Arial", corps: "Arial", graisse: 150, k: [0x222222, 0x1F3864, 0x2F5597, 0xEFF3FA, 0xC9D5EA, 0x5B6B85]),
+        Habit(nom: "Classique", titres: "Times New Roman", corps: "Times New Roman", graisse: 150, k: [0x111111, 0x111111, 0x3A3A3C, 0xF5F5F5, 0xD6D6D6, 0x5A5A5A]),
+        Habit(nom: "Forêt", titres: "Futura", corps: "Avenir Next", graisse: 125, k: [0x263029, 0x1E3B2C, 0x5B7F3A, 0xF2F6EC, 0xD5E1C6, 0x68755F]),
+        Habit(nom: "Miel", titres: "Georgia", corps: "Georgia", graisse: 150, k: [0x352D1F, 0x6B4A10, 0xB07A12, 0xFDF7E8, 0xEFDFB6, 0x8A7A55]),
+        Habit(nom: "Nuit bleue", titres: "Avenir Next", corps: "Helvetica Neue", graisse: 150, k: [0x23283B, 0x1B2550, 0x4F58BE, 0xF1F2FC, 0xCFD3F2, 0x686E8C]),
+        Habit(nom: "Cerise", titres: "Futura", corps: "Helvetica Neue", graisse: 150, k: [0x2E2326, 0x7A1530, 0xC2264B, 0xFDF1F4, 0xF0CBD4, 0x82666D]),
+        Habit(nom: "Papier", titres: "Baskerville", corps: "Baskerville", graisse: 150, k: [0x33302B, 0x4A4035, 0x8A6A3B, 0xF9F6EF, 0xE2D9C6, 0x7C7365]),
+        Habit(nom: "Menthe", titres: "Avenir Next", corps: "Avenir Next", graisse: 150, k: [0x26332F, 0x15574A, 0x1F9A83, 0xEDF9F6, 0xC2E8DF, 0x5F7D75]),
+        Habit(nom: "Studio", titres: "Futura", corps: "Futura", graisse: 100, k: [0x1D1D1F, 0x1D1D1F, 0xF05A28, 0xFFF5F0, 0xFAD3C3, 0x6E6E73]),
+        Habit(nom: "Machine", titres: "American Typewriter", corps: "American Typewriter", graisse: 150, k: [0x2A2A2A, 0x2A2A2A, 0x5C7C8A, 0xF4F6F7, 0xD0DADF, 0x737373]),
+        Habit(nom: "Corail", titres: "Avenir Next", corps: "Georgia", graisse: 150, k: [0x35302F, 0x9C3D33, 0xE4715F, 0xFEF4F1, 0xF7D3CB, 0x8B7571])]
+}
+/// Un clic habille tout le document : polices, couleurs, tableaux.
+private struct Habits: View {
+    @ObservedObject var vie: Vie
+    @AppStorage("plume.habit.polices") private var polices = true
+    @AppStorage("plume.habit.couleurs") private var couleurs = true
+    @AppStorage("plume.habit.tableaux") private var tableaux = true
+    @State private var mis = ""
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            HStack {
+                Text("Thème du document").font(.system(size: 15, weight: .semibold)); Spacer()
+                if !mis.isEmpty { Button("Annuler") { vie.fais("Undo"); mis = "" }.buttonStyle(.plain).foregroundStyle(.tint).font(.system(size: 12)) }
+            }
+            ScrollView {
+                LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
+                    ForEach(Habit.tous) { h in
+                        Button { mis = h.nom; vie.doc?.habille(["titres": h.titres, "corps": h.corps, "graisse": h.graisse, "palette": h.k, "polices": polices, "couleurs": couleurs, "tableaux": tableaux]); vie.relitStyles() } label: { vignette(h) }
+                            .buttonStyle(Souple()).accessibilityLabel("Thème \(h.nom)").accessibilityAddTraits(mis == h.nom ? .isSelected : [])
+                    }
+                }
+                .padding(2)
+            }
+            .frame(height: 370).scrollIndicators(.never)
+            HStack(spacing: 14) { Text("Changer").foregroundStyle(.secondary); Toggle("Polices", isOn: $polices); Toggle("Couleurs", isOn: $couleurs); Toggle("Tableaux", isOn: $tableaux) }.toggleStyle(.checkbox).font(.system(size: 12))
+        }
+        .padding(18).frame(width: 392)
+    }
+    private func vignette(_ h: Habit) -> some View {
+        VStack(spacing: 5) {
+            VStack(alignment: .leading, spacing: 4) {
+                Text("Titre").font(.custom(h.titres, size: 17)).fontWeight(h.graisse > 110 ? .bold : .regular).foregroundStyle(couleurDe(h.k[1])).lineLimit(1)
+                Text("Sous-partie").font(.custom(h.titres, size: 9)).fontWeight(.semibold).foregroundStyle(couleurDe(h.k[2])).lineLimit(1)
+                Text("Un texte dans ces polices, tout simplement.").font(.custom(h.corps, size: 7)).foregroundStyle(couleurDe(h.k[0])).lineLimit(2).fixedSize(horizontal: false, vertical: true)
+                VStack(spacing: 0) { Rectangle().fill(couleurDe(h.k[2])); Rectangle().fill(.white); Rectangle().fill(couleurDe(h.k[3])) }.frame(height: 15).clipShape(.rect(cornerRadius: 2)).overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(couleurDe(h.k[4]), lineWidth: 0.5))
+            }
+            .padding(9).frame(maxWidth: .infinity, alignment: .leading).frame(height: 88).background(.white, in: .rect(cornerRadius: 9, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(mis == h.nom ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.1)), lineWidth: mis == h.nom ? 2 : 1))
+            Text(h.nom).font(.system(size: 11)).foregroundStyle(mis == h.nom ? .primary : .secondary)
+        }
     }
 }

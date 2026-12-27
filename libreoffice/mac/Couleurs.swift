@@ -150,6 +150,7 @@ struct Libre: View {
 struct Nuancier: View {
     let titre: String
     var actuelle: Int? = nil
+    var sans = "Automatique"
     let choisis: (Int) -> Void
     private func prends(_ k: Int) { Recentes.ajoute(k, "texte"); choisis(k) }
     var body: some View {
@@ -157,7 +158,7 @@ struct Nuancier: View {
             HStack {
                 Text(titre).font(.system(size: 13, weight: .semibold))
                 Spacer()
-                Button("Automatique") { choisis(-1) }.buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.tint)
+                Button(sans) { choisis(-1) }.buttonStyle(.plain).font(.system(size: 12)).foregroundStyle(.tint)
             }
             RangeeRecentes("texte", choisie: actuelle, choisis: prends)
             Grille(choisie: actuelle, choisis: prends)

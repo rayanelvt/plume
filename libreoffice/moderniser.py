@@ -162,6 +162,7 @@ import json
 os.makedirs(f"{part}/plume/icones", exist_ok=True)
 json.dump(barres, open(f"{part}/plume/barres.json", "w", encoding="utf-8"), ensure_ascii=False)
 import shutil
+for c, d in json.load(open(f"{ICI}/icones/formes.json")).items(): open(f"{part}/plume/icones/{c}.svg", "w").write(d) # les formes, dessins monochromes de LibreOffice
 shutil.copy(f"{ICI}/icones/ruban.json", f"{part}/plume/ruban.json") # la barre à onglets (mac/Ruban.swift)
 sans = set()
 for b in {b["cmd"]: b for l in barres.values() for b in l}.values():
@@ -285,12 +286,14 @@ if barre_mac:
 # --- Vignettes des modèles pour l'accueil -----------------------------------
 import glob
 if barre_mac:
-    os.makedirs(f"{part}/plume/modeles", exist_ok=True)
+    os.makedirs(f"{part}/plume/modeles", exist_ok=True); os.makedirs(f"{part}/plume/gabarits", exist_ok=True)
     for f in glob.glob(f"{part}/template/common/presnt/*.otp"):
         with zipfile.ZipFile(f) as z:
             if "Thumbnails/thumbnail.png" in z.namelist():
                 open(f"{part}/plume/modeles/{os.path.basename(f)[:-4]}.png", "wb").write(z.read("Thumbnails/thumbnail.png"))
-    print("modèles :", len(os.listdir(f"{part}/plume/modeles")))
+    for f in glob.glob(f"{ICI}/modeles/*"):
+        if not f.endswith(".py"): shutil.copy(f, f"{part}/plume/gabarits/")
+    print("modèles :", len(os.listdir(f"{part}/plume/gabarits")), len(os.listdir(f"{part}/plume/modeles")))
 
 # --- Marque -----------------------------------------------------------------
 # On ne voit que Plume. La mention de LibreOffice reste dans « À propos » et les

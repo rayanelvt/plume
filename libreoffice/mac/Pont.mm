@@ -307,7 +307,7 @@ static void garde(void) {
 @property (strong) NSView *volet, *pied;
 @property (strong) NSPanel *bulleGestes;
 @property (strong) NSTitlebarAccessoryViewController *rangee;
-@property (strong) NSView *outils;
+@property (strong) NSView *outils, *cache;
 @property int reserve; // largeur du panneau
 @property int fois;
 @property (strong) NSView *accueil;
@@ -444,6 +444,10 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
     if (ancien) envoie(cadre, @".uno:FullScreen");
     dispatch_after(dispatch_time(DISPATCH_TIME_NOW, ancien ? NSEC_PER_SEC / 2 : 0), dispatch_get_main_queue(), ^{ [self.fenetre toggleFullScreen:nil]; });
 }
+- (void)bascule:(NSNotification *)n { // la barre change de fenêtre un peu après l'animation
+    [self place];
+    for (double t : {0.3, 1.0}) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(t * NSEC_PER_SEC)), dispatch_get_main_queue(), ^{ [self place]; [self relit]; });
+}
 - (void)taille:(NSNotification *)n {
     static BOOL encours = NO;
     if (encours || !self.ruban || self.fenetre.inLiveResize || !etat(cadre, @".uno:FullScreen").coche) return;
@@ -534,16 +538,23 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
     self.degrade.needsDisplay = YES;
     if (self.outils) {
         // En plein écran, macOS met la barre dans une fenêtre à part, posée devant : la rangée la suit.
-        NSView *boite = self.rangee.view, *hote = f.contentView.superview;
-        BOOL ailleurs = (f.styleMask & NSWindowStyleMaskFullScreen) && boite.window && boite.window != f;
-        if (ailleurs) hote = boite;
-        self.outils.frame = ailleurs ? boite.bounds : NSMakeRect(0, r.size.height - h, r.size.width, 44);
-        self.outils.autoresizingMask = NSViewWidthSizable | (ailleurs ? NSViewHeightSizable : NSViewMinYMargin);
+        NSView *hote = f.contentView.superview; NSWindow *w = nil;
+        for (NSToolbarItem *x in f.toolbar.items) if ([x.itemIdentifier isEqual:@"onglets"]) w = x.view.window;
+        BOOL ailleurs = (f.styleMask & NSWindowStyleMaskFullScreen) && w && w != f;
+        if (ailleurs) hote = w.contentView.superview ?: w.contentView;
+        CGFloat y = ailleurs ? (hote.flipped ? hote.bounds.size.height - 44 : 0) : r.size.height - h;
+        self.outils.frame = NSMakeRect(0, y, hote.bounds.size.width, 44);
+        self.outils.autoresizingMask = NSViewWidthSizable | (ailleurs && !hote.flipped ? NSViewMaxYMargin : NSViewMinYMargin);
         if (hote.subviews.lastObject != self.outils) [hote addSubview:self.outils positioned:NSWindowAbove relativeTo:nil];
-        if (getenv("PLUME_ARBRE")) NSLog(@"Plume, rangée : plein %d, ailleurs %d, %@ dans %@, boîte %@ dans %@", !!(f.styleMask & NSWindowStyleMaskFullScreen), ailleurs, NSStringFromRect(self.outils.frame), self.outils.window.className, NSStringFromRect([boite convertRect:boite.bounds toView:nil]), boite.window.className);
+        // Ce que la barre détachée ne couvre pas resterait noir.
+        if (!self.cache) { self.cache = [NSView new]; self.cache.wantsLayer = YES; }
+        self.cache.hidden = !ailleurs; self.cache.frame = NSMakeRect(0, r.size.height - h, r.size.width, h); self.cache.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
+        self.cache.layer.backgroundColor = (PlumeCouleur(@"fond") ?: NSColor.windowBackgroundColor).CGColor;
+        if (ailleurs && self.cache.superview != f.contentView.superview) [f.contentView.superview addSubview:self.cache positioned:NSWindowAbove relativeTo:nil];
+        if (getenv("PLUME_ARBRE")) NSLog(@"Plume, rangée : plein %d, ailleurs %d, %@ dans %@ %@, barre %.0f", !!(f.styleMask & NSWindowStyleMaskFullScreen), ailleurs, NSStringFromRect(self.outils.frame), self.outils.window.className, NSStringFromRect(self.outils.window.frame), h);
         for (NSNotificationName n in @[NSWindowDidEnterFullScreenNotification, NSWindowDidExitFullScreenNotification, NSWindowDidResizeNotification]) {
             [NSNotificationCenter.defaultCenter removeObserver:self name:n object:f];
-            [NSNotificationCenter.defaultCenter addObserver:self selector:n == NSWindowDidResizeNotification ? @selector(taille:) : @selector(place) name:n object:f];
+            [NSNotificationCenter.defaultCenter addObserver:self selector:n == NSWindowDidResizeNotification ? @selector(taille:) : @selector(bascule:) name:n object:f];
         }
     }
     f.backgroundColor = NSColor.windowBackgroundColor;
@@ -551,6 +562,7 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
 @end
 
 #import "Document.h"
+#import "Objets.h"
 
 /// Le panneau de droite grise ses titres : on les met à plat, comme dans Pages.
 static void aplatis(void) {

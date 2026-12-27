@@ -16,6 +16,9 @@ tarball=$(find "$T/fr" -name 'tarball.tar*' | head -1); echo "français : $tarba
 # L'archive commence par « Contents/ ».
 tar -xf "$tarball" -C build/Plume.app; touch "$P/Resources/extensions"
 ls "$P/Resources/registry" | grep -i fr
+# Les vignettes des modèles se dessinent ici, avec les vraies polices du Mac.
+mkdir -p "$T/vues"; ( "$P/MacOS/soffice" "-env:UserInstallation=file://$T/profil" --headless --convert-to png --outdir "$T/vues" modeles/*.o?? > "$T/vues.log" 2>&1 || true ) & vues=$!
+( sleep 90; pkill -f "$T/profil" ) > /dev/null 2>&1 & garde=$!
 hdiutil attach -quiet -nobrowse -mountpoint "$T/sdk" "$T/LibreOffice_${V}_MacOS_${A}_sdk.dmg"
 hdiutil detach -quiet "$T/lo"; hdiutil detach -quiet "$T/fr"
 # Barre d'outils, thèmes et accueil.
@@ -33,7 +36,9 @@ swiftc -O -target "$cible" -parse-as-library -emit-library -module-name PlumeVue
 hdiutil detach -quiet "$T/sdk"
 
 npm pack --silent --pack-destination "$T" lucide-static@1.96.0 > /dev/null; tar -xzf "$T"/lucide-static-*.tgz -C "$T"
+wait $vues; kill $garde 2>/dev/null || true; tail -2 "$T/vues.log"
 python3 moderniser.py "$P/Resources" "$T/package/icons"
+echo "vignettes : $(ls "$T/vues" | wc -l)"; cp "$T"/vues/*.png "$P/Resources/plume/gabarits/" 2>/dev/null || true
 cp "$T/package/LICENSE" "$P/Resources/LICENSE-icones-Lucide.txt"
 
 # Nom, icône et profil à part : un LibreOffice déjà installé n'est pas touché.
