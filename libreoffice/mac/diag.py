@@ -6,7 +6,7 @@ from com.sun.star.drawing.FillStyle import NONE as VIDE
 c = uno.getComponentContext()
 x = c.ServiceManager.createInstanceWithContext("com.sun.star.bridge.UnoUrlResolver", c).resolve("uno:socket,host=127.0.0.1,port=2009;urp;StarOffice.ComponentContext")
 d = x.ServiceManager.createInstanceWithContext("com.sun.star.frame.Desktop", x)
-N = [0]
+N = [0]; import functools; print = functools.partial(print, flush=True)
 def photo(n):
     time.sleep(.9); N[0] += 1; subprocess.run(["screencapture", "-x", "-R0,30,720,400", "/tmp/d_%02d_%s.png" % (N[0], n)])
 def essai(n, f):
@@ -39,6 +39,6 @@ def neuf(n):
     if "verrou" in n: g.unlockControllers()
     if "choisi" in n: B.CurrentController.select(p)
     time.sleep(.6); lu(p); photo(n); B.setModified(False); B.close(True)
-for n in ("simple", "verrou", "titre", "sobre", "docx", "choisi"): 
+for n in ("simple", "verrou", "titre", "sobre", "choisi"): 
     try: neuf(n)
     except Exception: print(n); traceback.print_exc(limit=3)
