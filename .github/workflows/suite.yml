@@ -7,7 +7,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: suite
+  group: suite-${{ contains(github.event.head_commit.message, '[publier]') }} # publier et vérifier peuvent aller en même temps
   cancel-in-progress: true
 jobs:
   mac:
