@@ -111,7 +111,7 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
         } else if ([self.module hasSuffix:@"TextDocument"]) {
             uno::Reference<text::XTextContent> o(u->createInstance(OUString("com.sun.star.text.TextEmbeddedObject")), uno::UNO_QUERY); auto p = prop(o); neuf = o;
             met(p, "CLSID", uno::Any(OUString::createFromAscii(diagrammeID))); met(p, "AnchorType", uno::Any(text::TextContentAnchorType_AS_CHARACTER)); met(p, "Width", uno::Any(sal_Int32(15000))); met(p, "Height", uno::Any(sal_Int32(8000)));
-            uno::Reference<text::XTextViewCursorSupplier> s(cadre->getController(), uno::UNO_QUERY); auto v = s->getViewCursor(); v->collapseToEnd(); v->getText()->insertTextContent(v, o, false);
+            uno::Reference<text::XTextViewCursorSupplier> s(cadre->getController(), uno::UNO_QUERY); auto v = s->getViewCursor(); v->collapseToEnd(); v->getText()->insertTextContent(uno::Reference<text::XTextRange>(v, uno::UNO_QUERY_THROW), o, false);
             uno::Reference<document::XEmbeddedObjectSupplier> e(o, uno::UNO_QUERY); c.set(e->getEmbeddedObject(), uno::UNO_QUERY);
         } else {
             uno::Reference<drawing::XDrawView> v(cadre->getController(), uno::UNO_QUERY); auto g = v->getCurrentPage(); uno::Reference<drawing::XShape> f(u->createInstance(OUString("com.sun.star.drawing.OLE2Shape")), uno::UNO_QUERY); neuf = f;
@@ -231,7 +231,7 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
     BOOL polices = [t[@"polices"] boolValue], couleurs = [t[@"couleurs"] boolValue], tableaux = [t[@"tableaux"] boolValue];
     NSArray<NSNumber *> *k = t[@"palette"]; if (k.count < 6) return; // encre, titre, accent, clair, doux, second
     int encre = k[0].intValue, titre = k[1].intValue, accent = k[2].intValue, clair = k[3].intValue, doux = k[4].intValue;
-    uno::Any fT(versUno(t[@"titres"])), fC(versUno(t[@"corps"])), rien(OUString());
+    uno::Any fT(versUno(t[@"titres"])), fC(versUno(t[@"corps"])), rien{OUString()};
     auto police = [&](const Prop &p, const uno::Any &f) { met(p, "CharFontName", f); met(p, "CharFontStyleName", rien); };
     auto m = self.modele;
     ensemble(m, @"Thème du document", ^{
