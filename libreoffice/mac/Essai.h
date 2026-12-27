@@ -35,7 +35,7 @@ static void essaie(void) {
                 while (i < l.count && [non firstMatchInString:l[i] options:0 range:NSMakeRange(0, l[i].length)]) i++;
                 if (i >= l.count) { [t invalidate]; NSLog(@"TOUT fin"); return; }
                 uno::Reference<text::XTextViewCursorSupplier> s(x->cadre->getController(), uno::UNO_QUERY);
-                if (s.is()) { try { auto c = s->getViewCursor(); uno::Reference<text::XTextDocument> d(x.modele, uno::UNO_QUERY); c->gotoRange(d->getText()->getStart(), false); c->goDown(1, false); c->goRight(3, false); c->goRight(8, true); } catch (const uno::Exception &) { trace = @"curseur perdu"; } }
+                if (s.is()) { try { auto c = s->getViewCursor(); uno::Reference<text::XTextDocument> d(x.modele, uno::UNO_QUERY); c->gotoRange(d->getText()->getStart(), false); c->goRight(20, false); c->gotoStart(false); c->goRight(30, false); c->goRight(8, true); } catch (const uno::Exception &) { trace = @"curseur perdu"; } }
                 base = faits(x).getLength(); avant = visibles(); auto e = etat(x->cadre, [@".uno:" stringByAppendingString:l[i]]); etatAvant = e.dispo ? (e.coche ? @"coché" : @"libre") : @"GRISÉ";
                 essais = 0; phase = 1; if (!e.dispo) { NSLog(@"TOUT %@ | GRISÉ", l[i]); i++; phase = 0; return; }
                 [x lance:l[i] avec:@{}]; return;
