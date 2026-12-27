@@ -297,6 +297,19 @@ static void garde(void) {
 }
 @end
 
+/// VoiceOver ne voyait que la page : la vue de LibreOffice taisait le panneau et le pied.
+static void lisible(NSView *v) {
+    static dispatch_once_t une; dispatch_once(&une, ^{
+        Class k = object_getClass(v); SEL s = @selector(accessibilityChildren); Method m = class_getInstanceMethod(k, s); if (!m) return;
+        auto avant = (NSArray *(*)(id, SEL))method_getImplementation(m);
+        class_replaceMethod(k, s, imp_implementationWithBlock(^NSArray *(NSView *moi) {
+            NSMutableArray *l = [avant(moi, s) mutableCopy] ?: [NSMutableArray new];
+            for (NSView *x in moi.subviews) if (!x.hidden && [NSStringFromClass(x.class) containsString:@"Hosting"] && ![l containsObject:x]) [l addObject:x];
+            return l;
+        }), method_getTypeEncoding(m));
+    });
+}
+
 @interface Fenetre : NSObject <NSToolbarDelegate, Doc> {
 @public
     uno::Reference<frame::XFrame> cadre;
@@ -357,7 +370,7 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
         x.view = self.ruban.onglets; x.label = @"Onglets"; x.visibilityPriority = NSToolbarItemVisibilityPriorityHigh;
         return x;
     }
-    NSArray<NSString *> *d = @{@"theme": @[@"Thème", @"paintpalette"], @"chercher": @[@"Rechercher", @"magnifyingglass"], @"panneau": @[@"Panneau de réglages", @"sidebar.right"],
+    NSArray<NSString *> *d = @{@"theme": @[@"Apparence", @"paintpalette"], @"chercher": @[@"Rechercher", @"magnifyingglass"], @"panneau": @[@"Panneau de réglages", @"sidebar.right"],
         @"annuler": @[@"Annuler", @"arrow.uturn.backward", @".uno:Undo"], @"retablir": @[@"Rétablir", @"arrow.uturn.forward", @".uno:Redo"]}[i];
     if (!d) return nil;
     NSToolbarItem *x = [[NSToolbarItem alloc] initWithItemIdentifier:i];
@@ -480,7 +493,7 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
         self.volet.autoresizingMask = NSViewMinXMargin | NSViewHeightSizable;
         self.pied.autoresizingMask = NSViewWidthSizable | (f.contentView.flipped ? NSViewMinYMargin : NSViewMaxYMargin);
         self.volet.hidden = self.pied.hidden = YES;
-        [f.contentView addSubview:self.volet]; [f.contentView addSubview:self.pied];
+        [f.contentView addSubview:self.volet]; [f.contentView addSubview:self.pied]; lisible(f.contentView);
     }
     // La barre agrandit la fenêtre : on la garde dans l'écran.
     if (f.screen && !(f.styleMask & NSWindowStyleMaskFullScreen)) avant = NSIntersectionRect(avant, f.screen.visibleFrame);
@@ -548,7 +561,8 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
         if (hote.subviews.lastObject != self.outils) [hote addSubview:self.outils positioned:NSWindowAbove relativeTo:nil];
         // Ce que la barre détachée ne couvre pas resterait noir.
         if (!self.cache) { self.cache = [NSView new]; self.cache.wantsLayer = YES; }
-        self.cache.hidden = !ailleurs; self.cache.frame = NSMakeRect(0, r.size.height - h, r.size.width, h); self.cache.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
+        CGFloat c = ailleurs ? MAX(h, w.frame.size.height + 8) : h; // et un liseré noir de quelques points sous la barre
+        self.cache.hidden = !ailleurs; self.cache.frame = NSMakeRect(0, r.size.height - c, r.size.width, c); self.cache.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
         self.cache.layer.backgroundColor = (PlumeCouleur(@"fond") ?: NSColor.windowBackgroundColor).CGColor;
         if (ailleurs && self.cache.superview != f.contentView.superview) [f.contentView.superview addSubview:self.cache positioned:NSWindowAbove relativeTo:nil];
         if (getenv("PLUME_ARBRE")) NSLog(@"Plume, rangée : plein %d, ailleurs %d, %@ dans %@ %@, barre %.0f", !!(f.styleMask & NSWindowStyleMaskFullScreen), ailleurs, NSStringFromRect(self.outils.frame), self.outils.window.className, NSStringFromRect(self.outils.window.frame), h);

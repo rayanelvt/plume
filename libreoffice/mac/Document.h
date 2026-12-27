@@ -123,8 +123,8 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
 /// Une fois par application : les barres de LibreOffice se retirent (elles restent dans Affichage › Barres d'outils).
 - (void)range1 {
     auto l = self.rangement;
-    static NSArray *noms = @[@"standardbar", @"textobjectbar", @"formatobjectbar", @"commontaskbar", @"tableobjectbar", @"graphicobjectbar", @"drawingobjectbar", @"drawobjectbar", @"drawtextobjectbar", @"frameobjectbar", @"slideviewtoolbar", @"slideviewobjectbar", @"toolbar", @"drawbar"];
-    NSString *k = [@"plume.onglets." stringByAppendingString:self.module]; NSUserDefaults *u = NSUserDefaults.standardUserDefaults;
+    static NSArray *noms = @[@"standardbar", @"textobjectbar", @"formatobjectbar", @"commontaskbar", @"tableobjectbar", @"graphicobjectbar", @"drawingobjectbar", @"drawobjectbar", @"drawtextobjectbar", @"frameobjectbar", @"oleobjectbar", @"mediaobjectbar", @"numobjectbar", @"slideviewtoolbar", @"slideviewobjectbar", @"toolbar", @"drawbar"];
+    NSString *k = [@"plume.onglets2." stringByAppendingString:self.module]; NSUserDefaults *u = NSUserDefaults.standardUserDefaults;
     // Retenu avec la date du dossier de réglages : s'il est remis à zéro, les barres reviennent, donc on recommence.
     NSString *d = [NSSearchPathForDirectoriesInDomains(NSApplicationSupportDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"Plume"];
     double ne = floor([[NSFileManager.defaultManager attributesOfItemAtPath:d error:nil][NSFileCreationDate] timeIntervalSince1970]) + 2;

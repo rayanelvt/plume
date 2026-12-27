@@ -17,7 +17,7 @@ souris 380 51; photo o_insertion; souris 55 91; photo tableau_choix; souris 105 
 souris 464 51; photo o_page; souris 555 51; photo o_references; souris 632 51; photo o_revision; souris 705 51; photo o_affichage
 souris 312 51; bouton "Panneau de réglages"; photo accueil_tableau
 souris 336 91; photo feutre_choix; echappe; souris 72 91; photo polices; echappe; souris 998 91; photo suite; echappe
-bouton "Thème"; photo themes; souris 933 106; photo composer; echappe
+bouton "Apparence"; photo themes; souris 933 106; photo composer; echappe
 osascript -e 'tell application "System Events" to tell process "soffice" to click menu bar item "Révision" of menu bar 1' > /dev/null 2>&1 & sleep 2; photo menu_revision; echappe; echappe
 "$bin" --calc & sleep 7; taille; photo tableur; bouton "Panneau de réglages"; photo tableur_panneau
 "$bin" --impress & sleep 7; taille; photo presentation; bouton "Panneau de réglages"; photo presentation_panneau

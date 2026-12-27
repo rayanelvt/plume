@@ -50,7 +50,7 @@ private struct Palette: View {
         if cree { Composeur { cree = false } } else {
             VStack(alignment: .leading, spacing: 14) {
                 HStack {
-                    Text("Thème").font(.system(size: 15, weight: .semibold)); Spacer()
+                    Text("Apparence").font(.system(size: 15, weight: .semibold)); Spacer()
                     Button { cree = true } label: { Label("Créer le mien", systemImage: "plus").font(.system(size: 12, weight: .medium)).padding(.horizontal, 11).frame(height: 26).background(.tint.opacity(0.13), in: .capsule).foregroundStyle(.tint) }.buttonStyle(Souple())
                 }
                 ScrollView {
@@ -522,7 +522,7 @@ private struct Fiche: View {
                 .padding(.horizontal, 13).padding(.top, 12).padding(.bottom, 9)
             Group {
                 if let image, carte.pose { // le haut de la page suffit à la reconnaître
-                    Color.white.aspectRatio(0.92, contentMode: .fit).overlay(alignment: .top) { Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fill) }.clipped()
+                    Color.white.aspectRatio(0.92, contentMode: .fit).overlay(alignment: .topLeading) { Image(nsImage: image).resizable().interpolation(.high).aspectRatio(contentMode: .fill) }.clipped()
                 } else if let image {
                     Image(nsImage: image).resizable().aspectRatio(contentMode: .fit).transition(.opacity)
                 } else {
