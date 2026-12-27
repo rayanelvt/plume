@@ -1,5 +1,7 @@
 // Inclus par Pont.mm, après Document.h : diagrammes, formes et images choisis, thèmes de document.
 #include <com/sun/star/awt/Gradient.hpp>
+#include <com/sun/star/awt/InvalidateStyle.hpp>
+#include <com/sun/star/awt/XWindowPeer.hpp>
 #include <com/sun/star/beans/XPropertySetInfo.hpp>
 #include <com/sun/star/chart/ChartDataCaption.hpp>
 #include <com/sun/star/chart/XAxisXSupplier.hpp>
@@ -94,6 +96,12 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
         uno::Reference<uno::XInterface> m; prends(l[0], "Model") >>= m; return uno::Reference<chart::XChartDocument>(m, uno::UNO_QUERY);
     } catch (const uno::Exception &) { return {}; }
 }
+/// LibreOffice garde l'ancienne image (vide au début) tant que personne ne redemande la nouvelle.
+- (void)redessine:(const Prop &)p {
+    if (!p.is()) return;
+    prends(p, "ReplacementGraphic"); prends(p, "Graphic");
+    try { uno::Reference<awt::XWindowPeer> w(cadre->getComponentWindow(), uno::UNO_QUERY); if (w.is()) w->invalidate(awt::InvalidateStyle::CHILDREN | awt::InvalidateStyle::NOERASE); } catch (const uno::Exception &) {}
+}
 - (void)insereDiagramme:(NSString *)genre {
     try {
         auto m = self.modele; uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY); uno::Reference<chart::XChartDocument> c; uno::Reference<uno::XInterface> neuf; bool propres = true;
@@ -123,6 +131,7 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
         [self regle:c avec:propres ? @{@"genre": genre, @"titre": @"Mon diagramme", @"lignes": @[@"Printemps", @"Été", @"Automne", @"Hiver"], @"colonnes": @[@"Cette année", @"L'an dernier"], @"donnees": @[@[@12, @9], @[@18, @14], @[@11, @13], @[@7, @6]]} : @{@"genre": genre}];
         colore(c, teintes0()); sobre(c);
         uno::Reference<view::XSelectionSupplier> k(cadre->getController(), uno::UNO_QUERY); if (neuf.is() && k.is()) k->select(uno::Any(neuf));
+        [self redessine:prop(neuf)];
     } catch (const uno::Exception &e) { NSLog(@"Plume, diagramme : %@", versNS(e.Message)); NSBeep(); }
     [self bientot];
 }
@@ -177,7 +186,7 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
 }
 - (BOOL)estDiagramme { return self.diagramme.is(); }
 - (NSDictionary *)diagrammeChoisi { auto c = self.diagramme; return c.is() ? [self litDiagramme:c] : @{}; }
-- (void)regleDiagramme:(NSDictionary<NSString *, id> *)a { auto c = self.diagramme; if (c.is()) [self regle:c avec:a]; [self bientot]; }
+- (void)regleDiagramme:(NSDictionary<NSString *, id> *)a { auto c = self.diagramme; if (!c.is()) return; [self regle:c avec:a]; auto l = self.objets; if (!l.empty()) [self redessine:l[0]]; [self bientot]; }
 
 // ---- Formes et images
 - (NSDictionary *)objetChoisi {

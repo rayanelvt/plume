@@ -534,7 +534,7 @@ private struct Onglets: View {
                 let la = vie.onglet == n
                 Button { withAnimation(.spring(duration: 0.26, bounce: 0.12)) { vie.onglet = n } } label: {
                     Text(n).font(.system(size: 12, weight: la ? .semibold : .regular)).foregroundStyle(n == vie.contextuel ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(la ? 0.95 : 0.6)))
-                        .padding(.horizontal, vie.contextuel == nil ? 10 : 7).frame(height: 24)
+                        .padding(.horizontal, vie.contextuel == nil ? 10 : 5).frame(height: 24)
                         .background { if la { Capsule().fill(.primary.opacity(0.08)).matchedGeometryEffect(id: "la", in: espace) } }
                         .contentShape(.capsule)
                 }
