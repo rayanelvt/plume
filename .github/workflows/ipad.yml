@@ -2,7 +2,7 @@ name: Plume pour iPad
 on:
   push:
     branches: [main]
-    paths: ['libreoffice/ipad/**', '!libreoffice/ipad/moteur.sh', 'libreoffice/mac/*.swift', '.github/workflows/ipad.yml']
+    paths: ['libreoffice/ipad/**', '!libreoffice/ipad/moteur.sh', '!libreoffice/ipad/reparations.py', 'libreoffice/mac/*.swift', '.github/workflows/ipad.yml']
   workflow_dispatch:
 permissions:
   contents: write

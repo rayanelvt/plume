@@ -4,7 +4,7 @@ name: Moteur pour iPad
 on:
   push:
     branches: [main]
-    paths: ['libreoffice/ipad/moteur.sh', '.github/workflows/moteur-ipad.yml']
+    paths: ['libreoffice/ipad/moteur.sh', 'libreoffice/ipad/reparations.py', '.github/workflows/moteur-ipad.yml']
   workflow_dispatch:
     inputs:
       tour: { default: '1' }

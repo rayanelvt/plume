@@ -12,6 +12,7 @@ export PATH="$ici/outils:$PATH"; pkgconf --version
 mkdir -p tarballs cc; ccache -M 4G >/dev/null; ccache -o compression_level=5; ccache -z >/dev/null
 [ -d coeur ] || git clone -q --depth 1 -b $tag https://github.com/LibreOffice/core.git coeur
 cd coeur; git submodule update --init --depth 1 dictionaries translations
+python3 "$ici/plume/libreoffice/ipad/reparations.py"
 ./autogen.sh --with-distro=LibreOfficeiOS --with-lang=fr --with-external-tar="$ici/tarballs" --enable-ccache --with-parallelism=$(sysctl -n hw.ncpu) > "$ici/config.txt" 2>&1 || { tail -60 "$ici/config.txt"; exit 1; }
 tail -5 "$ici/config.txt"
 # On s'arrête avant la limite de six heures pour garder ce qui est fait.
