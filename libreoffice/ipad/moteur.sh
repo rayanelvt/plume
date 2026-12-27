@@ -1,4 +1,4 @@
-# Compile LibreOffice pour iPad, d'après sa propre configuration (distro-configs/LibreOfficeiOS.conf).
+# Compile LibreOffice pour iPad, d'après sa propre configuration (distro-configs/LibreOfficeiOS.conf). Les écarts nécessaires sont dans reparations.py.
 set -e
 ici=$PWD; tag=libreoffice-26.8.4.1-macfix1; depart=$(date +%s)
 sw_vers; xcodebuild -version; df -h / | tail -1; sysctl -n hw.ncpu
