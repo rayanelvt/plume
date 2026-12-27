@@ -38,7 +38,7 @@ froid froid_neuf neuf; osascript -e 'tell application "Plume" to quit' 2>&1 | he
 pkill -9 -x soffice; sleep 1; rm -rf ~/Library/Application\ Support/Plume; "$bin" --headless --convert-to docx --outdir /tmp /tmp/Jardin.fodt > /dev/null 2>&1
 open -a "$app" --stderr /tmp/plume.log /tmp/Jardin.docx; sleep 12; taille
 souris() { /tmp/glisse $1 $2 $1 $2; sleep ${3:-2}; }
-souris 336 91; souris 473 539 1; photo main_prise
+souris 336 91; souris 470 478 1; photo main_prise
 /tmp/glisse 270 217 500 217; sleep 1; photo main_trait
 touches 'key code 53'; garde Word; contient /tmp/Jardin.docx word/document.xml 'w:fill="FDE661"' "le feutre en main surligne"
 # Le surligneur sur une sélection, puis tout annuler : le bouton Annuler doit suivre.
