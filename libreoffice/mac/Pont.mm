@@ -297,19 +297,6 @@ static void garde(void) {
 }
 @end
 
-/// VoiceOver ne voyait que la page : la vue de LibreOffice taisait le panneau et le pied.
-static void lisible(NSView *v) {
-    static dispatch_once_t une; dispatch_once(&une, ^{
-        Class k = object_getClass(v); SEL s = @selector(accessibilityChildren); Method m = class_getInstanceMethod(k, s); if (!m) return;
-        auto avant = (NSArray *(*)(id, SEL))method_getImplementation(m);
-        class_replaceMethod(k, s, imp_implementationWithBlock(^NSArray *(NSView *moi) {
-            NSMutableArray *l = [avant(moi, s) mutableCopy] ?: [NSMutableArray new];
-            for (NSView *x in moi.subviews) if (!x.hidden && [NSStringFromClass(x.class) containsString:@"Hosting"] && ![l containsObject:x]) [l addObject:x];
-            return l;
-        }), method_getTypeEncoding(m));
-    });
-}
-
 @interface Fenetre : NSObject <NSToolbarDelegate, Doc> {
 @public
     uno::Reference<frame::XFrame> cadre;
@@ -321,6 +308,7 @@ static void lisible(NSView *v) {
 @property (strong) NSPanel *bulleGestes;
 @property (strong) NSTitlebarAccessoryViewController *rangee;
 @property (strong) NSView *outils, *cache;
+@property (strong) NSPanel *lisere;
 @property int reserve; // largeur du panneau
 @property int fois;
 @property (strong) NSView *accueil;
@@ -493,7 +481,7 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
         self.volet.autoresizingMask = NSViewMinXMargin | NSViewHeightSizable;
         self.pied.autoresizingMask = NSViewWidthSizable | (f.contentView.flipped ? NSViewMinYMargin : NSViewMaxYMargin);
         self.volet.hidden = self.pied.hidden = YES;
-        [f.contentView addSubview:self.volet]; [f.contentView addSubview:self.pied]; lisible(f.contentView);
+        [f.contentView addSubview:self.volet]; [f.contentView addSubview:self.pied];
     }
     // La barre agrandit la fenêtre : on la garde dans l'écran.
     if (f.screen && !(f.styleMask & NSWindowStyleMaskFullScreen)) avant = NSIntersectionRect(avant, f.screen.visibleFrame);
@@ -559,9 +547,17 @@ static NSImage *symbole(NSString *n, NSString *d) { // petits et fins : l'interf
         self.outils.frame = NSMakeRect(0, y, hote.bounds.size.width, 44);
         self.outils.autoresizingMask = NSViewWidthSizable | (ailleurs && !hote.flipped ? NSViewMaxYMargin : NSViewMinYMargin);
         if (hote.subviews.lastObject != self.outils) [hote addSubview:self.outils positioned:NSWindowAbove relativeTo:nil];
+        // macOS laisse quelques points noirs entre la barre détachée et la fenêtre : la fenêtre monte jusqu'à elle.
+        CGFloat trou = ailleurs ? NSMinY(w.frame) - NSMaxY(f.frame) : 0;
+        if (trou > 0 && trou < 40) { NSRect q = f.frame; q.size.height += trou; [f setFrame:q display:YES]; r = f.contentView.superview.bounds; h = r.size.height - f.contentLayoutRect.size.height; }
+        CGFloat reste = ailleurs ? NSMinY(w.frame) - NSMaxY(f.frame) : 0;
+        if (reste > 0 && reste < 40 && !self.lisere) { self.lisere = [[NSPanel alloc] initWithContentRect:NSZeroRect styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:NO]; self.lisere.releasedWhenClosed = NO; self.lisere.ignoresMouseEvents = YES; self.lisere.hasShadow = NO; [f addChildWindow:self.lisere ordered:NSWindowAbove]; }
+        if (self.lisere && !(reste > 0 && reste < 40)) { [f removeChildWindow:self.lisere]; [self.lisere close]; self.lisere = nil; }
+        if (self.lisere) { self.lisere.backgroundColor = PlumeCouleur(@"fond") ?: NSColor.windowBackgroundColor; [self.lisere setFrame:NSMakeRect(NSMinX(f.frame), NSMaxY(f.frame), f.frame.size.width, reste) display:YES]; }
+        if (getenv("PLUME_ARBRE")) NSLog(@"Plume, trou %.0f puis %.0f : fenêtre %@, écran %@", trou, reste, NSStringFromRect(f.frame), NSStringFromRect(f.screen.frame));
         // Ce que la barre détachée ne couvre pas resterait noir.
         if (!self.cache) { self.cache = [NSView new]; self.cache.wantsLayer = YES; }
-        CGFloat c = ailleurs ? MAX(h, w.frame.size.height + 8) : h; // et un liseré noir de quelques points sous la barre
+        CGFloat c = h;
         self.cache.hidden = !ailleurs; self.cache.frame = NSMakeRect(0, r.size.height - c, r.size.width, c); self.cache.autoresizingMask = NSViewWidthSizable | NSViewMinYMargin;
         self.cache.layer.backgroundColor = (PlumeCouleur(@"fond") ?: NSColor.windowBackgroundColor).CGColor;
         if (ailleurs && self.cache.superview != f.contentView.superview) [f.contentView.superview addSubview:self.cache positioned:NSWindowAbove relativeTo:nil];

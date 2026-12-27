@@ -242,7 +242,7 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
             struct L { const char *n; int c; float t; }; int second = k[5].intValue;
             for (L x : std::initializer_list<L>{{"Title", titre, 0}, {"Subtitle", second, 0}, {"Heading", titre, 0}, {"Heading 1", accent, 0}, {"Heading 2", titre, 0}, {"Heading 3", accent, 0}, {"Heading 4", titre, 0}, {"Heading 5", titre, 0}, {"Heading 6", titre, 0}, {"Contents Heading", accent, 0}, {"Quotations", second, 0}}) {
                 auto p = st(x.n); if (!p.is()) continue;
-                if (polices) { police(p, OUString::createFromAscii(x.n) == "Quotations" ? fC : fT); if ([t[@"graisse"] boolValue]) met(p, "CharWeight", uno::Any([t[@"graisse"] floatValue])); }
+                if (polices) { police(p, OUString::createFromAscii(x.n) == "Quotations" ? fC : fT); if ([t[@"graisse"] boolValue] && OUString::createFromAscii(x.n) != "Quotations") met(p, "CharWeight", uno::Any([t[@"graisse"] floatValue])); }
                 if (couleurs) met(p, "CharColor", uno::Any(sal_Int32(x.c)));
             }
             if (couleurs) if (auto c = [self famille:"CharacterStyles"]; c.is() && c->hasByName(OUString("Internet link"))) { Prop p; c->getByName(OUString("Internet link")) >>= p; met(p, "CharColor", uno::Any(sal_Int32(accent))); }
@@ -250,7 +250,12 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
                 uno::Reference<text::XTextTablesSupplier> s(m, uno::UNO_QUERY); uno::Reference<container::XIndexAccess> l(s.is() ? s->getTextTables() : uno::Reference<container::XNameAccess>(), uno::UNO_QUERY);
                 if (l.is()) for (sal_Int32 i = 0; i < l->getCount(); i++) try {
                     uno::Reference<text::XTextTable> b; l->getByIndex(i) >>= b; auto r = b->getRows();
-                    for (sal_Int32 y = 0; y < r->getCount(); y++) { Prop p; r->getByIndex(y) >>= p; met(p, "BackColor", uno::Any(sal_Int32(y == 0 ? accent : y % 2 ? 0xFFFFFF : clair))); }
+                    uno::Reference<table::XCellRange> tout(b, uno::UNO_QUERY); int der = b->getColumns()->getCount() - 1;
+                    for (sal_Int32 y = 0; y < r->getCount(); y++) {
+                        uno::Any c(sal_Int32(y == 0 ? accent : y % 2 ? 0xFFFFFF : clair));
+                        // La couleur d'une case l'emporte sur celle de sa ligne : on teinte les cases quand on peut.
+                        try { met(prop(tout->getCellRangeByPosition(0, y, der, y)), "BackColor", c); } catch (const uno::Exception &) { Prop p; r->getByIndex(y) >>= p; met(p, "BackColor", c); }
+                    }
                     table::BorderLine2 z, n; z.OuterLineWidth = 18; z.LineWidth = 18; z.Color = doux; table::TableBorder2 o;
                     o.TopLine = o.BottomLine = o.HorizontalLine = z; o.LeftLine = o.RightLine = o.VerticalLine = n;
                     o.IsTopLineValid = o.IsBottomLineValid = o.IsHorizontalLineValid = o.IsLeftLineValid = o.IsRightLineValid = o.IsVerticalLineValid = true; met(prop(b), "TableBorder2", uno::Any(o));

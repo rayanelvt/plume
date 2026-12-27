@@ -10,10 +10,10 @@ quitte
 open -a "$app" --env PLUME_ARBRE=1 --stderr /tmp/a1.log /tmp/Jardin.docx; sleep 11; taille
 va "Fichier"; photo o_fichier; va "Outils"; photo o_outils; va "Insertion"; photo o_insertion
 va "Plus"; photo menu_plus; echappe
-va "Accueil"; /tmp/droit 800 303; sleep 1; photo droit; souris 593 366; photo droit_modifier; echappe; echappe; va "Insertion"
+va "Accueil"; bouton "Panneau de réglages"; /tmp/droit 800 303; sleep 1; photo droit; souris 593 366; photo droit_modifier; echappe; echappe; va "Insertion"
 va "Diagramme"; photo diagrammes; va "Colonnes"; sleep 2; photo diagramme_pose
-bouton "Panneau de réglages"; photo diagramme_panneau; va "Modifier les données…"; photo donnees; echappe; va "Secteurs"; photo diagramme_secteurs
-echappe; echappe; va "Insertion"; va "Forme"; photo formes; va "Cube"; /tmp/glisse 300 420 470 540; sleep 2; photo forme_panneau; va "Allure 4"; photo forme_allure
+photo diagramme_panneau; souris 877 332; photo donnees; echappe; souris 789 212; photo diagramme_secteurs
+echappe; echappe; va "Insertion"; va "Forme"; photo formes; souris 257 257; /tmp/glisse 300 420 470 540; sleep 2; photo forme_panneau; photo forme_allure
 echappe; echappe; echappe; va "Accueil"; /tmp/glisse 200 262 420 262; sleep 1
 touches 'keystroke "f" using command down'; sleep 1; touches 'keystroke "jardin"'; sleep 1; photo cherche; echappe
 vert; photo vert; /tmp/glisse 700 91 700 91; sleep 1; va "Insertion"; photo vert_rangee; bouton "Apparence"; photo vert_theme; echappe
