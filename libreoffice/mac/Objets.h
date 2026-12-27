@@ -107,6 +107,11 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
     };
     for (double t : {0.1, 0.6}) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(t * NSEC_PER_SEC)), dispatch_get_main_queue(), f);
 }
+/// Dans un texte, LibreOffice garde pour toujours une première image vide si le fond est transparent : on le met en blanc.
+- (void)opaque:(const uno::Reference<chart::XChartDocument> &)c {
+    if (![self.module hasSuffix:@"TextDocument"]) return;
+    auto a = c->getArea(); met(a, "FillColor", uno::Any(sal_Int32(0xFFFFFF))); met(a, "FillStyle", uno::Any(drawing::FillStyle_SOLID));
+}
 - (void)insereDiagramme:(NSString *)genre {
     try {
         auto m = self.modele; uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY); uno::Reference<chart::XChartDocument> c; uno::Reference<uno::XInterface> neuf; bool propres = true;
@@ -134,7 +139,7 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
         }
         if (!c.is()) return NSBeep();
         [self regle:c avec:propres ? @{@"genre": genre, @"titre": @"Mon diagramme", @"lignes": @[@"Printemps", @"Été", @"Automne", @"Hiver"], @"colonnes": @[@"Cette année", @"L'an dernier"], @"donnees": @[@[@12, @9], @[@18, @14], @[@11, @13], @[@7, @6]]} : @{@"genre": genre}];
-        colore(c, teintes0()); sobre(c);
+        colore(c, teintes0()); sobre(c); [self opaque:c];
         uno::Reference<view::XSelectionSupplier> k(cadre->getController(), uno::UNO_QUERY); if (neuf.is() && k.is()) k->select(uno::Any(neuf));
         [self redessine:prop(neuf)];
     } catch (const uno::Exception &e) { NSLog(@"Plume, diagramme : %@", versNS(e.Message)); NSBeep(); }
@@ -191,7 +196,7 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
 }
 - (BOOL)estDiagramme { return self.diagramme.is(); }
 - (NSDictionary *)diagrammeChoisi { auto c = self.diagramme; return c.is() ? [self litDiagramme:c] : @{}; }
-- (void)regleDiagramme:(NSDictionary<NSString *, id> *)a { auto c = self.diagramme; if (!c.is()) return; [self regle:c avec:a]; auto l = self.objets; if (!l.empty()) [self redessine:l[0]]; [self bientot]; }
+- (void)regleDiagramme:(NSDictionary<NSString *, id> *)a { auto c = self.diagramme; if (!c.is()) return; [self regle:c avec:a]; [self opaque:c]; auto l = self.objets; if (!l.empty()) [self redessine:l[0]]; [self bientot]; }
 
 // ---- Formes et images
 - (NSDictionary *)objetChoisi {
