@@ -4,6 +4,9 @@
 #include <com/sun/star/awt/InvalidateStyle.hpp>
 #include <com/sun/star/awt/XWindowPeer.hpp>
 #include <com/sun/star/beans/XPropertySetInfo.hpp>
+#include <com/sun/star/document/XEmbeddedObjectSupplier2.hpp>
+#include <com/sun/star/embed/XEmbeddedObject.hpp>
+#include <com/sun/star/graphic/XGraphic.hpp>
 #include <com/sun/star/chart/ChartDataCaption.hpp>
 #include <com/sun/star/chart/XAxisXSupplier.hpp>
 #include <com/sun/star/chart/XAxisYSupplier.hpp>
@@ -100,12 +103,21 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
 /// LibreOffice garde l'ancienne image (vide au début) tant que personne ne redemande la nouvelle.
 - (void)redessine:(const Prop &)p {
     if (!p.is()) return;
-    // Demandée avant l'affichage, l'image serait gardée vide : on la redemande après, en déclarant le diagramme modifié.
-    uno::Reference<util::XModifiable> c(self.diagramme, uno::UNO_QUERY);
-    Prop q = p; auto f = ^{
-        try { if (c.is()) c->setModified(true); prends(q, "ReplacementGraphic"); uno::Reference<awt::XWindowPeer> w(self->cadre->getComponentWindow(), uno::UNO_QUERY); if (w.is()) w->invalidate(awt::InvalidateStyle::CHILDREN | awt::InvalidateStyle::NOERASE); } catch (const uno::Exception &) {}
+    int v = getenv("PLUME_DIAG") ? atoi(getenv("PLUME_DIAG")) : 0; Prop q = p;
+    uno::Reference<util::XModifiable> c(self.diagramme, uno::UNO_QUERY); uno::Reference<chart::XChartDocument> d(self.diagramme);
+    NSLog(@"Plume, essai %d : diagramme %d", v, d.is());
+    auto f = ^{
+        try {
+            if (v == 1 && c.is()) c->setModified(true);
+            if (v == 1 || v == 2 || v == 4) { uno::Reference<graphic::XGraphic> g; prends(q, "ReplacementGraphic") >>= g; NSLog(@"Plume, essai image %d", g.is()); }
+            if (v == 3 || v == 4) { uno::Reference<drawing::XShape> s(d->getDiagram(), uno::UNO_QUERY); auto t = s->getSize(); NSLog(@"Plume, essai taille %d %d", int(t.Width), int(t.Height)); }
+            if (v == 5) { uno::Reference<document::XEmbeddedObjectSupplier2> e(q, uno::UNO_QUERY); auto o = e->getExtendedControlOverEmbeddedObject(); NSLog(@"Plume, essai etat %d", int(o->getCurrentState())); o->changeState(2); o->changeState(1); }
+            if (v == 6) { [self regle:d avec:@{@"genre": @"colonnes"}]; prends(q, "ReplacementGraphic"); }
+            if (v == 7) { auto h = prends(q, "Height", sal_Int32(8000)); met(q, "Height", uno::Any(sal_Int32(h + 10))); met(q, "Height", uno::Any(h)); }
+            uno::Reference<awt::XWindowPeer> w(self->cadre->getComponentWindow(), uno::UNO_QUERY); if (w.is()) w->invalidate(awt::InvalidateStyle::CHILDREN | awt::InvalidateStyle::NOERASE);
+        } catch (const uno::Exception &x) { NSLog(@"Plume, essai raté : %@", versNS(x.Message)); }
     };
-    for (double t : {0.1, 0.6}) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(t * NSEC_PER_SEC)), dispatch_get_main_queue(), f);
+    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), f);
 }
 /// Dans une feuille, un fond transparent se mêle aux chiffres ; dans un texte, LibreOffice garde pour toujours une première image vide si le fond est transparent : on le met en blanc.
 - (void)opaque:(const uno::Reference<chart::XChartDocument> &)c {

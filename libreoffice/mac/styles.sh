@@ -1,9 +1,7 @@
 . mac/glisse.sh
 sed -n 4,8p mac/toucher.sh > /tmp/outils.sh; sed -n 3p mac/toucher.sh >> /tmp/outils.sh; . /tmp/outils.sh
-defaults write com.apple.dock autohide -bool true; killall Dock
-open -a "$app" --stderr /tmp/a1.log --args --accept='socket,host=127.0.0.1,port=2009;urp;' --norestore /tmp/Jardin.docx; sleep 14; taille
-
-va "Insertion"; va "Diagramme"; va "Colonnes"; sleep 2; photo pose
-py=$(ls "$app"/Contents/Frameworks/LibreOfficePython.framework/Versions/*/bin/python3 | head -1)
-PYTHONPATH="$app/Contents/Resources:$app/Contents/Frameworks" URE_BOOTSTRAP="vnd.sun.star.pathname:$app/Contents/Resources/fundamentalrc" perl -e "alarm 70; exec @ARGV" "$py" mac/diag.py
-grep -i "plume" /tmp/a1.log | tail; for f in /tmp/d_*.png; do n=$(basename $f .png); sips -s format jpeg -Z 700 $f --out captures/$n.jpg > /dev/null; echo "@@DEBUT $n"; base64 -i captures/$n.jpg | fold -w 4000; echo "@@FIN $n"; done
+for v in 0 1 2 3 4 5 6 7; do
+  quitte; open -a "$app" --env PLUME_DIAG=$v --stderr /tmp/e$v.log /tmp/Jardin.docx; sleep 9; taille
+  va "Insertion"; va "Diagramme"; va "Colonnes"; sleep 1.2; photo v${v}_a; sleep 1.5; photo v${v}_b
+  osascript -e 'tell application "Finder" to activate'; sleep 1.2; photo v${v}_c; grep essai /tmp/e$v.log | cut -c1-200
+done
