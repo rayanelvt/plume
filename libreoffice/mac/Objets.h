@@ -6,7 +6,6 @@
 #include <com/sun/star/beans/XPropertySetInfo.hpp>
 #include <com/sun/star/document/XEmbeddedObjectSupplier2.hpp>
 #include <com/sun/star/embed/XEmbeddedObject.hpp>
-#include <com/sun/star/graphic/XGraphic.hpp>
 #include <com/sun/star/chart/ChartDataCaption.hpp>
 #include <com/sun/star/chart/XAxisXSupplier.hpp>
 #include <com/sun/star/chart/XAxisYSupplier.hpp>
@@ -103,21 +102,15 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
 /// LibreOffice garde l'ancienne image (vide au début) tant que personne ne redemande la nouvelle.
 - (void)redessine:(const Prop &)p {
     if (!p.is()) return;
-    int v = getenv("PLUME_DIAG") ? atoi(getenv("PLUME_DIAG")) : 0; Prop q = p;
-    uno::Reference<util::XModifiable> c(self.diagramme, uno::UNO_QUERY); uno::Reference<chart::XChartDocument> d(self.diagramme);
-    NSLog(@"Plume, essai %d : diagramme %d", v, d.is());
-    auto f = ^{
+    // Demandée avant l'affichage, l'image serait gardée vide : réveiller puis rendormir le diagramme la refait.
+    Prop q = p; auto f = ^{
         try {
-            if (v == 1 && c.is()) c->setModified(true);
-            if (v == 1 || v == 2 || v == 4) { uno::Reference<graphic::XGraphic> g; prends(q, "ReplacementGraphic") >>= g; NSLog(@"Plume, essai image %d", g.is()); }
-            if (v == 3 || v == 4) { uno::Reference<drawing::XShape> s(d->getDiagram(), uno::UNO_QUERY); auto t = s->getSize(); NSLog(@"Plume, essai taille %d %d", int(t.Width), int(t.Height)); }
-            if (v == 5) { uno::Reference<document::XEmbeddedObjectSupplier2> e(q, uno::UNO_QUERY); auto o = e->getExtendedControlOverEmbeddedObject(); NSLog(@"Plume, essai etat %d", int(o->getCurrentState())); o->changeState(2); o->changeState(1); }
-            if (v == 6) { [self regle:d avec:@{@"genre": @"colonnes"}]; prends(q, "ReplacementGraphic"); }
-            if (v == 7) { auto h = prends(q, "Height", sal_Int32(8000)); met(q, "Height", uno::Any(sal_Int32(h + 10))); met(q, "Height", uno::Any(h)); }
+            uno::Reference<document::XEmbeddedObjectSupplier2> e(q, uno::UNO_QUERY); uno::Reference<embed::XEmbeddedObject> o; if (e.is()) o = e->getExtendedControlOverEmbeddedObject();
+            if (o.is() && o->getCurrentState() < 3) { o->changeState(2); o->changeState(1); } // jamais pendant qu'on l'édite
             uno::Reference<awt::XWindowPeer> w(self->cadre->getComponentWindow(), uno::UNO_QUERY); if (w.is()) w->invalidate(awt::InvalidateStyle::CHILDREN | awt::InvalidateStyle::NOERASE);
-        } catch (const uno::Exception &x) { NSLog(@"Plume, essai raté : %@", versNS(x.Message)); }
+        } catch (const uno::Exception &) {}
     };
-    dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(1.2 * NSEC_PER_SEC)), dispatch_get_main_queue(), f);
+    for (double t : {0.3, 1.2}) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(t * NSEC_PER_SEC)), dispatch_get_main_queue(), f);
 }
 /// Dans une feuille, un fond transparent se mêle aux chiffres ; dans un texte, LibreOffice garde pour toujours une première image vide si le fond est transparent : on le met en blanc.
 - (void)opaque:(const uno::Reference<chart::XChartDocument> &)c {
@@ -134,7 +127,9 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
             auto r = a->getRangeAddress(); if (r.EndColumn == r.StartColumn && r.EndRow == r.StartRow) { envoie(cadre, @".uno:InsertObjectChart"); return; }
             auto mot = [&](int x, int y) { try { return z->getCellByPosition(x, y)->getType() == table::CellContentType_TEXT; } catch (const uno::Exception &) { return false; } };
             bool haut = r.EndRow > r.StartRow && mot(r.EndColumn - r.StartColumn, 0), gauche = r.EndColumn > r.StartColumn && mot(0, r.EndRow - r.StartRow);
-            awt::Point p; awt::Size t; prends(prop(z), "Position") >>= p; prends(prop(z), "Size") >>= t;
+            auto vide = [&](int x) { for (int y = r.StartRow; y <= std::min(int(r.EndRow), int(r.StartRow) + 200); y++) if (f->getCellByPosition(x, y)->getType() != table::CellContentType_EMPTY) return false; return true; };
+            int bout = r.EndColumn; while (bout < 1000 && !vide(bout + 1)) bout++; // à droite de tout le tableau, sans cacher de colonne
+            awt::Point p; awt::Size t; prends(prop(f->getCellRangeByPosition(r.StartColumn, r.StartRow, bout, r.EndRow)), "Position") >>= p; prends(prop(f->getCellRangeByPosition(r.StartColumn, r.StartRow, bout, r.EndRow)), "Size") >>= t;
             auto l = q->getCharts(); NSString *n; int k = 1; do n = [NSString stringWithFormat:@"Diagramme %d", k++]; while (l->hasByName(versUno(n)));
             l->addNewByName(versUno(n), awt::Rectangle(p.X + t.Width + 500, p.Y, 13000, 8000), uno::Sequence<table::CellRangeAddress>(&r, 1), haut, gauche);
             uno::Reference<document::XEmbeddedObjectSupplier> e(l->getByName(versUno(n)), uno::UNO_QUERY); c.set(e->getEmbeddedObject(), uno::UNO_QUERY); propres = false;

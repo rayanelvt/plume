@@ -1,0 +1,48 @@
+name: Moteur pour iPad
+# Compile le vrai moteur (LibreOffice, code officiel non modifié) pour iPad. Trop long pour une seule fois :
+# le travail fait est gardé et la suite repart toute seule.
+on:
+  push:
+    branches: [main]
+    paths: ['libreoffice/ipad/moteur.sh', '.github/workflows/moteur-ipad.yml']
+  workflow_dispatch:
+    inputs:
+      tour: { default: '1' }
+permissions:
+  contents: write
+  actions: write
+concurrency:
+  group: moteur-ipad
+  cancel-in-progress: true
+jobs:
+  moteur:
+    runs-on: macos-15
+    timeout-minutes: 355
+    env: { CCACHE_DIR: '${{ github.workspace }}/cc', TOUR: "${{ inputs.tour || '1' }}" }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: plume }
+      - uses: actions/cache/restore@v4
+        with: { path: cc, key: 'cc-${{ github.run_id }}', restore-keys: cc- }
+      - uses: actions/cache/restore@v4
+        with: { path: tarballs, key: tarballs-x, restore-keys: tarballs- }
+      - name: Compiler
+        id: moteur
+        run: bash plume/libreoffice/ipad/moteur.sh
+      - uses: actions/cache/save@v4
+        if: always()
+        with: { path: cc, key: 'cc-${{ github.run_id }}' }
+      - uses: actions/cache/save@v4
+        if: always()
+        continue-on-error: true
+        with: { path: tarballs, key: "tarballs-${{ hashFiles('tarballs/*') }}" }
+      - name: Garder le moteur
+        if: steps.moteur.outputs.fini == 'oui'
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: |
+          gh release delete moteur-ipad --yes --cleanup-tag 2>/dev/null || true
+          gh release create moteur-ipad paquet/* --prerelease --target "$GITHUB_SHA" --title "Moteur pour iPad (pièce de construction)" --notes "LibreOffice 26.8.4 compilé pour iPad. Sert à fabriquer l'app, rien à télécharger ici."
+      - name: Continuer
+        if: steps.moteur.outputs.fini == 'non'
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: test "$TOUR" -lt 6 && gh workflow run moteur-ipad.yml -f tour=$((TOUR + 1))

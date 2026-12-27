@@ -67,5 +67,3 @@ for m in text.TextDocument presentation.PresentationDocument; do defaults delete
 open -a "$app" --stderr /tmp/plume.log /tmp/Jardin.docx; sleep 11; photo apres_maj
 "$bin" --impress & sleep 7; taille; photo diapos
 touches 'keystroke "p" using command down'; sleep 4; photo imprimer
-
-. mac/styles.sh # passager
