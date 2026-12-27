@@ -175,6 +175,18 @@ f = f"{cfg}/soffice.cfg/svt/ui/querydialog.ui"
 s = open(f, encoding="utf-8").read(); assert "Do not show again" in s
 open(f, "w", encoding="utf-8").write(s.replace("Do not show again", "Ne plus demander"))
 
+# Certaines fenêtres (Lien, macros…) gardent leurs boutons en anglais.
+import glob
+mots = {"Help": "Aide", "Apply": "Appliquer", "Cancel": "Annuler", "Close": "Fermer", "Reset": "Réinitialiser", "Add": "Ajouter", "Delete": "Supprimer", "Edit": "Modifier", "New": "Nouveau",
+        "Remove": "Retirer", "Yes": "Oui", "No": "Non", "Back": "Précédent", "Open": "Ouvrir", "Save": "Enregistrer", "Hyperlink": "Lien"}
+n = 0
+for f in glob.glob(f"{cfg}/soffice.cfg/**/*.ui", recursive=True):
+    s = open(f, encoding="utf-8").read()
+    t = re.sub(r'(<property name="(?:label|title)" translatable="yes" context="([^"]*)">)_?([A-Z][a-z]+)(</property>)',
+               lambda m: m[1] + mots[m[3]] + m[4] if m[3] in mots and (m[2] == "stock" or m[3] == "Hyperlink") else m[0], s)
+    if t != s: n += 1; open(f, "w", encoding="utf-8").write(t)
+print("fenêtres aux boutons traduits :", n)
+
 # Barre du bas : l'essentiel. La langue, le style de page… restent dans les menus.
 for m, retires in {"swriter": "StateAccessibilityCheck PageStyleName LanguageStatus InsertMode SelectionMode Signature Size ViewLayout",
                    "scalc": "StatusPageStyle StatusSelectionMode PageStyleName LanguageStatus InsertMode SelectionMode StatusSelectionModeExt Signature",

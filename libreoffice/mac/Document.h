@@ -53,6 +53,18 @@ static uno::Any versAny(NSString *cle, id v, NSString **nom) {
 }
 
 #if TARGET_OS_OSX
+/// La petite barre au-dessus du texte ne prend jamais la main, et ses boutons répondent quand même : le temps d'un clic, elle se dit active.
+@interface Barrette : NSPanel
+@end
+@implementation Barrette { BOOL clic; }
+- (BOOL)isKeyWindow { return clic || super.isKeyWindow; }
+- (BOOL)canBecomeKeyWindow { return NO; }
+- (void)sendEvent:(NSEvent *)e {
+    clic = e.type == NSEventTypeLeftMouseDown || e.type == NSEventTypeLeftMouseUp || e.type == NSEventTypeLeftMouseDragged;
+    if (getenv("PLUME_ARBRE") && e.type == NSEventTypeLeftMouseDown) NSLog(@"Plume, BARRETTE clic sur %@", [self.contentView hitTest:[self.contentView.superview convertPoint:e.locationInWindow fromView:nil]].className);
+    [super sendEvent:e]; clic = NO;
+}
+@end
 /// LibreOffice laisse au panneau la place demandée, à droite de la page.
 struct Place : ui::XDockingAreaAcceptor {
     std::atomic<int> n{0};
@@ -217,6 +229,13 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
             uno::Reference<frame::XDispatchProvider> q(self->cadre, uno::UNO_QUERY); util::URL u = adresse(versUno([@".uno:" stringByAppendingString:cmd]));
             auto d = q.is() ? q->queryDispatch(u, OUString("_self"), 0) : uno::Reference<frame::XDispatch>();
             if (d.is()) d->dispatch(u, p); else NSBeep();
+#if TARGET_OS_OSX
+            if (getenv("PLUME_ARBRE")) {
+                OUString s; if (auto k = self.curseur; k.is()) k->getPropertyValue(OUString("ParaStyleName")) >>= s;
+                uno::Reference<document::XUndoManagerSupplier> m(self.modele, uno::UNO_QUERY); auto l = m.is() && m->getUndoManager().is() ? m->getUndoManager()->getAllUndoActionTitles() : uno::Sequence<OUString>();
+                NSLog(@"Plume, FAIT %@ : style %@, à annuler %d %@", cmd, versNS(s), int(l.getLength()), l.getLength() ? versNS(l[0]) : @"");
+            }
+#endif
         } catch (const uno::Exception &e) { NSLog(@"Plume, %@ : %@", cmd, versNS(e.Message)); }
         [self bientot];
     });
@@ -537,7 +556,7 @@ static void ensemble(const uno::Reference<frame::XModel> &m, NSString *titre, vo
     if (self.oreille || ![self.module hasSuffix:@"TextDocument"] || [NSUserDefaults.standardUserDefaults boolForKey:@"plume.sansGestes"]) return;
     if (![self.situation[@"choisi"] boolValue] || [self.situation[@"genre"] isEqual:@"image"]) return;
     if (!self.bulleGestes) {
-        NSPanel *b = [[NSPanel alloc] initWithContentRect:NSMakeRect(0, 0, 10, 10) styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:NO];
+        NSPanel *b = [[Barrette alloc] initWithContentRect:NSMakeRect(0, 0, 10, 10) styleMask:NSWindowStyleMaskBorderless | NSWindowStyleMaskNonactivatingPanel backing:NSBackingStoreBuffered defer:NO];
         b.becomesKeyOnlyIfNeeded = YES; b.opaque = NO; b.backgroundColor = NSColor.clearColor; b.hasShadow = NO; b.releasedWhenClosed = NO; b.hidesOnDeactivate = YES;
         b.contentView = self.ruban.gestes; self.bulleGestes = b;
     }

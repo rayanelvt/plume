@@ -181,7 +181,8 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
     func nom(_ o: Outil) -> String { !o.nom.isEmpty ? o.nom.replacingOccurrences(of: "…", with: "") : doc?.nom(de: o.id) ?? o.id }
     /// Le nom sous lequel LibreOffice connaît le style.
     func vrai(_ s: Style) -> String { s.id == "Standard" ? (doc?.styles.first { $0["id"] as? String == "Standard" }?["nom"] as? String ?? s.nom) : s.nom }
-    func applique(_ s: Style) { fais("StyleApply", ["Style": vrai(s), "FamilyName": "ParagraphStyles"]) }
+    /// Ici LibreOffice attend le nom interne (« Heading 1 ») : avec le nom affiché (« Titre 1 »), il ne fait rien et ne dit rien.
+    func applique(_ s: Style) { fais("StyleApply", ["Style": s.id, "FamilyName": "ParagraphStyles"]) }
     /// Le style du texte choisi, quand ce texte s'en écarte.
     var ecart: Style? { situation["differe"] as? Bool == true ? styles.first { $0.id == courant } : nil }
     func maj(_ s: Style) { doc?.majStyle(s.id); relitStyles() }

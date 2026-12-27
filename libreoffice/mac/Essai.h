@@ -1,4 +1,18 @@
 // Inclus par Pont.mm. Seulement avec PLUME_TOUT=1 : joue une à une toutes les commandes de l'interface et dit ce qu'elles font.
+#include <com/sun/star/drawing/XDrawPagesSupplier.hpp>
+#include <com/sun/star/drawing/XDrawPages.hpp>
+#include <com/sun/star/drawing/XDrawPage.hpp>
+#include <com/sun/star/sheet/XSpreadsheetDocument.hpp>
+#include <com/sun/star/sheet/XSpreadsheets.hpp>
+#include <com/sun/star/table/XCellRange.hpp>
+/// Un mot, quelques cases ou le titre de la diapositive : chaque commande part de la même sélection.
+static void choisis(Fenetre *x) {
+    uno::Reference<view::XSelectionSupplier> s(x->cadre->getController(), uno::UNO_QUERY); if (!s.is()) return;
+    if (uno::Reference<text::XTextDocument> d(x.modele, uno::UNO_QUERY); d.is()) { auto c = d->getText()->createTextCursor(); c->gotoStart(false); c->goRight(30, false); c->goRight(8, true); s->select(uno::Any(uno::Reference<text::XTextRange>(c, uno::UNO_QUERY))); }
+    else if (uno::Reference<sheet::XSpreadsheetDocument> d(x.modele, uno::UNO_QUERY); d.is()) { uno::Reference<container::XIndexAccess> l(d->getSheets(), uno::UNO_QUERY); uno::Reference<table::XCellRange> r(l->getByIndex(0), uno::UNO_QUERY); s->select(uno::Any(r->getCellRangeByName(OUString("B5:C8")))); }
+    else if (uno::Reference<drawing::XDrawPagesSupplier> d(x.modele, uno::UNO_QUERY); d.is()) { uno::Reference<container::XIndexAccess> p(d->getDrawPages()->getByIndex(0), uno::UNO_QUERY); if (p.is() && p->getCount()) s->select(p->getByIndex(0)); }
+}
+static void touche(NSWindow *w) { for (NSEventType y : {NSEventTypeKeyDown, NSEventTypeKeyUp}) [NSApp postEvent:[NSEvent keyEventWithType:y location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber context:nil characters:@"\x1b" charactersIgnoringModifiers:@"\x1b" isARepeat:NO keyCode:53] atStart:NO]; }
 static uno::Sequence<OUString> faits(Fenetre *x) {
     uno::Reference<document::XUndoManagerSupplier> s(x.modele, uno::UNO_QUERY); auto u = s.is() ? s->getUndoManager() : uno::Reference<document::XUndoManager>();
     return u.is() ? u->getAllUndoActionTitles() : uno::Sequence<OUString>();
@@ -22,20 +36,19 @@ static NSArray<NSString *> *toutes(Fenetre *x) {
 static NSArray<NSWindow *> *visibles(void) { return [NSApp.windows filteredArrayUsingPredicate:[NSPredicate predicateWithBlock:^BOOL(NSWindow *w, id b) { return w.visible && w.frame.size.width > 60 && w.frame.size.height > 40 && ![w.className containsString:@"StatusBar"]; }]]; }
 static void essaie(void) {
     if (!getenv("PLUME_TOUT")) return;
-    static NSArray<NSString *> *l; static NSUInteger i = 0; static int phase = 0, base = 0; static NSArray *avant; static NSString *etatAvant, *trace; static __strong Fenetre *x; static int essais = 0;
+    static NSArray<NSString *> *l; static NSUInteger i = 0; static int phase = 0, base = 0; static NSArray *avant; static NSString *etatAvant; static __strong Fenetre *x; static int essais = 0;
     static NSRegularExpression *non = [NSRegularExpression regularExpressionWithPattern:@"^(Quit|Close|Reload|Print|Save|Open$|OpenRemote|OpenTemplate|NewDoc|New|AddDirect|FullScreen|MacroRecorder|Export|Send|Restart|Presentation|Twain|EditDoc|SwitchControl|CheckOut|CheckIn|Cancel|WebHtml|Terminate|SafeMode|CompareDoc|MergeDoc|Undo|Redo|MoreDic|Zoom|DesignerDialog|SearchDialog|Rehearse|AutoPilot|OpenReadOnly|PlumeAdapte|BasicIDE|InsertAVMedia$|InsertDoc$|InsertGraphic$|HelpIndex|BrowseView|PrintLayout)" options:0 error:nil];
-    [[NSRunLoop mainRunLoop] addTimer:[NSTimer timerWithTimeInterval:0.45 repeats:YES block:^(NSTimer *t) {
+    [[NSRunLoop mainRunLoop] addTimer:[NSTimer timerWithTimeInterval:0.2 repeats:YES block:^(NSTimer *t) {
         @autoreleasepool { try {
             if (!x) {
                 for (Fenetre *y in suivies.objectEnumerator) if (y.ruban && y.volet) x = y;
-                if (!x || ++essais < 12) { if (essais < 12) x = nil; return; }
+                if (!x || ++essais < 30) { if (essais < 30) x = nil; return; }
                 l = toutes(x); NSLog(@"TOUT début %@ : %lu commandes", x.module, l.count);
             }
             if (phase == 0) {
                 while (i < l.count && [non firstMatchInString:l[i] options:0 range:NSMakeRange(0, l[i].length)]) i++;
                 if (i >= l.count) { [t invalidate]; NSLog(@"TOUT fin"); return; }
-                uno::Reference<text::XTextViewCursorSupplier> s(x->cadre->getController(), uno::UNO_QUERY);
-                if (s.is()) { try { auto c = s->getViewCursor(); uno::Reference<text::XTextDocument> d(x.modele, uno::UNO_QUERY); c->gotoRange(d->getText()->getStart(), false); c->goRight(20, false); c->gotoStart(false); c->goRight(30, false); c->goRight(8, true); } catch (const uno::Exception &) { trace = @"curseur perdu"; } }
+                try { choisis(x); } catch (const uno::Exception &e) { NSLog(@"TOUT %@ : sélection impossible %@", l[i], versNS(e.Message)); }
                 base = faits(x).getLength(); avant = visibles(); auto e = etat(x->cadre, [@".uno:" stringByAppendingString:l[i]]); etatAvant = e.dispo ? (e.coche ? @"coché" : @"libre") : @"GRISÉ";
                 essais = 0; phase = 1; if (!e.dispo) { NSLog(@"TOUT %@ | GRISÉ", l[i]); i++; phase = 0; return; }
                 [x lance:l[i] avec:@{}]; return;
@@ -53,11 +66,16 @@ static void essaie(void) {
             if (phase == 3) { // tout remettre comme avant
                 NSMutableArray *f = [NSMutableArray new]; for (NSWindow *w in visibles()) if (![avant containsObject:w]) [f addObject:w];
                 if (f.count && essais++ < 8) {
-                    NSWindow *w = NSApp.modalWindow ?: f.lastObject; [w makeKeyWindow];
-                    if (essais > 3) { [w performClose:nil]; if (essais > 5) NSLog(@"TOUT COINCÉ %@ « %@ »", l[i], w.title); }
-                    else for (NSEventType y : {NSEventTypeKeyDown, NSEventTypeKeyUp}) [NSApp postEvent:[NSEvent keyEventWithType:y location:NSZeroPoint modifierFlags:0 timestamp:NSProcessInfo.processInfo.systemUptime windowNumber:w.windowNumber context:nil characters:@"\x1b" charactersIgnoringModifiers:@"\x1b" isARepeat:NO keyCode:53] atStart:NO];
+                    NSWindow *w = NSApp.modalWindow ?: f.lastObject; Fenetre *y = [suivies objectForKey:w]; [w makeKeyWindow];
+                    if ([w isKindOfClass:NSSavePanel.class]) [(NSSavePanel *)w cancel:nil];
+                    else if (y && y != x) envoie(y->cadre, @".uno:CloseDoc");
+                    else if (essais > 3) { [w performClose:nil]; if (essais > 5) NSLog(@"TOUT COINCÉ %@ « %@ »", l[i], w.title); }
+                    else touche(w);
                     return;
                 }
+                [x.fenetre makeKeyWindow]; touche(x.fenetre); touche(x.fenetre); phase = 4; return; // sort d'un diagramme, d'un dessin
+            }
+            if (phase == 4) {
                 uno::Reference<document::XUndoManagerSupplier> s(x.modele, uno::UNO_QUERY); auto m = s.is() ? s->getUndoManager() : uno::Reference<document::XUndoManager>();
                 for (int k = 0; m.is() && k < 6 && faits(x).getLength() > base; k++) try { m->undo(); } catch (const uno::Exception &) { NSLog(@"TOUT %@ : annuler refusé", l[i]); break; }
                 auto e = etat(x->cadre, [@".uno:" stringByAppendingString:l[i]]);

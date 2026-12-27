@@ -12,5 +12,5 @@ jobs:
     steps:
       - run: |
           for j in $(gh api "repos/$R/actions/runs/$N/jobs" -q '.jobs[].id'); do
-            if gh api "repos/$R/check-runs/$j/annotations" -q '.[].message' | grep -q "not acquired by Runner"; then gh api -X POST "repos/$R/actions/runs/$N/rerun"; echo relancé; exit 0; fi
+            if gh api "repos/$R/check-runs/$j/annotations" -q '.[].message' | grep -q "not acquired by Runner"; then gh api -X POST "repos/$R/actions/runs/$N/rerun-failed-jobs"; echo relancé; exit 0; fi
           done; echo "vraie fin, rien à relancer"
