@@ -1,5 +1,6 @@
 // Inclus par Pont.mm, après Document.h : diagrammes, formes et images choisis, thèmes de document.
 #include <com/sun/star/awt/Gradient.hpp>
+#include <com/sun/star/util/XModifiable.hpp>
 #include <com/sun/star/awt/InvalidateStyle.hpp>
 #include <com/sun/star/awt/XWindowPeer.hpp>
 #include <com/sun/star/beans/XPropertySetInfo.hpp>
@@ -99,12 +100,12 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
 /// LibreOffice garde l'ancienne image (vide au début) tant que personne ne redemande la nouvelle.
 - (void)redessine:(const Prop &)p {
     if (!p.is()) return;
-    // Avant le premier affichage, la demande ne sert à rien : on la refait juste après.
+    // Demandée avant l'affichage, l'image serait gardée vide : on la redemande après, en déclarant le diagramme modifié.
+    uno::Reference<util::XModifiable> c(self.diagramme, uno::UNO_QUERY);
     Prop q = p; auto f = ^{
-        prends(q, "ReplacementGraphic");
-        try { uno::Reference<awt::XWindowPeer> w(self->cadre->getComponentWindow(), uno::UNO_QUERY); if (w.is()) w->invalidate(awt::InvalidateStyle::CHILDREN | awt::InvalidateStyle::NOERASE); } catch (const uno::Exception &) {}
+        try { if (c.is()) c->setModified(true); prends(q, "ReplacementGraphic"); uno::Reference<awt::XWindowPeer> w(self->cadre->getComponentWindow(), uno::UNO_QUERY); if (w.is()) w->invalidate(awt::InvalidateStyle::CHILDREN | awt::InvalidateStyle::NOERASE); } catch (const uno::Exception &) {}
     };
-    f(); for (double t : {0.15, 0.7}) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(t * NSEC_PER_SEC)), dispatch_get_main_queue(), f);
+    for (double t : {0.1, 0.6}) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(t * NSEC_PER_SEC)), dispatch_get_main_queue(), f);
 }
 - (void)insereDiagramme:(NSString *)genre {
     try {
