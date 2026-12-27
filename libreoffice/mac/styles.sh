@@ -5,4 +5,4 @@ for v in 0 1 2 3 4 5 6 7; do
   va "Insertion"; va "Diagramme"; va "Colonnes"; sleep 1.2; photo v${v}_a; sleep 1.5; photo v${v}_b
   osascript -e 'tell application "Finder" to activate'; sleep 1.2; photo v${v}_c; grep essai /tmp/e$v.log | cut -c1-200
 done
-# passager 2
+# passager 3
