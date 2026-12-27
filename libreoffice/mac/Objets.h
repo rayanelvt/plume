@@ -107,9 +107,9 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
     };
     for (double t : {0.1, 0.6}) dispatch_after(dispatch_time(DISPATCH_TIME_NOW, int64_t(t * NSEC_PER_SEC)), dispatch_get_main_queue(), f);
 }
-/// Dans un texte, LibreOffice garde pour toujours une première image vide si le fond est transparent : on le met en blanc.
+/// Dans une feuille, un fond transparent se mêle aux chiffres ; dans un texte, LibreOffice garde pour toujours une première image vide si le fond est transparent : on le met en blanc.
 - (void)opaque:(const uno::Reference<chart::XChartDocument> &)c {
-    if (![self.module hasSuffix:@"TextDocument"]) return;
+    if ([self.module hasSuffix:@"PresentationDocument"] || [self.module hasSuffix:@"DrawingDocument"]) return;
     auto a = c->getArea(); met(a, "FillColor", uno::Any(sal_Int32(0xFFFFFF))); met(a, "FillStyle", uno::Any(drawing::FillStyle_SOLID));
 }
 - (void)insereDiagramme:(NSString *)genre {
