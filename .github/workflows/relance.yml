@@ -1,7 +1,7 @@
 name: Relancer si aucune machine Mac n'était libre
 on:
   workflow_run:
-    workflows: ["Plume complet", "Plume pour iPad", "Moteur pour iPad"]
+    workflows: ["Plume complet", "Plume pour iPad", "Moteur pour iPad", "Complément du moteur iPad"]
     types: [completed]
 permissions: { actions: write, checks: read }
 jobs:

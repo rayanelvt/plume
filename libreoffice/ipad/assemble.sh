@@ -8,7 +8,7 @@ S=$(xcrun --sdk $sdk --show-sdk-path); M=$PWD/build/moteur
 libs=()
 if [ -z "$vide" ]; then
   if [ ! -d "$M/lib" ]; then
-    mkdir -p "$M"; (cd "$M"; gh release download moteur-ipad --dir z --clobber; cat z/lib.tar.zst.* | zstd -dq | tar xf -; zstd -dqc z/reste.tar.zst | tar xf -; rm -rf z; ls; du -sh lib)
+    mkdir -p "$M"; (cd "$M"; gh release download moteur-ipad --dir z --clobber; cat z/lib.tar.zst.* | zstd -dq | tar xf -; zstd -dqc z/reste.tar.zst | tar xf -; [ ! -f z/complement.tar.zst ] || zstd -dqc z/complement.tar.zst | tar xf -; rm -rf z; ls; du -sh lib)
   fi
   L=$M/lib
   if [ $cible = simulateur ]; then L=$M/lib-simu; [ -d "$L" ] || { cp -R "$M/lib" "$L"; python3 ipad/simulateur.py "$L"; }; fi

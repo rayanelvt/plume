@@ -27,5 +27,5 @@ jobs:
         run: |
           bash libreoffice/ipad/assemble.sh appareil
           cd libreoffice/build/ipad-appareil && mkdir Payload && mv app/Plume.app Payload/ && zip -qry Plume.ipa Payload && ls -lh Plume.ipa
-          gh release delete ipad --yes --cleanup-tag 2>/dev/null || true
-          gh release create ipad Plume.ipa --prerelease --target "$GITHUB_SHA" --title "Plume pour iPad (version d'essai)" --notes "À installer avec un identifiant Apple."
+          gh release view ipad > /dev/null 2>&1 || gh release create ipad --prerelease --title "Plume pour iPad (version d'essai)" --notes "À installer avec un identifiant Apple."
+          gh release upload ipad Plume.ipa --clobber
