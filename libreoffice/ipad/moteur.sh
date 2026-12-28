@@ -41,4 +41,4 @@ du -sh "$ici"/p/*; cd "$ici/p"
 tar cf - lib | zstd -T0 -12 -q | split -b 1900m - "$ici/paquet/lib.tar.zst."
 tar cf - --exclude lib . | zstd -T0 -12 -q -o "$ici/paquet/reste.tar.zst"; ls -lh "$ici/paquet"
 echo "fini=oui" >> $GITHUB_OUTPUT
-# relance automatique : .github/workflows/relance.yml
+# relance automatique : .github/workflows/relance.yml. Publier demande que ce commit ait les mêmes workflows que main.
