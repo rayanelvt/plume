@@ -41,14 +41,22 @@ defaults write com.apple.dock autohide -bool true; killall Dock
 open -a "$app" --env PLUME_ARBRE=1 --stderr /tmp/a1.log /tmp/Jardin.docx; sleep 12; taille
 va "Insertion"; va "Zone de texte"; /tmp/glisse 300 480 520 560; sleep 1; touches 'keystroke "Bonjour"'; sleep 1; photo s_zone; echappe; echappe
 va "Affichage"; va "Règle"; photo s_regle; va "Règle"; va "Plus"; photo s_affichage; echappe
+va "Insertion"; va "Forme"; va "Rectangle"; /tmp/glisse 560 420 680 480; sleep 1; photo s_forme; echappe; echappe
+va "Affichage"; va "Galerie"; sleep 1; photo s_galerie; va "Galerie"
 va "Accueil"; souris 260 300; va "Plus d'outils"; photo s_suite; echappe
 osascript -e 'tell application "System Events" to tell process "soffice" to click menu bar item "Outils" of menu bar 1' > /dev/null 2>&1 & sleep 2; photo s_outils; echappe; echappe
 quitte; open -a "$app" --env PLUME_ARBRE=1 --stderr /tmp/a2.log /tmp/Expo.pptx; sleep 12; taille; photo s_expo
 va "Animations"; va "Transitions"; sleep 1; photo s_transitions
 va "Diapositive"; va "Format"; sleep 1; photo s_format; echappe; va "Dupliquer"; va "Plus"; photo s_diapo_plus; echappe
 va "Insertion"; va "Zone de texte"; /tmp/glisse 400 480 620 540; sleep 1; touches 'keystroke "Bonjour"'; sleep 1; photo s_expo_zone; echappe
-va "Affichage"; va "Trieuse"; sleep 1; photo s_trieuse
-grep -ah "FAIT\|xception" /tmp/a1.log /tmp/a2.log | sed 's/^.*soffice\[[0-9:a-f]*\] //' | cut -c1-200; quitte
+va "Insertion"; va "Forme"; va "Rectangle"; /tmp/glisse 500 300 620 380; sleep 1; photo s_expo_forme; echappe; echappe
+va "Affichage"; va "Plus"; photo s_expo_affichage; echappe; va "Trieuse"; sleep 1; photo s_trieuse
+quitte; "$bin" --headless --convert-to ods --outdir /tmp modeles/budget.ots > /dev/null 2>&1
+open -a "$app" --env PLUME_ARBRE=1 --stderr /tmp/a3.log /tmp/budget.ods; sleep 12; taille; souris 300 300
+va "Insertion"; va "Forme"; va "Rectangle"; /tmp/glisse 500 400 620 480; sleep 1; photo s_calc_forme; echappe; echappe
+va "Affichage"; va "Galerie"; sleep 1; photo s_calc_galerie; va "Galerie"
+va "Page"; va "En-tête, pied"; sleep 1; photo s_calc_entete; echappe
+grep -ah "FAIT\|xception" /tmp/a1.log /tmp/a2.log /tmp/a3.log | sed 's/^.*soffice\[[0-9:a-f]*\] //' | cut -c1-200; quitte
 fi
 "$bin" --headless --convert-to ods --outdir /tmp modeles/budget.ots > /dev/null 2>&1
 tout() { # tout nom ouverture…

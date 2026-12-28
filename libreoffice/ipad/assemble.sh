@@ -33,7 +33,8 @@ for f in glob.glob(sys.argv[1]+"/*.svg"):
     n=os.path.basename(f); d=f"{sys.argv[2]}/{n[:-4]}.imageset"; os.makedirs(d,exist_ok=True); shutil.copy(f,d)
     json.dump({"images":[{"idiom":"universal","filename":n}],"info":{"author":"xcode","version":1},"properties":{"preserves-vector-representation":True,"template-rendering-intent":"template"}},open(d+"/Contents.json","w"))
 P
-rm -rf "$A/plume/icones"
+# Les dessins sont maintenant dans Assets.car ; seuls les noms des formes restent, l'écran s'en sert pour les lister.
+find "$A/plume/icones" -type f ! -name '*Shapes.*' -delete; for f in "$A"/plume/icones/*; do : > "$f"; done; ls "$A/plume/icones" | wc -l
 iconutil -c iconset -o "$W/i.iconset" ../Resources/Plume.icns; python3 - "$W/i.iconset/icon_512x512@2x.png" "$X/AppIcon.appiconset/i.png" <<'P' || cp "$W/i.iconset/icon_512x512@2x.png" "$X/AppIcon.appiconset/i.png"
 import sys,subprocess; subprocess.run(["sips","-z","1024","1024",sys.argv[1],"--out",sys.argv[2]],check=True,stdout=subprocess.DEVNULL)
 P

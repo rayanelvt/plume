@@ -173,10 +173,17 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
     var courant: String { let i = situation["ParaStyleName"] as? String ?? ""; return i }
 
     func coche(_ c: String) -> Bool { etats[c]?["coche"] as? Bool ?? false }
-    func dispo(_ c: String) -> Bool { etats[c]?["dispo"] as? Bool ?? true }
+    func dispo(_ c: String) -> Bool { tableur && ["FontDialog", "EditHeaderAndFooter"].contains(c) || etats[c]?["dispo"] as? Bool ?? true }
     func valeur<T>(_ c: String) -> T? { etats[c]?["valeur"] as? T }
     func nombre(_ k: String) -> Double? { (situation[k] as? NSNumber)?.doubleValue }
-    func fais(_ c: String, _ a: [String: Any] = [:]) { doc?.lance(c, avec: a) }
+    func fais(_ c: String, _ a: [String: Any] = [:]) { doc?.lance(ici(c), avec: a) }
+    private var tableur: Bool { module.hasSuffix("SpreadsheetDocument") }
+    /// Dans un tableur, ces commandes n'existent que pendant la saisie : on ouvre la fenêtre qui règle la même chose.
+    private func ici(_ c: String) -> String {
+        guard tableur else { return c }
+        if c == "FontDialog" { return "FormatCellDialog" }
+        return c == "EditHeaderAndFooter" && etats[c]?["dispo"] as? Bool == false ? "PageFormatDialog" : c
+    }
     func pose(_ a: [String: Any], sur quoi: String = "texte") { doc?.pose(a, sur: quoi) }
     func nom(_ o: Outil) -> String { !o.nom.isEmpty ? o.nom.replacingOccurrences(of: "…", with: "") : doc?.nom(de: o.id) ?? o.id }
     /// Le nom sous lequel LibreOffice connaît le style.
@@ -961,8 +968,8 @@ private struct Clic: NSViewRepresentable {
     final class Zone: NSView {
         var f: () -> Void = {}
         override func acceptsFirstMouse(for event: NSEvent?) -> Bool { true }
-        override func mouseDown(with event: NSEvent) { wantsLayer = true; layer?.cornerRadius = 8; layer?.backgroundColor = NSColor.labelColor.withAlphaComponent(0.12).cgColor }
-        override func mouseUp(with event: NSEvent) { layer?.backgroundColor = nil; if bounds.contains(convert(event.locationInWindow, from: nil)) { f() } }
+        @objc func plumeAppui(_ oui: Bool) { wantsLayer = true; layer?.cornerRadius = 8; layer?.backgroundColor = oui ? NSColor.labelColor.withAlphaComponent(0.12).cgColor : nil }
+        @objc func plumeClic() { f() }
     }
     func makeNSView(context: Context) -> Zone { let z = Zone(); z.f = f; z.setAccessibilityElement(false); return z }
     func updateNSView(_ z: Zone, context: Context) { z.f = f }

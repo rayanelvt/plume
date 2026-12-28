@@ -54,10 +54,27 @@ static uno::Any versAny(NSString *cle, id v, NSString **nom) {
 
 #if TARGET_OS_OSX
 /// La petite barre au-dessus du texte ne prend jamais la main.
+@protocol PlumeBouton
+- (void)plumeClic;
+- (void)plumeAppui:(BOOL)oui;
+@end
 @interface Barrette : NSPanel
+@property (weak) NSView *vise;
 @end
 @implementation Barrette
 - (BOOL)canBecomeKeyWindow { return NO; }
+/// SwiftUI n'écoute pas les clics d'une fenêtre qui n'a pas la main : on les donne nous-mêmes au bouton visé.
+- (NSView *)boutonSous:(NSPoint)p dans:(NSView *)v {
+    for (NSView *w in v.subviews.reverseObjectEnumerator) if (NSView *b = [self boutonSous:p dans:w]) return b;
+    return [v respondsToSelector:@selector(plumeClic)] && NSPointInRect([v convertPoint:p fromView:nil], v.bounds) ? v : nil;
+}
+- (void)recoit:(NSEvent *)e {
+    NSView *b = [self boutonSous:e.locationInWindow dans:self.contentView];
+    if (e.type == NSEventTypeLeftMouseDown) { self.vise = b; [(id<PlumeBouton>)b plumeAppui:YES]; return; }
+    NSView *v = self.vise; self.vise = nil; [(id<PlumeBouton>)v plumeAppui:NO];
+    if (getenv("PLUME_ARBRE")) NSLog(@"Plume, BARRETTE %@ %@", NSStringFromPoint(e.locationInWindow), b.className);
+    if (b && b == v) dispatch_async(dispatch_get_main_queue(), ^{ [(id<PlumeBouton>)b plumeClic]; });
+}
 @end
 /// LibreOffice laisse au panneau la place demandée, à droite de la page.
 struct Place : ui::XDockingAreaAcceptor {
@@ -597,6 +614,7 @@ static void ecoute(void) {
             for (Fenetre *y in suivies.objectEnumerator) [y.bulle close];
             return nil;
         }
+        if ([e.window isKindOfClass:Barrette.class] && (e.type == NSEventTypeLeftMouseDown || e.type == NSEventTypeLeftMouseUp)) { [(Barrette *)e.window recoit:e]; return nil; }
         Fenetre *x = [suivies objectForKey:e.window];
         if (!x.ruban) return e;
         if (e.type == NSEventTypeKeyDown && e.keyCode == 53 && !x.oreille && !(e.modifierFlags & NSEventModifierFlagDeviceIndependentFlagsMask & ~NSEventModifierFlagFunction) && [x.module hasSuffix:@"TextDocument"] && ![x.situation[@"genre"] length] && (x.fenetre.styleMask & NSWindowStyleMaskFullScreen)) { dispatch_async(dispatch_get_main_queue(), ^{ [x plein]; }); return nil; }
