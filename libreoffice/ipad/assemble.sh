@@ -53,7 +53,7 @@ xcrun --sdk $sdk swiftc -c -wmo -O -target $triple -sdk "$S" -parse-as-library -
 [ $rate = 0 ]
 if [ -z "$vide" ]; then for x in "$L"/*; do libs+=("$x"); done; fi
 xcrun --sdk $sdk swiftc -target $triple -sdk "$S" -o "$A/PlumeApp" "$W"/o/*.o ${libs[@]+"${libs[@]}"} -lc++ -lz -liconv -lobjc -Xlinker -dead_strip \
-  -framework UIKit -framework SwiftUI -framework CoreGraphics -framework CoreText -framework CoreFoundation -framework QuartzCore -framework QuickLookThumbnailing -framework UniformTypeIdentifiers -framework Security -framework CoreServices -framework ImageIO 2> "$W/lien.txt" || { grep -v "^ld: warning" "$W/lien.txt" | head -90; exit 1; }
+  -framework UIKit -framework SwiftUI -framework CoreGraphics -framework CoreText -framework CoreFoundation -framework QuartzCore -framework QuickLookThumbnailing -framework UniformTypeIdentifiers -framework Security -framework CoreServices -framework ImageIO 2> "$W/lien.txt" || { grep '^  "' "$W/lien.txt" | cut -c1-200 | head -300; grep -v "^ld: warning\|^      \|^  \"" "$W/lien.txt" | head -60; exit 1; }
 python3 - "$A/Info.plist" $sdk "$W/i.plist" <<'P'
 import plistlib,sys
 types=[("Document texte",["org.oasis-open.opendocument.text","org.openxmlformats.wordprocessingml.document","com.microsoft.word.doc","public.rtf","public.plain-text"]),("Tableur",["org.oasis-open.opendocument.spreadsheet","org.openxmlformats.spreadsheetml.sheet","com.microsoft.excel.xls","public.comma-separated-values-text"]),("Présentation",["org.oasis-open.opendocument.presentation","org.openxmlformats.presentationml.presentation","com.microsoft.powerpoint.ppt"]),("Dessin",["org.oasis-open.opendocument.graphics"])]
