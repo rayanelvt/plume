@@ -1,0 +1,27 @@
+name: Complément du moteur iPad
+# Les quelques bibliothèques que la liste officielle oublie, sans recompiler tout le moteur.
+on:
+  push:
+    branches: [main]
+    paths: ['libreoffice/ipad/moteur.sh', '.github/workflows/complement-ipad.yml']
+  workflow_dispatch:
+permissions:
+  contents: write
+concurrency:
+  group: complement-ipad
+  cancel-in-progress: true
+jobs:
+  complement:
+    runs-on: macos-26
+    timeout-minutes: 180
+    env: { CCACHE_DIR: '${{ github.workspace }}/cc', COMPLEMENT: '1' }
+    steps:
+      - uses: actions/checkout@v4
+        with: { path: plume }
+      - uses: actions/cache/restore@v4
+        with: { path: tarballs, key: tarballs-x, restore-keys: tarballs- }
+      - id: moteur
+        run: bash plume/libreoffice/ipad/moteur.sh
+      - if: steps.moteur.outputs.fini == 'oui'
+        env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+        run: gh release upload moteur-ipad paquet/complement.tar.zst --clobber

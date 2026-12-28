@@ -40,8 +40,9 @@ jobs:
         if: steps.moteur.outputs.fini == 'oui'
         env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
         run: |
-          gh release delete moteur-ipad --yes --cleanup-tag 2>/dev/null || true
-          gh release create moteur-ipad paquet/* --prerelease --target "$GITHUB_SHA" --title "Moteur pour iPad (pièce de construction)" --notes "LibreOffice 26.8.4 compilé pour iPad. Sert à fabriquer l'app, rien à télécharger ici."
+          # Sans supprimer d'abord : un refus de GitHub ne doit rien faire perdre.
+          gh release view moteur-ipad > /dev/null 2>&1 || gh release create moteur-ipad --prerelease --title "Moteur pour iPad (pièce de construction)" --notes "LibreOffice 26.8.4 compilé pour iPad. Sert à fabriquer l'app, rien à télécharger ici."
+          gh release upload moteur-ipad paquet/* --clobber
       - name: Continuer
         if: steps.moteur.outputs.fini == 'non'
         env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }

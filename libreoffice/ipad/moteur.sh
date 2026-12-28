@@ -17,19 +17,28 @@ python3 "$ici/plume/libreoffice/ipad/reparations.py"
 tail -5 "$ici/config.txt"
 # On s'arrête avant la limite de six heures pour garder ce qui est fait.
 reste=$((315 * 60 - $(date +%s) + depart)); code=0
-gtimeout $reste make -k build > "$ici/make.txt" 2>&1 || code=$?
+buts=build; [ -z "${COMPLEMENT:-}" ] || buts=$(printf '%s.allbuild ' harfbuzz nss zxing libxslt libetonyek libfreehand libpagemaker libstaroffice libqxp libzmf libebook)
+gtimeout $reste make -k $buts > "$ici/make.txt" 2>&1 || code=$?
 ccache -s | head -12; df -h / | tail -1; grep -c '^\[build' "$ici/make.txt" || true
 if [ $code = 124 ]; then echo "fini=non" >> $GITHUB_OUTPUT; tail -3 "$ici/make.txt"; exit 0; fi
-if [ $code != 0 ]; then echo '== ERREURS'; grep -h -A2 'error: ' "$ici/make.txt" | grep -v '^--' | sed "s#$ici/coeur/##g" | cut -c1-300 | awk '!v[$0]++' | head -400; echo '== FICHIERS'; grep '\*\*\* ' "$ici/make.txt" | sed "s#$ici/coeur/##g" | cut -c1-260 | sort -u | head -150; tail -30 "$ici/make.txt"; exit 1; fi
+if [ $code != 0 ]; then echo '== ERREURS'; grep -h -A2 'error: ' "$ici/make.txt" | grep -v '^--' | sed "s#$ici/coeur/##g" | cut -c1-300 | awk '!v[$0]++' | head -400; echo '== FICHIERS'; grep '\*\*\* ' "$ici/make.txt" | sed "s#$ici/coeur/##g" | cut -c1-260 | sort -u | head -150; tail -30 "$ici/make.txt"; [ -n "${COMPLEMENT:-}" ] || exit 1; fi
+morceaux() { # ce qu'aucune bibliothèque ne contient
+  c="$ici/complement"; mkdir -p "$c"; t=workdir/UnpackedTarball
+  i=0; for f in $t/nss/nss/lib/freebl/out/*/aarch64-gcm-slothy/*.o; do i=$((i+1)); cp "$f" "$c/slothy$i.o" || echo "rate : $f"; done
+  z=$t/zxing/core/src; ios=(xcrun --sdk iphoneos clang -c -O2 -target arm64-apple-ios17.4 -DZXING_INTERNAL -I$z -I$z/libzint -I$z/libzueci)
+  "${ios[@]}" -std=c++20 -o "$c/reedsolomon.o" $z/ReedSolomon.cpp || echo "rate : ReedSolomon"; "${ios[@]}" -o "$c/zueci.o" $z/libzueci/zueci.c || echo "rate : zueci"
+  ls "$c"; xcrun libtool -static -o "$ici/libcomplement.a" "$c"/*.o
+}
+if [ -n "${COMPLEMENT:-}" ]; then # seulement les bibliothèques que la liste officielle oubliait
+  cd "$ici/coeur"; mkdir -p "$ici/paquet" "$ici/p/lib"; morceaux; cp "$ici/libcomplement.a" "$ici/p/lib/999_libcomplement.a"
+  n=900; for f in $(find $t -name '*.a' ! -path '*/dist/*' | grep -E '/lib(harfbuzz|exslt|etonyek|freehand|pagemaker|staroffice|qxp|zmf|e-book|sqlite)[^/]*\.a$' | grep -v internal | sort); do n=$((n+1)); cp "$f" "$ici/p/lib/${n}_$(basename "$f")"; done
+  chmod -R u+w "$ici/p/lib"; for f in "$ici"/p/lib/*; do xcrun strip -S "$f" 2>/dev/null || true; done
+  ls -l "$ici/p/lib"; cd "$ici/p"; tar cf - lib | zstd -T0 -12 -q -o "$ici/paquet/complement.tar.zst"; echo "fini=oui" >> $GITHUB_OUTPUT; exit 0
+fi
 # Le paquet : bibliothèques, en-têtes et ressources.
 cd "$ici/coeur"; mkdir -p "$ici/paquet" "$ici/p/lib"
 make cmd cmd='sh bin/lo-all-static-libs' 2>/dev/null | tail -1 | tr ' ' '\n' | grep -v '^$' > "$ici/libs.txt"; wc -l "$ici/libs.txt"
-# La liste officielle est restée en arrière : on ajoute les autres bibliothèques, et les morceaux qu'aucune ne contient.
-c="$ici/complement"; mkdir -p "$c"; t=workdir/UnpackedTarball
-i=0; for f in $t/nss/nss/lib/freebl/out/*/aarch64-gcm-slothy/*.o; do i=$((i+1)); cp "$f" "$c/slothy$i.o" || echo "rate : $f"; done
-z=$t/zxing/core/src; ios=(xcrun --sdk iphoneos clang -c -O2 -target arm64-apple-ios17.4 -DZXING_INTERNAL -I$z -I$z/libzint -I$z/libzueci)
-"${ios[@]}" -std=c++20 -o "$c/reedsolomon.o" $z/ReedSolomon.cpp || echo "rate : ReedSolomon"; "${ios[@]}" -o "$c/zueci.o" $z/libzueci/zueci.c || echo "rate : zueci"
-ls "$c"; xcrun libtool -static -o "$ici/libcomplement.a" "$c"/*.o
+morceaux
 sed "s#^$PWD/##" "$ici/libs.txt" | sort > "$ici/deja.txt"; find $t -name '*.a' ! -path '*/dist/*' | sort | comm -13 "$ici/deja.txt" - > "$ici/autres.txt"
 echo "== Ajoutées"; cat "$ici/autres.txt"; cat "$ici/autres.txt" >> "$ici/libs.txt"; echo "$ici/libcomplement.a" >> "$ici/libs.txt"
 n=0; while read f; do [ -f "$f" ] || { echo "manque $f"; continue; }; n=$((n+1)); cp "$f" "$ici/p/lib/$(printf %03d $n)_$(basename "$f")"; done < "$ici/libs.txt"
@@ -41,4 +50,4 @@ du -sh "$ici"/p/*; cd "$ici/p"
 tar cf - lib | zstd -T0 -12 -q | split -b 1900m - "$ici/paquet/lib.tar.zst."
 tar cf - --exclude lib . | zstd -T0 -12 -q -o "$ici/paquet/reste.tar.zst"; ls -lh "$ici/paquet"
 echo "fini=oui" >> $GITHUB_OUTPUT
-# relance automatique : .github/workflows/relance.yml. Publier demande que ce commit ait les mêmes workflows que main.
+# relance automatique : .github/workflows/relance.yml.
