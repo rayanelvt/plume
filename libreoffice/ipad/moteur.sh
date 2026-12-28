@@ -24,6 +24,14 @@ if [ $code != 0 ]; then echo '== ERREURS'; grep -h -A2 'error: ' "$ici/make.txt"
 # Le paquet : bibliothèques, en-têtes et ressources.
 cd "$ici/coeur"; mkdir -p "$ici/paquet" "$ici/p/lib"
 make cmd cmd='sh bin/lo-all-static-libs' 2>/dev/null | tail -1 | tr ' ' '\n' | grep -v '^$' > "$ici/libs.txt"; wc -l "$ici/libs.txt"
+# La liste officielle est restée en arrière : on ajoute les autres bibliothèques, et les morceaux qu'aucune ne contient.
+c="$ici/complement"; mkdir -p "$c"; t=workdir/UnpackedTarball
+i=0; for f in $t/nss/nss/lib/freebl/out/*/aarch64-gcm-slothy/*.o; do i=$((i+1)); cp "$f" "$c/slothy$i.o" || echo "rate : $f"; done
+z=$t/zxing/core/src; ios=(xcrun --sdk iphoneos clang -c -O2 -target arm64-apple-ios17.4 -DZXING_INTERNAL -I$z -I$z/libzint -I$z/libzueci)
+"${ios[@]}" -std=c++20 -o "$c/reedsolomon.o" $z/ReedSolomon.cpp || echo "rate : ReedSolomon"; "${ios[@]}" -o "$c/zueci.o" $z/libzueci/zueci.c || echo "rate : zueci"
+ls "$c"; xcrun libtool -static -o "$ici/libcomplement.a" "$c"/*.o
+sed "s#^$PWD/##" "$ici/libs.txt" | sort > "$ici/deja.txt"; find $t -name '*.a' ! -path '*/dist/*' | sort | comm -13 "$ici/deja.txt" - > "$ici/autres.txt"
+echo "== Ajoutées"; cat "$ici/autres.txt"; cat "$ici/autres.txt" >> "$ici/libs.txt"; echo "$ici/libcomplement.a" >> "$ici/libs.txt"
 n=0; while read f; do [ -f "$f" ] || { echo "manque $f"; continue; }; n=$((n+1)); cp "$f" "$ici/p/lib/$(printf %03d $n)_$(basename "$f")"; done < "$ici/libs.txt"
 chmod -R u+w "$ici/p/lib"; for f in "$ici"/p/lib/*; do xcrun strip -S "$f" 2>/dev/null || true; done
 cp -R workdir/CustomTarget/ios "$ici/p/ios"; cp -RL include "$ici/p/include"; cp config_host.mk "$ici/p/"; cp -R config_host "$ici/p/config_host"

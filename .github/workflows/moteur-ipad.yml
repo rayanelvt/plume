@@ -1,5 +1,5 @@
 name: Moteur pour iPad
-# Compile le vrai moteur (LibreOffice, code officiel non modifié) pour iPad. Trop long pour une seule fois :
+# Compile le vrai moteur (LibreOffice, code officiel et ses réparations pour iOS, reparations.py) pour iPad. Trop long pour une seule fois :
 # le travail fait est gardé et la suite repart toute seule.
 on:
   push:
