@@ -119,6 +119,7 @@ static void garde(void) {
 @property NSRect repos;
 @property int reserve; // largeur du panneau
 @property int fois, zoomMis; // le dernier zoom choisi pour la fenêtre
+@property BOOL ancienVolet; // le volet complet (Galerie, Navigateur, Transition…) est ouvert
 @property BOOL zoomMain; // la personne a choisi le sien
 @property (strong) NSView *accueil;
 @property (strong) Degrade *degrade;

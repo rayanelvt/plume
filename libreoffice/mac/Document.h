@@ -538,6 +538,8 @@ static void ensemble(const uno::Reference<frame::XModel> &m, NSString *titre, vo
     if (!self.ruban || !self.fenetre.visible) return;
     // L'ancienne barre de recherche, appelée par un menu : la nôtre prend sa place.
     try { auto l = self.rangement; OUString b("private:resource/toolbar/findbar"); if (l.is() && l->isElementVisible(b)) { l->hideElement(b); if (!self.bulle.shown) [self cherche:nil]; } } catch (const uno::Exception &) {}
+    BOOL volet = etat(cadre, @".uno:Sidebar").coche;
+    if (volet != self.ancienVolet) { self.ancienVolet = volet; [self performSelector:@selector(adapte) withObject:nil afterDelay:0.4]; }
     [self.ruban actualise];
 }
 /// La page suit la fenêtre : plus grande en plein écran, entière dans une petite fenêtre. Un zoom choisi à la main est gardé.
@@ -555,6 +557,10 @@ static void ensemble(const uno::Reference<frame::XModel> &m, NSString *titre, vo
         if (feuille < 50 || place < 100) return;
         int z = int(lround(100 * std::clamp(place * 0.66 / feuille, std::min(1.0, (place - 40) / feuille), 2.0)));
         z = std::clamp(z, 40, 200);
+        if (self.ancienVolet) { // il mord sur la page : le moteur seul sait la largeur qui reste
+            sal_Int16 tient = 0; v->setPropertyValue(OUString("ZoomType"), uno::Any(sal_Int16(1))); v->getPropertyValue(OUString("ZoomValue")) >>= tient;
+            if (tient > 0) { z = std::clamp(std::min(z, int(tient)), 40, 200); avant = -1; }
+        }
         if (getenv("PLUME_ARBRE")) NSLog(@"Plume, page : %.0f dans %.0f, zoom %d vers %d", feuille, place, avant, z);
         if (z != avant) { v->setPropertyValue(OUString("ZoomType"), uno::Any(sal_Int16(3))); v->setPropertyValue(OUString("ZoomValue"), uno::Any(sal_Int16(z))); }
         self.zoomMis = z;
