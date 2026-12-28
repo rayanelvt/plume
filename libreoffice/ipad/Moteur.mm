@@ -1,6 +1,7 @@
 // Le lien entre l'écran de l'iPad et le moteur LibreOffice, qui tourne dans l'app.
 // Styles, diagrammes, formes, thèmes : ce sont les fichiers du Mac, inclus tels quels.
 #import "Moteur.h"
+static void NSBeep(void) { dispatch_async(dispatch_get_main_queue(), ^{ [[UINotificationFeedbackGenerator new] notificationOccurred:UINotificationFeedbackTypeWarning]; }); }
 #import "../mac/Uno.h"
 #import "../mac/Themes.h"
 #include <rtl/bootstrap.hxx>
@@ -13,7 +14,6 @@ extern "C" LibreOfficeKit *libreofficekit_hook_2(const char *, const char *);
 struct ImplSVEvent;
 class Application { public: static ImplSVEvent *PostUserEvent(const Link<void *, void> &, void * = nullptr, bool = false); };
 
-static void NSBeep(void) { dispatch_async(dispatch_get_main_queue(), ^{ [[UINotificationFeedbackGenerator new] notificationOccurred:UINotificationFeedbackTypeWarning]; }); }
 static void execute(void *, void *d) {
     @autoreleasepool {
         void (^f)(void) = (__bridge_transfer void (^)(void))d;

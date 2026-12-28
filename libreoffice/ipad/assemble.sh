@@ -44,9 +44,9 @@ xcrun actool "$X" --compile "$A" --platform $sdk --minimum-deployment-target 17.
 f=(-target $triple -isysroot "$S" -O2 -fobjc-arc -Iipad -Imac); rate=0
 if [ -z "$vide" ]; then
   u=(); for d in "$M"/uno/*; do u+=(-I"$d/comprehensive" -I"$d/normal" -I"$d"); done
-  c=(-DIOS -DUNX -DUNIX -DCPPU_ENV=gcc3 -DSAL_UNX -I"$M/config_host" -I"$M/include" "${u[@]}")
+  c=(-DDISABLE_DYNLOADING -DIOS -DUNX -DUNIX -DCPPU_ENV=gcc3 -DSAL_UNX -I"$M/config_host" -I"$M/include" "${u[@]}")
   xcrun --sdk $sdk clang++ -c -std=c++20 "${f[@]}" "${c[@]}" -o "$W/o/Moteur.o" ipad/Moteur.mm || rate=1
-  xcrun --sdk $sdk clang -c -target $triple -isysroot "$S" -O1 "${c[@]}" -include stddef.h -o "$W/o/natif.o" -x c "$M/ios/native-code.h" || rate=1
+  xcrun --sdk $sdk clang -c -target $triple -isysroot "$S" -O1 -std=gnu2x "${c[@]}" -include stddef.h -o "$W/o/natif.o" -x c "$M/ios/native-code.h" || rate=1
 else xcrun --sdk $sdk clang++ -c -std=c++20 "${f[@]}" -o "$W/o/Moteur.o" ipad/MoteurVide.mm || rate=1; fi
 sources=(mac/Couleurs.swift mac/Vues.swift mac/Ruban.swift ipad/Compat.swift ipad/Saisie.swift ipad/Page.swift ipad/Seance.swift ipad/App.swift ipad/Essai.swift)
 xcrun --sdk $sdk swiftc -c -wmo -O -target $triple -sdk "$S" -parse-as-library -module-name Plume -import-objc-header ipad/Moteur.h -Xcc -Iipad ${ESSAI:+-D ESSAI} -o "$W/o/ecran.o" "${sources[@]}" || rate=1

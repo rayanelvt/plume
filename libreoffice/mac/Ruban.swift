@@ -558,13 +558,21 @@ private struct BoutonInterligne: View {
 private struct Onglets: View {
     @ObservedObject var vie: Vie
     @Namespace private var espace
+    /// Beaucoup d'onglets : on les serre pour garder Annuler, Thèmes et Panneau visibles, même dans une petite fenêtre.
+    private var marge: CGFloat {
+        #if os(macOS)
+        vie.noms.count > 9 ? 4 : vie.contextuel != nil || vie.noms.count > 8 ? 5 : 10
+        #else
+        vie.contextuel == nil ? 10 : 5
+        #endif
+    }
     var body: some View {
         HStack(spacing: 1) {
             ForEach(vie.noms, id: \.self) { n in
                 let la = vie.onglet == n
                 Button { withAnimation(.spring(duration: 0.26, bounce: 0.12)) { vie.onglet = n } } label: {
                     Text(n).font(.system(size: pt(12), weight: la ? .semibold : .regular)).foregroundStyle(n == vie.contextuel ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(la ? 0.95 : 0.6)))
-                        .padding(.horizontal, vie.contextuel == nil ? 10 : 5).frame(height: doigt(24))
+                        .padding(.horizontal, marge).frame(height: doigt(24))
                         .background { if la { Capsule().fill(.primary.opacity(0.08)).matchedGeometryEffect(id: "la", in: espace) } }
                         .contentShape(.capsule)
                 }

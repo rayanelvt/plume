@@ -230,9 +230,9 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
     if ([cmd isEqual:@"PlumeAdapte"]) { self.zoomMain = NO; self.zoomMis = 0; return [self adapte]; }
     if ([cmd hasPrefix:@"Zoom"]) self.zoomMain = YES;
     if (getenv("PLUME_ARBRE")) NSLog(@"Plume, LANCE %@ %@", cmd, [a.description stringByReplacingOccurrencesOfString:@"\n" withString:@""]);
-#endif
     if ([cmd isEqual:@"FullScreen"]) return [self plein];
     if ([cmd isEqual:@"SearchDialog"] && !a.count) return [self cherche:nil];
+#endif
     surMoteur(^{
         try {
             uno::Sequence<beans::PropertyValue> p(a.count); int i = 0;
