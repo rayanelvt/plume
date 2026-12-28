@@ -11,3 +11,4 @@ joue outils "ouvre $D1/Jardin.fodt;; tape 260 330 2;; surligne;; photo surligne;
 joue tableur "ouvre private:factory/scalc;; ecris 12;; touche 1280;; ecris 30;; touche 1280;; ecris =A1+A2;; touche 1280;; photo tableur;; exporte xlsx;; ferme" 2400
 contient "export.xlsx" xl/worksheets/sheet1.xml '>42<' "le tableur calcule"
 joue diapos "ouvre private:factory/simpress;; photo diapos;; cmd DuplicatePage;; photo diapos2;; diaporama;; photo diaporama" 2400
+# Premier essai avec le vrai moteur.
