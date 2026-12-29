@@ -204,7 +204,7 @@ static std::vector<uno::Reference<beans::XPropertySet>> notes(const uno::Referen
 - (void)poseLegende:(NSString *)t {
     auto m = self.modele; auto c = self.curseur; uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY);
     uno::Reference<text::XTextTable> k; c->getPropertyValue(OUString("TextTable")) >>= k;
-    uno::Reference<text::XTextContent> o(m->getCurrentSelection(), uno::UNO_QUERY); uno::Reference<text::XTextRange> la; NSString *nom = k.is() ? @"Tableau" : @"Figure", *suite = k.is() ? @"Table" : @"Figure";
+    uno::Reference<text::XTextContent> o(m->getCurrentSelection(), uno::UNO_QUERY); uno::Reference<text::XTextRange> la; NSString *nom = k.is() ? @"Tableau" : @"Figure", *suite = k.is() ? @"Tableaux" : @"Figure"; // pas « Table » : en français le moteur traduit ce nom deux fois et le numéro reste vide
     if (k.is()) {
         // Le paragraphe qui suit le tableau : on y ouvre une ligne pour la légende.
         uno::Reference<text::XTextDocument> d(m, uno::UNO_QUERY); auto corps = d->getText(); uno::Reference<container::XEnumerationAccess> l(corps, uno::UNO_QUERY); OUString n = uno::Reference<container::XNamed>(k, uno::UNO_QUERY_THROW)->getName(); bool vu = false;

@@ -226,7 +226,7 @@ final class Doigt: XCTestCase {
             demande("cmd Paste"); dors(2); demande("cmd SelectAll"); let t = choisi(); juge(t.contains("Collé : " + q), "copier puis coller"); if !t.contains("Collé : " + q) { dit("   lu : " + t.suffix(300)) }; photo("colle")
         }
         demande("cmd SelectAll"); let avant = choisi(); demande("touche 9220"); dors(0.8); mot.press(forDuration: 1); dors(1); let c = choisi()
-        if ligne("Couper") { demande("cmd SelectAll"); let t = choisi(); juge(c.count > 2 && avant.count - t.count >= c.count && avant.count - t.count <= c.count + 1, "couper retire le mot (\(c))"); photo("coupe"); demande("cmd Undo"); dors(1); demande("cmd SelectAll"); juge(choisi() == avant, "annuler le remet") }
+        if ligne("Couper") { demande("cmd SelectAll"); let t = choisi(); juge(!c.isEmpty && !c.contains(" ") && avant.count - t.count >= c.count && avant.count - t.count <= c.count + 1, "couper retire le mot (\(c))"); photo("coupe"); demande("cmd Undo"); dors(1); demande("cmd SelectAll"); juge(choisi() == avant, "annuler le remet") }
         demande("touche 9220"); mot.press(forDuration: 1); dors(1); photo("appui long ailleurs"); ferme()
         // Rechercher et remplacer
         if ouvre("Rechercher", "Haut") { app.typeText("jardin\n"); dors(1.5); photo("cherche"); ferme(); juge(choisi().lowercased().contains("jardin"), "rechercher trouve le mot") }

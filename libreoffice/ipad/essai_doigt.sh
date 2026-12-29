@@ -1,6 +1,7 @@
 # Suite de essai.sh : un doigt touche les boutons (doigt/Doigt.swift).
 cp ../Tests/exemple.fodt "$C/Documents/Jardin.fodt"; cp ../Resources/Plume.icns /tmp/i.icns && sips -s format png -Z 400 /tmp/i.icns --out "$C/Documents/image.png" > /dev/null; P=$PWD/captures/doigt; rm -rf "$P" /tmp/doigt.txt; mkdir -p "$P"
-which xcodegen > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen > /dev/null
+for essai in 1 2 3; do which xcodegen > /dev/null && break; HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen > /dev/null || sleep 10; done
+which xcodegen > /dev/null || { mkdir -p /tmp/xg && curl -sSfL --retry 4 -o /tmp/xg/x.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -qo /tmp/xg/x.zip -d /tmp/xg && export PATH="/tmp/xg/xcodegen/bin:$PATH"; }
 xcrun simctl launch "$D" app.plume.ipad > /dev/null 2>&1; sleep 8; xcrun simctl terminate "$D" app.plume.ipad > /dev/null 2>&1 # un premier départ, toujours lent, hors du chronomètre
 for essai in 1 2 3; do
   [ -s /tmp/doigt.txt ] && break
