@@ -214,6 +214,8 @@ static std::vector<uno::Reference<beans::XPropertySet>> notes(const uno::Referen
     g->attachTextFieldMaster(maitre); pg->setPropertyValue(OUString("Content"), uno::Any(versUno([suite stringByAppendingString:@"+1"]))); pg->setPropertyValue(OUString("NumberingType"), uno::Any(sal_Int16(style::NumberingType::ARABIC)));
     la->getText()->insertTextContent(ou, uno::Reference<text::XTextContent>(g, uno::UNO_QUERY), false);
     if (t.length) la->getText()->insertString(ou, versUno([@" : " stringByAppendingString:t]), false);
+    // Sans ça, le numéro reste vide jusqu'à la prochaine mise à jour.
+    uno::Reference<util::XRefreshable> r(s->getTextFields(), uno::UNO_QUERY); if (r.is()) r->refresh();
 }
 
 // L'orthographe et les synonymes : le moteur sait, l'iPad montre.
