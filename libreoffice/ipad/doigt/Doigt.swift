@@ -92,8 +92,32 @@ final class Doigt: XCTestCase {
         onglet("Tableau"); photo("onglet tableau")
         if ouvre("Bordures", "Tableau") { touche(bouton("Tirets")); touche(bouton("Bordure : Toutes")); dors(1); photo("bordures tableau"); ferme() }
         demande("exporte docx")
+        dors(14) // l'enregistrement automatique
+        let garde = String(decoding: (try? Data(contentsOf: URL(fileURLWithPath: docs + "/Jardin.fodt"))) ?? Data(), as: UTF8.self); juge(garde.contains("24pt") && garde.contains("<table:table "), "tout s'enregistre tout seul")
         for b in ["Apparence", "Rechercher", "Partager"] { ouvre(b, "Haut"); ferme() }
         touche(bouton("Panneau de réglages")); dors(0.8); photo("panneau"); touche(bouton("Panneau de réglages"))
+    }
+
+    /// Un vrai cours, tapé au clavier de l'iPad, puis fermé et rouvert.
+    func testCours() {
+        let texte = "Cours d'histoire : l'été à Noël, où ça ?"
+        if lance("private:factory/swriter", "Surligneur") {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap(); dors(1.5); photo("clavier")
+            touche(bouton("Style Titre 1")); dors(1); app.typeText(texte + "\nLa Révolution française commence en 1789.\n"); dors(1.5)
+            touche(bouton("Gras")); app.typeText("Important"); touche(bouton("Gras")); app.typeText(" : à retenir"); dors(1.5); photo("cours tape")
+            demande("cmd SelectAll"); let r = demande("choix").replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "\u{a0}", with: " ").replacingOccurrences(of: "\u{202f}", with: " ")
+            juge(r.contains(texte), "la première ligne tapée est exacte"); juge(r.contains("française commence en 1789."), "la deuxième ligne tapée est exacte"); juge(r.contains("Important : à retenir"), "le gras au milieu d'une phrase"); if !r.contains(texte) { dit("   lu : " + r.suffix(400)) }
+            demande("touche 1029"); let nom = app.buttons.allElementsBoundByIndex.map(\.label).first { $0.hasPrefix("Document") && $0 != "Documents" } ?? "Document"
+            touche(bouton("Documents")); dors(5); photo("accueil apres"); juge(!bouton("Surligneur").exists, "le document se ferme"); app.terminate()
+            if lance(docs + "/" + nom + ".odt", "Surligneur") { demande("cmd SelectAll"); juge(demande("choix").contains("1789"), "le cours est là quand on le rouvre"); photo("rouvert") }
+            app.terminate()
+        }
+        if lance("private:factory/scalc", "Couleur du texte") {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)).tap(); dors(1.5); demande("cmd GoToCell ToPoint=A1"); app.typeText("12\n30\n=A1+A2\n"); dors(1.5); demande("cmd GoToCell ToPoint=A3"); let r = demande("choix"); juge(r.contains("42"), "le tableur calcule ce qu'on tape"); if !r.contains("42") { dit("   lu : " + r.suffix(200)) }; photo("calcul"); app.terminate()
+        }
+        if lance("private:factory/simpress", "Couleur du texte") {
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.42)).doubleTap(); dors(1.5); app.typeText("Mon exposé"); dors(1.5); demande("cmd SelectAll"); juge(demande("choix").contains("Mon exposé"), "le titre de la diapo se tape"); photo("diapo tapee")
+        }
     }
 
     /// Chaque bouton de chaque onglet : il ouvre, il agit, ou on le note.
