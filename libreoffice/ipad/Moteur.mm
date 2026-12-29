@@ -11,6 +11,7 @@ static void NSBeep(void) { dispatch_async(dispatch_get_main_queue(), ^{ [[UINoti
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 
 extern "C" LibreOfficeKit *libreofficekit_hook_2(const char *, const char *);
+extern "C" void plumeAllure();
 struct ImplSVEvent;
 class Application { public: static ImplSVEvent *PostUserEvent(const Link<void *, void> &, void * = nullptr, bool = false); };
 
@@ -99,6 +100,8 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
     if (!d) { char *e = lok->pClass->getError(lok); if (rate) *rate = e ? @(e) : @""; if (e) lok->pClass->freeError(e); return nil; }
     Fenetre *x = [Fenetre new]; x->doc = d; x->_zoom = 100; x->file = dispatch_queue_create("app.plume.gestes", DISPATCH_QUEUE_SERIAL);
     d->pClass->initializeForRendering(d, "{\".uno:HideWhitespace\":{\"type\":\"boolean\",\"value\":\"false\"},\".uno:ShowBorderShadow\":{\"type\":\"boolean\",\"value\":\"false\"},\".uno:Author\":{\"type\":\"string\",\"value\":\"Moi\"}}");
+    // Les fenêtres du moteur : une sélection claire comme partout ailleurs, et pas de lettres soulignées.
+    static dispatch_once_t couleurs; dispatch_once(&couleurs, ^{ surMoteur(^{ plumeAllure(); }); });
     // Un nouveau document a tout de suite sa place : il s'enregistre ensuite tout seul.
     if (c && !d->pClass->saveAs(d, c.absoluteString.UTF8String, f.UTF8String, "TakeOwnership")) NSLog(@"Plume : %@ non enregistré", c.lastPathComponent);
     NSHashTable *t = [NSHashTable weakObjectsHashTable]; [t addObject:x]; x->moi = (void *)CFBridgingRetain(t);
