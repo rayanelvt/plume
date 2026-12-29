@@ -55,6 +55,7 @@ static NSString *(^motDePasse)(void);
 @end
 #import "../mac/Document.h"
 #import "../mac/Objets.h"
+#import "Reglages.h"
 
 static void rappel(int genre, const char *t, void *d) {
     NSString *s = t ? [NSString stringWithUTF8String:t] ?: @"" : @"";

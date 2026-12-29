@@ -67,6 +67,9 @@ NS_SWIFT_NAME(Feuille) @interface Fenetre : NSObject <Doc>
 - (void)ferme:(unsigned)fenetre NS_SWIFT_NAME(ferme(_:));
 - (nullable NSString *)selection:(NSString *)type NS_SWIFT_NAME(selection(_:));
 - (void)colle:(NSData *)d type:(NSString *)t NS_SWIFT_NAME(colle(_:type:));
+/// Liste, Trier, Numéro de page, Numéroter les titres, Numéroter les lignes, Aller à la page, Informations : sans les boîtes du moteur.
+- (void)regle:(NSString *)quoi avec:(NSDictionary<NSString *, id> *)a NS_SWIFT_NAME(regle(_:avec:));
+@property (readonly) NSDictionary<NSString *, NSString *> *infos;
 /// Une commande du moteur, sans passer par « prend ».
 - (void)envoie:(NSString *)cmd NS_SWIFT_NAME(envoie(_:));
 - (void)enregistre:(BOOL)termine NS_SWIFT_NAME(enregistre(_:));

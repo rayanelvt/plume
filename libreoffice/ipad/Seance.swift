@@ -185,6 +185,22 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         case "Sidebar", "DesignerDialog", "Navigator": ruban?.montreVolet("Texte")
         case "HyperlinkDialog", "EditHyperlink": if let f = feuille { Fiches.lien(f) }
         case "InsertMultiIndex" where texte: feuille?.sommaire()
+        case "OutlineBullet" where texte: if let f = feuille { Fiches.listes(f) }
+        case "SetDocumentProperties": if let f = feuille { Fiches.infos(f) }
+        case "ChapterNumberingDialog" where texte: choix("Numéroter les titres", [("1   1.1   1.1.1", ["style": 1]), ("I.   A.   1.   a)", ["style": 2]), ("Sans numéros", ["style": 0])])
+        case "LineNumberingDialog" where texte: choix("Numéroter les lignes", [("Toutes les lignes", ["tous": 1]), ("Toutes les 5 lignes", ["tous": 5]), ("Aucune", ["tous": 0])])
+        case "PageNumberWizard" where texte: choix("Numéro de page", [("En bas, au centre", ["haut": false, "cote": 1]), ("En bas, à droite", ["haut": false, "cote": 2]), ("En haut, au centre", ["haut": true, "cote": 1]), ("En haut, à droite", ["haut": true, "cote": 2])])
+        case "SortDialog" where texte:
+            if feuille?.selection("text/plain;charset=utf-8")?.trimmingCharacters(in: .newlines).contains("\n") != true { Self.dis("Trier", "Choisis d'abord les lignes à ranger."); break }
+            choix("Trier", [("De A à Z", ["croissant": true]), ("De Z à A", ["croissant": false])])
+        case "GotoPage" where texte: Self.demande("Aller à la page", "1") { [self] t in if let n = Int((t ?? "").filter(\.isNumber)), n > 0, n < 9999 { feuille?.regle("Aller à la page", avec: ["n": n]) } }
+        case "InsertQrCode": Self.demande("QR code : adresse ou texte", "") { [self] t in if let t, !t.isEmpty, let u = Self.qr(t) { feuille?.lance("InsertGraphic", avec: ["FileName": u.absoluteString]) } }
+        case "PasteSpecial" where texte:
+            let p = UIPasteboard.general; if !p.hasStrings && !p.hasImages { Self.dis("Coller", "Il n'y a rien à coller."); break }
+            let a = UIAlertController(title: "Coller", message: nil, preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: "Avec sa mise en forme", style: .default) { [self] _ in coller() })
+            if p.hasStrings { a.addAction(UIAlertAction(title: "Texte seul", style: .default) { [self] _ in if let t = p.string { feuille?.colle(Data(t.utf8), type: "text/plain;charset=utf-8") } }) }
+            a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); presente(a)
         // Les feuilles du tableur
         case "Insert" where calc, "Add" where calc:
             let noms = (0..<parties).map { feuille?.nomPartie(Int32($0)) ?? "" }; var n = parties + 1; while noms.contains("Feuille\(n)") { n += 1 }
@@ -204,6 +220,18 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         default: return false
         }
         return true
+    }
+    /// Quelques choix nets, puis le réglage.
+    private func choix(_ titre: String, _ l: [(String, [String: Any])]) {
+        let a = UIAlertController(title: titre, message: nil, preferredStyle: .alert)
+        for (n, v) in l { a.addAction(UIAlertAction(title: n, style: .default) { [self] _ in feuille?.regle(titre, avec: v) }) }
+        a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); presente(a)
+    }
+    private static func qr(_ t: String) -> URL? {
+        guard let f = CIFilter(name: "CIQRCodeGenerator") else { return nil }
+        f.setValue(Data(t.utf8), forKey: "inputMessage"); f.setValue("M", forKey: "inputCorrectionLevel")
+        guard let i = f.outputImage?.transformed(by: CGAffineTransform(scaleX: 8, y: 8)), let c = CIContext().createCGImage(i, from: i.extent), let d = UIImage(cgImage: c).pngData() else { return nil }
+        let u = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".png"); return (try? d.write(to: u)) == nil ? nil : u
     }
     private func f(_ c: String) -> String { feuille?.lis([c])[c]?["valeur"] as? String ?? "" }
     func exporte(_ ext: String, _ f: @escaping (URL) -> Void) {

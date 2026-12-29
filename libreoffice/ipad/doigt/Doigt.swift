@@ -158,6 +158,28 @@ final class Doigt: XCTestCase {
             essaieDiapo()
         }
     }
+    /// Les écrans qui remplacent les boîtes du moteur : chacun doit changer le document enregistré.
+    func testReglages() {
+        guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
+        func lu() -> String { demande("cmd Save"); dors(3); return String(decoding: (try? Data(contentsOf: URL(fileURLWithPath: docs + "/Jardin.fodt"))) ?? Data(), as: UTF8.self) }
+        func va(_ c: String, _ ligne: String, _ nom: String) -> Bool {
+            demande("cmd \(c)"); let b = bouton(ligne); guard b.waitForExistence(timeout: 6) else { juge(false, "\(nom) : « \(ligne) » introuvable"); photo("sans " + nom); ferme(); return false }
+            dors(0.5); photo("ecran " + nom); touche(b); dors(1.5); juge(!ouvert, "\(nom) : l'écran se ferme"); ferme(); return true
+        }
+        demande("touche 9220"); demande("touche 1024"); dors(0.6)
+        for (l, m) in [("Puce Tiret", "text:bullet-char=\"–\""), ("Puce Coche", "text:bullet-char=\"✓\""), ("Numéros a)", "style:num-format=\"a\""), ("Numéros I.", "style:num-format=\"I\"")] { if va("OutlineBullet", l, l) { juge(lu().contains(m), "\(l) change la liste"); photo("page " + l) } }
+        if va("OutlineBullet", "Enlever la liste", "Enlever la liste") { photo("page sans liste") }
+        if va("ChapterNumberingDialog", "1   1.1   1.1.1", "Titres 1.1") { let t = lu(); juge(t.contains("loext:num-list-format=\"%1%.%2%\"") || t.contains("text:display-levels=\"2\""), "les titres se numérotent"); photo("page titres 1.1") }
+        if va("ChapterNumberingDialog", "I.   A.   1.   a)", "Titres I. A.") { photo("page titres I A") }; if va("ChapterNumberingDialog", "Sans numéros", "Titres sans numeros") { photo("page titres sans") }
+        if va("LineNumberingDialog", "Toutes les 5 lignes", "Lignes par 5") { let t = lu(); juge(t.contains("text:increment=\"5\"") && !t.contains("text:number-lines=\"false\" text:offset"), "les lignes se numérotent"); photo("page lignes") }; _ = va("LineNumberingDialog", "Aucune", "Lignes aucune")
+        if va("PageNumberWizard", "En bas, au centre", "Numero bas") { juge(lu().contains("<text:page-number"), "le numéro de page s'écrit"); let a = lu().components(separatedBy: "<text:page-number").count; if va("PageNumberWizard", "En bas, à droite", "Numero droite") { juge(lu().components(separatedBy: "<text:page-number").count == a, "un seul numéro de page, déplacé"); photo("page numero") } }
+        demande("cmd SelectAll"); demande("touche 9221"); app.typeText("\ncitron vert\nbanane\nabricot sec"); dors(1); for _ in 0..<2 { demande("touche 5121") }; demande("touche 5124"); dors(0.5); dit("   choisi : " + demande("choix").suffix(80))
+        if va("SortDialog", "De A à Z", "Trier") { demande("cmd SelectAll"); let t = demande("choix"), o = ["abricot sec", "banane", "citron vert"].map { t.range(of: $0)?.lowerBound }; juge(o[0] != nil && o[1] != nil && o[2] != nil && o[0]! < o[1]! && o[1]! < o[2]!, "les lignes se rangent de A à Z"); if o[0] == nil { dit("   lu : " + t.suffix(200)) }; photo("page triee") }
+        demande("cmd GotoPage"); if app.alerts.textFields.firstMatch.waitForExistence(timeout: 5) { photo("ecran aller"); touche(app.alerts.buttons["OK"]); dors(1.5); juge(!ouvert, "aller à la page") } else { juge(false, "aller à la page ne s'ouvre pas"); ferme() }
+        demande("cmd InsertQrCode"); if app.alerts.textFields.firstMatch.waitForExistence(timeout: 5) { app.typeText("https://exemple.fr"); photo("ecran qr"); touche(app.alerts.buttons["OK"]); dors(3); juge(situation.contains("genre = image"), "le QR code s'insère"); photo("page qr") } else { juge(false, "le QR code ne s'ouvre pas"); ferme() }
+        demande("touche 1281"); demande("cmd SetDocumentProperties"); let t = app.textFields["Titre"]
+        if t.waitForExistence(timeout: 6) { touche(t); dors(0.6); app.typeText("Cours de bio"); photo("ecran infos"); touche(bouton("OK")); dors(1.5); juge(!ouvert && lu().contains("Cours de bio"), "les informations s'enregistrent") } else { juge(false, "les informations ne s'ouvrent pas"); ferme() }
+    }
     /// Choisir un mot au doigt, le mettre en forme, le copier, le coller, le couper.
     func testChoix() {
         guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }

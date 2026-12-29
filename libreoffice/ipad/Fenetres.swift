@@ -229,8 +229,48 @@ struct FicheSymboles: View {
         .frame(width: 372, height: 460)
     }
 }
+/// Puces et numéros, tels qu'ils seront dans la page.
+struct FicheListe: View {
+    let feuille: Feuille; let ferme: () -> Void
+    private static let puces = [("•", "Point"), ("–", "Tiret"), ("▸", "Flèche"), ("✓", "Coche"), ("☐", "Case"), ("★", "Étoile")]
+    private static let numeros: [(String, String, Int, String)] = [("1.", "2.", 4, "."), ("1)", "2)", 4, ")"), ("a)", "b)", 1, ")"), ("A.", "B.", 0, "."), ("I.", "II.", 2, "."), ("i.", "ii.", 3, ".")]
+    private func carte(_ n: String, _ l: [String], _ f: @escaping () -> Void) -> some View {
+        Button { f(); ferme() } label: {
+            VStack(alignment: .leading, spacing: 9) { ForEach(Array(l.enumerated()), id: \.offset) { _, x in HStack(spacing: 8) { Text(x).font(.system(size: 15)).frame(width: 20, alignment: .leading); Capsule().fill(Color.primary.opacity(0.13)).frame(height: 4) } } }
+                .padding(12).frame(width: 104, height: 70).background(Color.primary.opacity(0.045), in: .rect(cornerRadius: 12)).contentShape(.rect)
+        }
+        .buttonStyle(.plain).accessibilityLabel(n)
+    }
+    private func rang(_ t: String) -> some View { Text(t).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary) }
+    var body: some View {
+        let g = Array(repeating: GridItem(.fixed(104), spacing: 10), count: 3)
+        VStack(alignment: .leading, spacing: 12) {
+            rang("Puces")
+            LazyVGrid(columns: g, spacing: 10) { ForEach(Self.puces, id: \.0) { c, n in carte("Puce " + n, [c, c]) { feuille.regle("Liste", avec: ["puce": c]) } } }
+            rang("Numéros")
+            LazyVGrid(columns: g, spacing: 10) { ForEach(Self.numeros, id: \.0) { a, b, t, s in carte("Numéros " + a, [a, b]) { feuille.regle("Liste", avec: ["genre": t, "apres": s]) } } }
+            Button { feuille.envoie("RemoveBullets"); ferme() } label: { Text("Enlever la liste").frame(maxWidth: .infinity).frame(height: 40).contentShape(.rect) }.buttonStyle(.plain).foregroundStyle(.tint)
+        }
+        .padding(20).frame(width: 372)
+    }
+}
+struct FicheInfos: View {
+    let feuille: Feuille; let ferme: () -> Void
+    @State var i: [String: String]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Informations").font(.system(size: 19, weight: .semibold))
+            ForEach([("titre", "Titre"), ("sujet", "Matière ou sujet"), ("auteur", "Auteur"), ("notes", "Notes")], id: \.0) { k, n in TextField(n, text: Binding(get: { i[k] ?? "" }, set: { i[k] = $0 })).textFieldStyle(.roundedBorder) }
+            HStack { Button("Annuler", action: ferme); Spacer(); Button("OK") { feuille.regle("Informations", avec: ["titre": i["titre"] ?? "", "sujet": i["sujet"] ?? "", "auteur": i["auteur"] ?? "", "notes": i["notes"] ?? ""]); ferme() }.buttonStyle(.borderedProminent) }
+        }
+        .font(.system(size: 16)).padding(24).frame(width: 420)
+    }
+}
 @MainActor enum Fiches {
     private static let garde = Garde()
+    private static func montre<V: View>(_ f: (@escaping () -> Void) -> V) { weak var ici: Bulle?; let b = Bulle(rootView: AnyView(f { ici?.presentingViewController?.dismiss(animated: true) })); ici = b; b.sizingOptions = .preferredContentSize; garde.montre(b, sous: nil) }
+    static func listes(_ f: Feuille) { montre { FicheListe(feuille: f, ferme: $0) } }
+    static func infos(_ f: Feuille) { montre { FicheInfos(feuille: f, ferme: $0, i: f.infos) } }
     static func couleur(_ titre: String, _ sans: String, _ f: @escaping (Int) -> Void) { garde.montre(RoueCouleur.nouvelle(titre, nil, sans, f), sous: nil) }
     static func lien(_ f: Feuille) { weak var ici: Bulle?; let b = Bulle(rootView: AnyView(FicheLien(feuille: f, ferme: { ici?.presentingViewController?.dismiss(animated: true) }, texte: f.selection("text/plain;charset=utf-8") ?? ""))); ici = b; b.sizingOptions = .preferredContentSize; garde.montre(b, sous: nil) }
     static func symboles(_ f: Feuille) { let b = Bulle(rootView: AnyView(FicheSymboles { f.ecris($0, fini: true, dans: 0) })); b.sizingOptions = .preferredContentSize; garde.montre(b, sous: nil) }
