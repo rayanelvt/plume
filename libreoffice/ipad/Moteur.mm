@@ -90,7 +90,8 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
     lok = libreofficekit_hook_2(nullptr, nullptr);
     if (!lok) return @"Le moteur n'a pas pu démarrer.";
     lok->pClass->registerCallback(lok, rappelGeneral, nullptr);
-    lok->pClass->setOptionalFeatures(lok, LOK_FEATURE_DOCUMENT_PASSWORD | LOK_FEATURE_DOCUMENT_PASSWORD_TO_MODIFY);
+    // Sans la « partie », les changements ne correspondent à rien de dessiné et le moteur les tait.
+    lok->pClass->setOptionalFeatures(lok, LOK_FEATURE_DOCUMENT_PASSWORD | LOK_FEATURE_DOCUMENT_PASSWORD_TO_MODIFY | LOK_FEATURE_PART_IN_INVALIDATION_CALLBACK);
     return nil;
 }
 + (Fenetre *)ouvre:(NSString *)url cible:(NSURL *)c format:(NSString *)f rate:(NSString **)rate {

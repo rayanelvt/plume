@@ -41,6 +41,9 @@ joue() { # joue nom "gestes"
   while :; do
     for p in "$C"/Documents/.*.photo; do [ -e "$p" ] || continue; n=$(basename "$p" .photo); n=${n#.}; xcrun simctl io $D screenshot --type=png "captures/$n.png" > /dev/null 2>&1; rm -f "$p"
       sips -s format jpeg -s formatOptions 78 -Z 1640 "captures/$n.png" --out "captures/$n.jpg" > /dev/null; echo "@@DEBUT $n"; base64 -i "captures/$n.jpg" | fold -w 4000; echo "@@FIN $n"; done
+    if [ -e "$C/Documents/.tourne" ]; then # seul le simulateur sait se tourner, par son menu
+      open -a Simulator --args -CurrentDeviceUDID $D; sleep 12; osascript -e 'tell application "Simulator" to activate' -e 'delay 1' -e 'tell application "System Events" to keystroke (ASCII character 28) using command down' 2>&1 | cut -c1-300; sleep 4; rm -f "$C/Documents/.tourne"
+    fi
     grep -aq "ESSAI FINI" "$J" 2>/dev/null && break
     xcrun simctl spawn $D launchctl list 2>/dev/null | grep -q app.plume.ipad || { echo "PLANTAGE pendant $1"; sleep 4; ls -t ~/Library/Logs/DiagnosticReports/Plume* 2>/dev/null | head -1 | xargs -I{} python3 ipad/plante.py {}; break; }
     if [ $SECONDS -gt $fin ]; then echo "BLOCAGE pendant $1"; pid=$(pgrep -x PlumeApp | head -1); sample $pid 2 -file /tmp/bloc.txt > /dev/null 2>&1; echo "pid $pid"; grep -v "^ *$" /tmp/bloc.txt | sed -n '/Call graph/,/Total number/p' | cut -c1-230 | head -${5:-260}; xcrun simctl io $D screenshot --type=png captures/bloc.png > /dev/null 2>&1; sips -s format jpeg -Z 1200 captures/bloc.png --out captures/bloc.jpg > /dev/null; echo "@@DEBUT bloc_$1"; base64 -i captures/bloc.jpg | fold -w 4000; echo "@@FIN bloc_$1"; grep -q "WaitForReady" /tmp/bloc.txt && cherche "$2"; break; fi

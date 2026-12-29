@@ -11,7 +11,7 @@ contient "export.docx" word/document.xml '<w:b/>' "le gras est dans le fichier W
 contient "export.docx" word/document.xml 'Heading1' "le style est dans le fichier Word"
 unzip -p "$D1/export.docx" word/document.xml | grep -q "txbx" && echo "ÉCHEC iPad : un titre sur un mot fait un cadre" || echo "FIDÈLE iPad : un titre sur un mot vaut pour le paragraphe"
 head -c 5 "$D1/export.pdf" 2>/dev/null | grep -q "%PDF" && echo "FIDÈLE iPad : le PDF s'exporte" || echo "ÉCHEC iPad : PDF"
-joue outils "ouvre $D1/Jardin.fodt;; tape 2308 2308;; cmd ParagraphDialog;; attends 2;; boites;; photo boite;; fermeboite;; onglet Insertion;; photo insertion;; diagramme colonnes;; photo diagramme;; volet;; photo volet;; theme lavande;; photo lavande;; theme clair;; volet;; tourne large;; photo large" 200
+joue outils "ouvre $D1/Jardin.fodt;; tape 2308 2308;; cmd ParagraphDialog;; attends 2;; boites;; photo boite;; fermeboite;; onglet Insertion;; photo insertion;; diagramme colonnes;; photo diagramme;; volet;; photo volet;; theme lavande;; photo lavande;; theme clair;; volet;; tourne large;; photo large;; cmd Undo;; attends 1;; photo large2" 260
 vu "une boîte de réglages s'ouvre" "ESSAI boites [0-9]"
 joue tableur "ouvre private:factory/scalc;; ecris! 12;; touche 1280;; ecris 30;; touche 1280;; ecris! =A1+A2;; touche 1280;; photo tableur;; exporte xlsx;; ferme" 200
 vu "ce qu'on écrit s'affiche dans un tableur" "la frappe se voit"

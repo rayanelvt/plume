@@ -56,7 +56,17 @@ s=open(sys.argv[1]).read(); a="return SVMain();"; assert s.count(a)==1
 s=s.replace(a,"return IsVCLInit() ? ImplSVMainRun() : SVMain();").replace("#include <vcl/svmain.hxx>","#include <vcl/svmain.hxx>\n#include <vcl/svapp.hxx>"); open(sys.argv[1],"w").write(s)
 P
   xcrun --sdk $sdk clang++ -c -std=c++20 -target $triple -isysroot "$S" -O2 -DNDEBUG -DLIBO_INTERNAL_ONLY "${c[@]}" -I"$P" -o "$W/o/sofficemain.o" "$P/sofficemain.cxx" || rate=1
-  for x in "$L"/*_libsofficeapp.a; do ! ar t "$x" | grep -q '^sofficemain.o' || { ar d "$x" sofficemain.o; ranlib "$x"; }; done
+  # Les images à fond transparent : LibreOffice garde leur transparence, mais son dessin pour iPad l'oublie (fond noir).
+  rm -rf "$W/vcl"; git clone -q --depth 1 --filter=blob:none --sparse --branch libreoffice-26.8.4.1-macfix1 https://github.com/LibreOffice/core.git "$W/vcl"; (cd "$W/vcl"; git sparse-checkout set vcl/inc vcl/quartz)
+  python3 - "$W/vcl/vcl" <<'P'
+import sys
+def change(f,a,b):
+    f=sys.argv[1]+"/"+f; s=open(f).read(); assert s.count(a)==1,f; open(f,"w").write(s.replace(a,b))
+change("quartz/salbmp.cxx","        // no conversion needed for truecolor\n","        // no conversion needed for truecolor\n        aCGBmpInfo = kCGImageAlphaPremultipliedFirst;\n")
+change("inc/quartz/salgdi.h","class AquaSalFrame;\nclass XorEmulation;","class AquaSalFrame;\nclass SalVirtualDevice;\nclass XorEmulation;")
+P
+  xcrun --sdk $sdk clang++ -x objective-c++ -c -std=c++20 -target $triple -isysroot "$S" -O2 -DNDEBUG -DLIBO_INTERNAL_ONLY -DVCL_DLLIMPLEMENTATION "${c[@]}" -I"$W/vcl/vcl/inc" -o "$W/o/salbmp.o" "$W/vcl/vcl/quartz/salbmp.cxx" || rate=1
+  # Ces pièces passent avant les bibliothèques : l'éditeur de liens n'y prend alors plus les anciennes.
 else xcrun --sdk $sdk clang++ -c -std=c++20 "${f[@]}" -o "$W/o/Moteur.o" ipad/MoteurVide.mm || rate=1; fi
 sources=(mac/Couleurs.swift mac/Vues.swift mac/Ruban.swift ipad/Compat.swift ipad/Saisie.swift ipad/Page.swift ipad/Seance.swift ipad/App.swift ipad/Essai.swift)
 xcrun --sdk $sdk swiftc -c -wmo -O -target $triple -sdk "$S" -parse-as-library -module-name Plume -import-objc-header ipad/Moteur.h -Xcc -Iipad ${ESSAI:+-D ESSAI} -o "$W/o/ecran.o" "${sources[@]}" || rate=1
@@ -72,8 +82,6 @@ d={"CFBundleIdentifier":"app.plume.ipad","CFBundleName":"Plume","CFBundleDisplay
 "UILaunchScreen":{},"UIApplicationSceneManifest":{"UIApplicationSupportsMultipleScenes":False},"UISupportedInterfaceOrientations":["UIInterfaceOrientation"+x for x in("Portrait","PortraitUpsideDown","LandscapeLeft","LandscapeRight")],
 "UIFileSharingEnabled":True,"LSSupportsOpeningDocumentsInPlace":True,"UIApplicationSupportsIndirectInputEvents":True,"NSPhotoLibraryUsageDescription":"Pour insérer vos photos dans un document.","NSCameraUsageDescription":"Pour insérer une photo dans un document.","ITSAppUsesNonExemptEncryption":False,
 "CFBundleSupportedPlatforms":["iPhoneOS" if sys.argv[2]=="iphoneos" else "iPhoneSimulator"],"DTPlatformName":sys.argv[2],"CFBundleDocumentTypes":[{"CFBundleTypeName":n,"CFBundleTypeRole":"Editor","LSHandlerRank":"Alternate","LSItemContentTypes":t} for n,t in types]}
-import os
-if os.environ.get("ESSAI"): d["UIRequiresFullScreen"]=True # le simulateur ne se tourne que comme ça
 try: d.update(plistlib.load(open(sys.argv[3],"rb")))
 except Exception as e: print("icône :",e)
 plistlib.dump(d,open(sys.argv[1],"wb"))
