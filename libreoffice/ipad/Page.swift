@@ -122,6 +122,12 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     var vu: CGRect { let r = defile.convert(defile.bounds, to: fond); return CGRect(x: (r.minX - marge) / e, y: (r.minY - marge) / e, width: r.width / e, height: r.height / e) }
     func surEcran(_ r: CGRect) -> CGRect { fond.convert(ecran(r), to: self) }
 
+    #if ESSAI
+    /// Où en est la page : défilement, curseur et poignée à l'écran, haut du clavier.
+    var releve: String { let c = surEcran(place), w = fin.superview?.convert(fin.center, to: nil) ?? .zero, d = debut.superview?.convert(debut.center, to: nil) ?? .zero, z = convert(bounds, to: nil)
+        return "y=\(Int(defile.contentOffset.y)) x=\(Int(defile.contentOffset.x)) curseur=\(Int(c.minY)) bas=\(Int(bounds.height - defile.contentInset.bottom)) choisi=\(selection.isEmpty ? 0 : 1) finx=\(Int(w.x)) finy=\(Int(w.y)) debx=\(Int(d.x)) deby=\(Int(d.y)) haut=\(Int(z.minY)) peints=\(peints) ;" }
+    #endif
+
     // MARK: Les carrés
 
     func vide() { tour += 1; tuiles.values.forEach { $0.removeFromSuperlayer() }; tuiles = [:]; sales = []; enCours = [] }

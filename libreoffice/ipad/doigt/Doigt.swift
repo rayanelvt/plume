@@ -315,4 +315,26 @@ final class Doigt: XCTestCase {
         }
         juge(rates == 0, "le premier geste agit toujours (\(rates) ratés sur 8)")
     }
+    /// Écrire et choisir du texte dans un long document : la page reste où on la regarde.
+    func testDefile() {
+        let long = docs + "/Long.fodt"; var t = (try? String(contentsOfFile: docs + "/Jardin.fodt", encoding: .utf8)) ?? ""
+        t = t.replacingOccurrences(of: "</office:text>", with: (1...150).map { "<text:p>Ligne \($0) : chacun peut cultiver une parcelle, échanger des graines et apprendre des autres.</text:p>" }.joined() + "</office:text>"); try? t.write(toFile: long, atomically: true, encoding: .utf8)
+        guard lance(long, "Surligneur") else { return }
+        func e() -> [String: Int] { var r: [String: Int] = [:]; for m in demande("releve").components(separatedBy: "ESSAI releve ").last?.split(separator: " ") ?? [] { let k = m.split(separator: "="); if k.count == 2 { r[String(k[0])] = Int(k[1]) } }; return r }
+        func ici(_ y: Double, _ x: Double = 0.4) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+        func fixe(_ a: [String: Int], _ n: String, _ tol: Int = 3) { let b = e(), d = abs((b["y"] ?? 0) - (a["y"] ?? 9999)) + abs((b["x"] ?? 0) - (a["x"] ?? 9999)); juge(d <= tol, "\(n) : la page ne bouge pas (\(d) points)"); if d > tol { dit("   avant \(a) après \(b)"); photo("bouge " + n) } }
+        func visible(_ n: String) { let b = e(), c = b["curseur"] ?? -1; juge(c >= 0 && c < (b["bas"] ?? 0), "\(n) : le curseur se voit"); if !(c >= 0 && c < (b["bas"] ?? 0)) { dit("   \(b)"); photo("cache " + n) } }
+        func descend(_ n: Int) { for _ in 0..<n { ici(0.42, 0.7).press(forDuration: 0.02, thenDragTo: ici(0.27, 0.7)); dors(0.8) }; dors(1) }
+        descend(4); var a = e(); ici(0.38).tap(); dors(3); fixe(a, "toucher le texte"); visible("toucher le texte"); photo("touche")
+        a = e(); app.typeText("Bonjour à tous "); dors(2); fixe(a, "écrire"); let p = e(); dit("   carrés dessinés pour 15 lettres : \((p["peints"] ?? 0) - (a["peints"] ?? 0))")
+        a = e(); for _ in 0..<8 { app.typeText("\n") }; dors(2); let b = e(); visible("huit lignes"); juge((b["y"] ?? 0) - (a["y"] ?? 0) < 320, "huit lignes : la page suit sans sauter (\((b["y"] ?? 0) - (a["y"] ?? 0)) points)"); photo("lignes")
+        descend(3); a = e(); ici(0.36).tap(); dors(2); fixe(a, "toucher après avoir défilé")
+        descend(1); a = e(); ici(0.33).doubleTap(); dors(2); fixe(a, "choisir un mot"); photo("mot")
+        a = e(); juge(a["choisi"] == 1, "le mot est choisi"); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: a["finx"] ?? 0, dy: a["finy"] ?? 0)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: (a["finx"] ?? 0) + 120, dy: (a["finy"] ?? 0) + 24))); dors(2); fixe(a, "agrandir la sélection"); photo("agrandi")
+        a = e(); touche(bouton("Gras")); dors(1.5); fixe(a, "mettre en gras")
+        a = e(); touche(bouton("Taille")); dors(2); ferme(); dors(2); fixe(a, "ouvrir et fermer un menu")
+        descend(1); a = e(); ici(0.34).press(forDuration: 1); dors(2); ferme(); dors(1.5); fixe(a, "appui long")
+        demande("range"); a = e(); ici(0.8).tap(); dors(3); visible("toucher sous le clavier"); photo("sous le clavier")
+        descend(4); app.typeText("a"); dors(2); visible("écrire après avoir défilé"); photo("retour")
+    }
 }
