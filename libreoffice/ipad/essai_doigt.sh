@@ -1,4 +1,4 @@
-# Suite de essai.sh : un vrai doigt touche les boutons (doigt/Doigt.swift).
+# Suite de essai.sh : un doigt touche les boutons (doigt/Doigt.swift).
 cp ../Tests/exemple.fodt "$C/Documents/Jardin.fodt"; P=$PWD/captures/doigt; rm -rf "$P" /tmp/doigt.txt; mkdir -p "$P"
 which xcodegen > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen > /dev/null
 (cd ipad/doigt && xcodegen -q && TEST_RUNNER_DOCS="$C/Documents" TEST_RUNNER_PHOTOS="$P" TEST_RUNNER_BILAN=/tmp/doigt.txt xcodebuild test -project Doigt.xcodeproj -scheme Doigt -destination "id=$D" -derivedDataPath /tmp/doigt -only-testing:Doigt/Doigt/${SEUL:-testTexte} > /tmp/xcb.txt 2>&1) || { echo "xcodebuild :"; grep -a "error:\|failed\|Restarting\|crash" /tmp/xcb.txt | cut -c1-300 | head -30; }

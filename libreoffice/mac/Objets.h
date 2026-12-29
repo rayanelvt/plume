@@ -149,9 +149,9 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
                     un(h, "TopBorder", "TopBorderDistance"); un(v, "BottomBorder", "BottomBorderDistance"); un(g, "LeftBorder", "LeftBorderDistance"); un(d, "RightBorder", "RightBorderDistance");
                 });
             } else { // le tableau d'une diapositive
-                uno::Sequence<uno::Any> o{uno::Any(l), uno::Any(l), uno::Any(l), uno::Any(l), uno::Any(sal_Int32(0)), uno::Any(sal_Int32(0)), uno::Any(sal_Int32(0)), uno::Any(sal_Int32(0)), uno::Any(sal_Int32(0))};
+                const uno::Any on[] = {uno::Any(l), uno::Any(l), uno::Any(l), uno::Any(l), uno::Any(sal_Int32(0)), uno::Any(sal_Int32(0)), uno::Any(sal_Int32(0)), uno::Any(sal_Int32(0)), uno::Any(sal_Int32(0))}; uno::Sequence<uno::Any> o(on, std::size(on));
                 sal_Int16 f = sal_Int16((h ? 1 : 0) | (v ? 2 : 0) | (g ? 4 : 0) | (d ? 8 : 0) | (dedans ? 48 : 0));
-                uno::Sequence<uno::Any> i{uno::Any(l), uno::Any(l), uno::Any(sal_Int16(1)), uno::Any(f), uno::Any(sal_Int32(0))};
+                const uno::Any in[] = {uno::Any(l), uno::Any(l), uno::Any(sal_Int16(1)), uno::Any(f), uno::Any(sal_Int32(0))}; uno::Sequence<uno::Any> i(in, std::size(in));
                 uno::Sequence<beans::PropertyValue> p(2); p.getArray()[0].Name = OUString("OuterBorder"); p.getArray()[0].Value <<= o; p.getArray()[1].Name = OUString("InnerBorder"); p.getArray()[1].Value <<= i;
                 uno::Reference<frame::XDispatchProvider> q2(self->cadre, uno::UNO_QUERY); util::URL u = vraie(@".uno:SetBorderStyle"); auto x = q2.is() ? q2->queryDispatch(u, OUString("_self"), 0) : uno::Reference<frame::XDispatch>();
                 if (x.is()) x->dispatch(u, p); else NSBeep();
