@@ -232,7 +232,7 @@ private struct Boites: View {
         }
         .ignoresSafeArea(.keyboard)
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillChangeFrameNotification)) { n in
-            let r = (n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero, h = UIScreen.main.bounds.height; clavier = r.height > 120 ? max(0, h - r.minY) : 0
+            let r = (n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero, h = UIScreen.main.bounds.height; clavier = r.height > 120 && r.width > UIScreen.main.bounds.width - 2 ? max(0, h - r.minY) : 0
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in clavier = 0 }
     }

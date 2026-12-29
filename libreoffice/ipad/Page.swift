@@ -91,8 +91,8 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         let l = pages.map(\.width).max() ?? taille.width, change = !calc && suit && large > 0 && abs(l - large) > 1; large = l
         if change { DispatchQueue.main.async { [weak self] in self?.ajuste(haut: false) } } // un autre format, une autre orientation : la page reste entière
         let t = CGSize(width: taille.width * e + 2 * marge, height: taille.height * e + 2 * marge)
-        fond.transform = .identity; fond.frame = CGRect(x: max(0, (defile.bounds.width - t.width) / 2), y: calc ? 0 : max(0, (defile.bounds.height - defile.contentInset.bottom - t.height) / 2), width: t.width, height: t.height)
-        defile.contentSize = CGSize(width: max(t.width, defile.bounds.width), height: max(t.height, 1))
+        fond.transform = .identity; fond.frame = CGRect(x: max(0, (defile.bounds.width - t.width) / 2), y: calc ? 0 : max(0, (defile.bounds.height - t.height) / 2), width: t.width, height: t.height)
+        defile.contentSize = CGSize(width: max(t.width, defile.bounds.width), height: max(fond.frame.maxY, 1)) // le clavier ne recentre pas la page
         CATransaction.begin(); CATransaction.setDisableActions(true)
         ombres.sublayers = (pages.isEmpty ? calc ? [] : [CGRect(origin: .zero, size: taille)] : pages).map { r in
             let l = CALayer(); l.frame = ecran(r); l.backgroundColor = UIColor.white.cgColor; l.cornerRadius = 2
@@ -190,15 +190,44 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         if let a = selection.first, let b = selection.last { let x = ecran(a), y = ecran(b); if debut.gestureRecognizers?.first?.state != .changed { debut.center = CGPoint(x: x.minX, y: x.minY - 5) }; if fin.gestureRecognizers?.first?.state != .changed { fin.center = CGPoint(x: y.maxX, y: y.maxY + 5) } }
     }
     private static func coins(_ r: CGRect) -> [CGPoint] { [r.minX, r.midX, r.maxX].flatMap { x in [r.minY, r.midY, r.maxY].compactMap { y in x == r.midX && y == r.midY ? nil : CGPoint(x: x, y: y) } } }
+    /// Quand le doigt vient de toucher la page : elle reste là, on regarde déjà le bon endroit.
+    private var doigt = -Double.infinity
+    private var auDoigt: Bool { CACurrentMediaTime() - doigt < 1.5 }
+    override func insertText(_ t: String) { doigt = -.infinity; super.insertText(t) }
+    override func setMarkedText(_ t: String?, selectedRange r: NSRange) { doigt = -.infinity; super.setMarkedText(t, selectedRange: r) }
+    override func touche(_ c: Int32) { doigt = -.infinity; super.touche(c) }
+    override func geste(_ g: String) { doigt = -.infinity; super.geste(g) }
+
     /// Garde le curseur à l'écran pendant qu'on écrit.
     private func suis(_ r: CGRect) {
-        guard !defile.isDragging, !defile.isDecelerating, isFirstResponder else { return }
-        let v = fond.convert(ecran(r), to: defile).insetBy(dx: -24, dy: -40); defile.scrollRectToVisible(v, animated: false)
+        guard !defile.isDragging, !defile.isDecelerating, isFirstResponder, !auDoigt else { return }
+        amene(r)
+    }
+    /// Déplace la page du strict nécessaire, et seulement si l'endroit est caché.
+    private func amene(_ r: CGRect) {
+        let c = fond.convert(ecran(r), to: defile), v = CGRect(x: defile.contentOffset.x, y: defile.contentOffset.y, width: defile.bounds.width, height: defile.bounds.height - defile.contentInset.bottom)
+        guard v.height > 40, c.minY < v.minY || c.maxY > v.maxY || c.minX < v.minX || c.maxX > v.maxX else { return }
+        var o = defile.contentOffset; let m = max(0, min(48, (v.height - c.height) / 2)), n = max(0, min(32, (v.width - c.width) / 2))
+        if c.maxY > v.maxY { o.y += c.maxY + m - v.maxY } else if c.minY < v.minY { o.y -= v.minY - c.minY + m }
+        if c.maxX > v.maxX { o.x += c.maxX + n - v.maxX } else if c.minX < v.minX { o.x -= v.minX - c.minX + n }
+        defile.contentOffset = borne(o)
     }
     @objc private func clavierBouge(_ n: Notification) {
         guard let f = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect, let w = window else { return }
-        let b = max(0, convert(bounds, to: w).maxY - w.convert(f, from: nil).minY); if defile.contentInset.bottom == b { return }
-        defile.contentInset.bottom = b; defile.verticalScrollIndicatorInsets.bottom = b; suis(place)
+        // Un clavier flottant ou coupé en deux ne cache pas le bas de la page.
+        let g = w.screen.coordinateSpace.convert(f, to: w), pose = f.height > 0 && f.width > w.screen.bounds.width - 2 && f.maxY > w.screen.bounds.height - 2
+        let b = pose ? max(0, convert(bounds, to: w).maxY - g.minY) : 0; if defile.contentInset.bottom == b { return }
+        defile.contentInset.bottom = b; defile.verticalScrollIndicatorInsets.bottom = b
+        // L'endroit qu'on vient de toucher, pas celui où était le curseur avant.
+        UIView.animate(withDuration: n.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25) { [self] in
+            if b == 0 { let o = borne(defile.contentOffset); if o != defile.contentOffset { defile.contentOffset = o } }
+            else if isFirstResponder { amene(auDoigt ? CGRect(x: vise.x, y: vise.y - 10 / e, width: 1, height: 20 / e) : place) }
+        }
+    }
+    /// Une poignée ou le Pencil au bord de l'écran : la page avance doucement.
+    private func bord(_ g: UIGestureRecognizer) {
+        let y = g.location(in: self).y, bas = bounds.height - defile.contentInset.bottom
+        if y > bas - 28 { defile.contentOffset = borne(CGPoint(x: defile.contentOffset.x, y: defile.contentOffset.y + 14)) } else if y < 20 { defile.contentOffset = borne(CGPoint(x: defile.contentOffset.x, y: defile.contentOffset.y - 14)) }
     }
 
     // MARK: Le doigt, le Pencil, la souris
@@ -211,7 +240,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         // Le clavier qui arrive peut déplacer la page entre deux touchers : le second vise le même endroit que le premier.
         if !proche { vise = document(g.location(in: fond)) }
         let d = vise, n = !calc && !objet.isNull && !proche && objet.contains(d) && !curseurVisible ? 2 : Int32(dernier.2) // toucher un cadre déjà choisi : on y écrit
-        if clavier { becomeFirstResponder() }
+        doigt = CACurrentMediaTime(); if clavier { becomeFirstResponder() }
         let m: Int32 = g.modifierFlags.contains(.shift) ? 0x1000 : g.modifierFlags.contains(.command) ? 0x2000 : 0
         if m == 0, let f = feuille, f.module?.hasSuffix("PresentationDocument") == true, !f.dansCadre, dernier.2 > 1 || !objet.isNull && objet.contains(d) && f.cadreChoisi { f.ouvreCadre(); return } // une diapo : le second toucher ouvre le texte
         feuille?.souris(0, a: d, fois: n, bouton: 1, touches: m); feuille?.souris(1, a: d, fois: n, bouton: 1, touches: m)
@@ -221,7 +250,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     @objc private func appui(_ g: UILongPressGestureRecognizer) {
         guard g.state == .began else { return }
         let p = g.location(in: fond), d = document(p), dedans = selection.contains { $0.contains(d) } || objet.contains(d)
-        UISelectionFeedbackGenerator().selectionChanged(); if clavier { becomeFirstResponder() }
+        vise = d; doigt = CACurrentMediaTime(); UISelectionFeedbackGenerator().selectionChanged(); if clavier { becomeFirstResponder() }
         if !dedans { for n: Int32 in [1, 2] { feuille?.souris(0, a: d, fois: n, bouton: 1, touches: 0); feuille?.souris(1, a: d, fois: n, bouton: 1, touches: 0) } }
         if dedans || calc { feuille?.souris(0, a: d, fois: 1, bouton: 4, touches: 0); feuille?.souris(1, a: d, fois: 1, bouton: 4, touches: 0) }
         else if Pont.enMain { fini() }
@@ -243,7 +272,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     private var fin1 = false
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { if t.phase == .began { quand = t.timestamp }; if g === geste { fin1 = t.type != .direct || calc && !cellule.isNull && ecran(cellule).insetBy(dx: -10, dy: -10).contains(t.location(in: fond)) }; return true }
     @objc private func glisse(_ g: UIPanGestureRecognizer) {
-        let p = g.location(in: fond), t = g.translation(in: fond)
+        let p = g.location(in: fond), t = g.translation(in: fond); doigt = CACurrentMediaTime(); vise = document(p)
         if poigneeObjet {
             var q = p
             if g.state == .began { let a = CGPoint(x: p.x - t.x, y: p.y - t.y); q = Self.coins(ecran(objet)).first { hypot($0.x - a.x, $0.y - a.y) < 22 } ?? a; feuille?.tire(0, a: document(q)); return }
@@ -253,14 +282,15 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         }
         switch g.state {
         case .began: becomeFirstResponder(); feuille?.souris(0, a: document(CGPoint(x: p.x - t.x, y: p.y - t.y)), fois: 1, bouton: 1, touches: 0)
-        case .changed: feuille?.souris(2, a: document(p), fois: 1, bouton: 1, touches: 0)
+        case .changed: bord(g); feuille?.souris(2, a: document(p), fois: 1, bouton: 1, touches: 0)
         case .ended, .cancelled: feuille?.souris(2, a: document(p), fois: 1, bouton: 1, touches: 0); feuille?.souris(1, a: document(p), fois: 1, bouton: 1, touches: 0); fini()
         default: break
         }
     }
     @objc private func poignee(_ g: UIPanGestureRecognizer) {
         guard let v = g.view else { return }
-        let p = g.location(in: fond); v.center = p
+        doigt = CACurrentMediaTime(); if g.state == .changed { bord(g) }
+        let p = g.location(in: fond); v.center = p; vise = document(p)
         feuille?.choisis(v === debut ? 0 : 1, a: document(CGPoint(x: p.x, y: p.y + (v === debut ? 12 : -12))))
         if g.state == .ended { fini(); decore() }
     }
