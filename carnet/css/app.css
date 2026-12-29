@@ -224,3 +224,4 @@ body:has(#pbar) #toast{bottom:110px}
 .li .cov{grid-column:1}.li .nm{grid-column:2}.li .tgs{grid-column:3;grid-row:1;margin:0;flex-wrap:nowrap}.li .dt{grid-column:4;grid-row:1}.li .hit{grid-row:2;grid-column:2/-1}
 @media(max-width:560px){.lbody{flex-direction:column}#libnav{display:flex;width:auto;border:0;border-bottom:.5px solid var(--sep);padding:4px 8px;overflow-x:auto;flex:none}#libnav button{width:auto;flex:none}#libnav button span:not(.tw):not(.emo){display:inline}}
 #opts>span,#opts>div,#opts>button{flex:none}
+.pg>.pap{position:absolute;pointer-events:none}

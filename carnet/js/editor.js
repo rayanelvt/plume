@@ -1,7 +1,7 @@
 // Éditeur : pages, zoom, stylet, outils, sélection, annulation.
 const E = { d: null, k: '', z: 1, tool: 'pen', pages: [], gap: 24, un: [], re: [], act: null, sel: null, size: [794, 1123], minPages: () => 1, setPages: () => { }, lastPen: 0 };
 const sc = $('scroll'), world = $('world'), wet = $('wet'), tail = $('tail'), wx = wet.getContext('2d'), tl = tail.getContext('2d');
-const dpr = () => Math.min(window.devicePixelRatio || 1, 2.5);
+const dpr = () => Math.min(window.devicePixelRatio || 1, 3);
 let clip = null, stageR = { left: 0, top: 0, width: 1, height: 1 };
 
 // ---- ouverture ----
@@ -51,7 +51,7 @@ function layout(quiet) {
     const [w, hh] = psize(m), P = old.get(m.id) || { id: m.id, s: [], o: [], on: false }; old.delete(m.id);
     const { x, y, hid } = q0.at[i]; Object.assign(P, { m, i, w, h: hh, x, y, hid });
     if (!P.el) { P.el = h('div', { class: 'pg' }); P.ov = h('div', { class: 'ov' }); P.ov.P = P; }
-    const [pt, bg] = ppaper(m); Object.assign(P.el.style, { left: P.x + 'px', top: y + 'px', width: w + 'px', height: hh + 'px', background: paperBg(pt, w, hh, bg) }); const rp = P.bg !== undefined && P.bg !== bg && P.on && P.ok; P.bg = bg;
+    const [pt, bg] = ppaper(m); Object.assign(P.el.style, { left: P.x + 'px', top: y + 'px', width: w + 'px', height: hh + 'px', background: paperBg(pt, w, hh, bg) }); const rp = P.bg !== undefined && P.bg !== bg && P.on && P.ok; P.bg = bg; const pk = [pt, bg, w, hh, m.img].join(); if (P.pk !== pk) { P.pk = pk; if (P.pap) { P.pap.width = 0; P.pap.remove(); P.pap = null; } P.pw = null; if (P.on && P.ok && !rp) paintPap(P); }
     Object.assign(P.ov.style, { left: P.x + 'px', top: y + 'px', width: w + 'px', height: hh + 'px' }); P.ov.classList.toggle('dk', lum(bg) < .2); P.el.classList.toggle('dk', lum(bg) < .2); if (rp) { paintPage(P); P.ov.querySelectorAll('.ob').forEach(x => x.remove()); drawObjs(P); }
     if (!P.el.parentNode) world.append(P.el); if (!P.ov.parentNode) world.append(P.ov);
     if (P.on && fpEl(P)) fpDress(P, fpOf(P), fpEl(P));
@@ -67,11 +67,11 @@ function headFoot(P) {
 function hfList(P) { const m = E.d.set, o = [], n = `${P.i + 1}`; if (m.head) o.push({ t: m.head, y: Math.max(12, m.mt / 2 - 8), al: 'left' }); const y = P.h - Math.max(28, m.mb / 2 + 8); if (m.foot) o.push({ t: m.foot, y, al: 'left' }); if (m.num) o.push({ t: m.num === 2 ? `${n} / ${E.pages.length || E.d.pages.length}` : n, y, al: m.foot ? 'right' : 'center' }); return o; }
 
 // ---- zoom ----
-function applyZ() { world.style.transform = `scale(${E.z})`; world.style.width = E.W + 'px'; world.style.height = E.H + 'px'; world.style.setProperty('--iz', 1 / E.z); const H = $('hold'); H.style.width = E.W * E.z + 'px'; H.style.height = E.H * E.z + 'px'; H.style.marginTop = (E.d.kind === 'doc' ? 68 : 16) + 'px'; H.style.marginBottom = Math.round(stageR.height * .5) + 'px'; }
+function applyZ() { world.style.transform = `scale(${E.z})`; world.style.width = E.W + 'px'; world.style.height = E.H + 'px'; world.style.setProperty('--iz', 1 / E.z); const H = $('hold'); { const w = E.W * E.z, D = dpr(), g = sc.clientWidth - w; H.style.width = (g > 0 ? sc.clientWidth - 2 * Math.round(g / 2 * D) / D : w) + 'px'; } H.style.height = E.H * E.z + 'px'; H.style.marginTop = (E.d.kind === 'doc' ? 68 : 16) + 'px'; H.style.marginBottom = Math.round(stageR.height * .5) + 'px'; }
 let zt; function zoomTo(z, cx, cy) {
-  z = clamp(z, .3, 6); const r = world.getBoundingClientRect(), wxp = (cx - r.left) / E.z, wy = (cy - r.top) / E.z; E.z = z; applyZ();
+  z = clamp(z, .3, 5); const r = world.getBoundingClientRect(), wxp = (cx - r.left) / E.z, wy = (cy - r.top) / E.z; E.z = z; applyZ();
   const q = world.getBoundingClientRect(); sc.scrollLeft += q.left + wxp * z - cx; sc.scrollTop += q.top + wy * z - cy;
-  const t = $('zoomtag'); t.textContent = Math.round(z / fitZ() * 100) + ' %'; t.classList.add('on'); clearTimeout(zt); zt = setTimeout(() => { t.classList.remove('on'); rerender(); }, 180);
+  const t = $('zoomtag'); t.textContent = Math.round(z / fitZ() * 100) + ' %'; t.classList.add('on'); clearTimeout(zt); zt = setTimeout(() => { t.classList.remove('on'); rerender(); }, 120); sharp();
 }
 const fitZ = () => Math.min((stageR.width - (stageR.width > 700 ? 56 : 12)) / E.W, 1.6);
 function fitWidth() { const y = sc.scrollTop / E.z; E.z = fitZ(); applyZ(); sc.scrollTop = y * E.z; rerender(); }
@@ -79,7 +79,7 @@ function goPage(i, quiet) { const P = E.pages[clamp(i, 0, E.pages.length - 1)]; 
 function pageNow() { if (E.vm === '1') return E.pages[E.one] || E.pages[0]; const y = (sc.scrollTop + stageR.height * .35) / E.z; let r = E.pages[0]; for (const p of E.pages) if (p.y <= y && (E.vm !== '2' || p.y > r.y || p === E.lp)) r = p; return r; }
 
 // ---- pages visibles ----
-let upq = 0, idle; sc.addEventListener('scroll', () => { if (!upq) upq = requestAnimationFrame(() => { upq = 0; update(); }); clearTimeout(idle); idle = setTimeout(() => { rerender(); if (!$('mpan').hidden) guides(); }, 140); }, { passive: true });
+let upq = 0, idle; sc.addEventListener('scroll', () => { if (!upq) upq = requestAnimationFrame(() => { upq = 0; update(); sharp(); }); clearTimeout(idle); idle = setTimeout(() => { rerender(); if (!$('mpan').hidden) guides(); }, 140); }, { passive: true });
 const topOff = () => parseFloat($('hold').style.marginTop) || 0;
 const view = () => [(sc.scrollLeft - Math.max(0, (sc.clientWidth - E.W * E.z) / 2)) / E.z, (sc.scrollTop - topOff()) / E.z, sc.clientWidth / E.z, sc.clientHeight / E.z];
 function update() {
@@ -95,21 +95,58 @@ async function mount(P) {
   P.on = true; if (P.m.img && !P.el.querySelector('img')) { const u = await assetURL(P.m.img, E.d); if (P.on) P.el.prepend(h('img', { src: u, alt: '' })); }
   const k = E.k; await load(P); if (P.on && E.k === k) { paintPage(P); drawObjs(P); auBadge(P); }
 }
-function unmount(P) { P.on = false; for (const c of ['ink', 'hlc']) if (P[c]) { P[c].width = P[c].height = 0; P[c].remove(); P[c] = null; } P.win = null; P.ov.querySelectorAll('.ob,.tp,.cmk,.cxs,.aub,.aus').forEach(x => x.remove()); P.el.querySelector('img')?.remove(); }
-function wantWin(P) {
-  const R = E.z * dpr(); if (P.w * P.h * R * R < 7e6) return { b: [0, 0, P.w, P.h], R };
-  const v = view(), mx = v[2] * .3, my = v[3] * .3; const x0 = clamp(v[0] - P.x - mx, 0, P.w), y0 = clamp(v[1] - P.y - my, 0, P.h), x1 = clamp(v[0] - P.x + v[2] + mx, 0, P.w), y1 = clamp(v[1] - P.y + v[3] + my, 0, P.h);
-  const a = Math.max(1, (x1 - x0) * (y1 - y0)); return { b: [x0, y0, x1, y1], R: Math.min(R, Math.sqrt(12e6 / a)) };
+function unmount(P) { P.on = false; for (const c of ['ink', 'hlc', 'pap']) if (P[c]) { P[c].width = P[c].height = 0; P[c].remove(); P[c] = null; } P.win = P.pw = null; P.ov.querySelectorAll('.ob,.tp,.cmk,.cxs,.aub,.aus').forEach(x => x.remove()); P.el.querySelector('img')?.remove(); }
+// Fenêtre dessinée d'une page, calée sur les pixels de l'écran : un point du canevas = un point de l'écran, donc rien n'est flou.
+function wantWin(P, live) {
+  const D = dpr(); let R = E.z * D, x0 = 0, y0 = 0, x1 = P.w, y1 = P.h;
+  if (P.w * P.h * R * R > (live ? 5e6 : 7e6)) {
+    const v = view(), a = v[2] * v[3] * R * R; if (a > 16e6) R *= Math.sqrt(16e6 / a);
+    const m = live ? .06 : clamp((Math.sqrt(12e6 / a) - 1) / 2, 0, .3), mx = v[2] * m, my = v[3] * m;
+    x0 = clamp(v[0] - P.x - mx, 0, P.w); y0 = clamp(v[1] - P.y - my, 0, P.h); x1 = clamp(v[0] - P.x + v[2] + mx, 0, P.w); y1 = clamp(v[1] - P.y + v[3] + my, 0, P.h);
+  }
+  const fl = (v, o) => Math.floor((v + o) * R + .01) / R - o, ce = (v, o) => Math.ceil((v + o) * R - .01) / R - o;
+  return { b: [fl(x0, P.x), fl(y0, P.y), ce(x1, P.x), ce(y1, P.y)], R };
 }
-function covers(P) { const w = P.win; if (!w) return false; const R = wantWin(P); if (Math.abs(R.R / w.R - 1) > .02) return false; const v = view(), c = [clamp(v[0] - P.x, 0, P.w), clamp(v[1] - P.y, 0, P.h), clamp(v[0] - P.x + v[2], 0, P.w), clamp(v[1] - P.y + v[3], 0, P.h)]; return c[0] >= w.b[0] - .5 && c[1] >= w.b[1] - .5 && c[2] <= w.b[2] + .5 && c[3] <= w.b[3] + .5; }
-function rerender() { if (!E.d || E.act || E.pinch) return; for (const P of E.pages) if (P.on && P.ok && !covers(P)) paintPage(P); placeSel(); }
+function covers(P, w = P.win) { if (!w) return false; const R = wantWin(P); if (Math.abs(R.R / w.R - 1) > .003) return false; return seen(P, w); }
+function seen(P, w) { const v = view(), c = [clamp(v[0] - P.x, 0, P.w), clamp(v[1] - P.y, 0, P.h), clamp(v[0] - P.x + v[2], 0, P.w), clamp(v[1] - P.y + v[3], 0, P.h)]; return c[2] <= c[0] || c[3] <= c[1] || c[0] >= w.b[0] - .5 && c[1] >= w.b[1] - .5 && c[2] <= w.b[2] + .5 && c[3] <= w.b[3] + .5; }
+function rerender() { if (!E.d || E.act || E.pinch) return; for (const P of E.pages) if (P.on && P.ok) { if (!covers(P)) paintPage(P); else if (!covers(P, P.pw)) paintPap(P); } placeSel(); }
+// Pendant le zoom et le défilement : on redessine au fil du geste, tant que cela reste assez rapide pour ne pas le freiner.
+let shT = 0; function sharp() {
+  if (!E.d || E.act || performance.now() < shT) return; const t = performance.now(), R = E.z * dpr(), v = view(); let n = 0;
+  for (const P of E.pages) {
+    if (!P.on || !P.ok || P.hid || P.y > v[1] + v[3] || P.y + P.h < v[1] || P.x > v[0] + v[2] || P.x + P.w < v[0]) continue;
+    const old = w => !w || !seen(P, w) || R / w.R > 1.1 || R / w.R < .75;
+    if (old(P.pw) && !P.m.img) { paintPap(P, 1); n = 1; } if (old(P.win) && (P.ms || 0) < 14) { paintInk(P, 1); n = 1; }
+  }
+  if (n) shT = performance.now() + Math.max(50, (performance.now() - t) * 3);
+}
+const sizeCv = (c, w) => { c.width = Math.max(1, Math.round((w.b[2] - w.b[0]) * w.R)); c.height = Math.max(1, Math.round((w.b[3] - w.b[1]) * w.R)); Object.assign(c.style, { left: w.b[0] + 'px', top: w.b[1] + 'px', width: c.width / w.R + 'px', height: c.height / w.R + 'px' }); };
+// Papier : dessiné à la définition de l'écran par-dessus le fond, qui ne sert plus que de secours pendant un geste rapide.
+function paintPap(P, live) {
+  const w = P.pw = wantWin(P, live), [pt, bg] = ppaper(P.m), p = pap(pt); if (P.m.img) return void pdfSharp(P, w);
+  if (p.k === 'blanc' && !p.g) { if (P.pap) { P.pap.width = 0; P.pap.remove(); P.pap = null; } return; }
+  if (!P.pap) P.el.prepend(P.pap = h('canvas', { class: 'pap' })); sizeCv(P.pap, w);
+  const x = P.pap.getContext('2d', { alpha: false }); x.setTransform(w.R, 0, 0, w.R, -w.b[0] * w.R, -w.b[1] * w.R); drawPaper(x, pt, P.w, P.h, bg);
+}
+// PDF importé : au-delà de la définition de son image, la partie visible est redessinée depuis le fichier d'origine.
+const PDFS = new Map(); function pdfOf(k, d) {
+  if (!PDFS.has(k)) { const p = (async () => { await lib('pdf.min.js'); pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js'; const i = await assetURL(k, d); return i ? pdfjsLib.getDocument({ data: await (await fetch(i)).arrayBuffer(), isEvalSupported: false }).promise : null; })().catch(() => null); PDFS.set(k, p); if (PDFS.size > 3) { const [o, q] = PDFS.entries().next().value; PDFS.delete(o); q.then(x => x?.destroy()); } }
+  return PDFS.get(k);
+}
+async function pdfSharp(P, w) {
+  P.pt?.cancel(); P.pt = null; const drop = () => { if (P.pap) { P.pap.width = 0; P.pap.remove(); P.pap = null; } }; if (!P.m.pf || w.R <= 2.25 || w.b[2] - w.b[0] < 1 || w.b[3] - w.b[1] < 1) return drop();
+  const d = await pdfOf(P.m.pf, E.d); if (!d || P.pw !== w || !P.on) return; const c = h('canvas', { class: 'pap' });
+  try { const g = await d.getPage(P.m.pn + 1); if (P.pw !== w || !P.on) return; const v0 = g.getViewport({ scale: 1 }); sizeCv(c, w); const x = c.getContext('2d', { alpha: false }); P.pt = g.render({ canvasContext: x, viewport: g.getViewport({ scale: P.w / v0.width * w.R, offsetX: -w.b[0] * w.R, offsetY: -w.b[1] * w.R }), background: '#fff' }); await P.pt.promise; } catch { c.width = 0; return; }
+  if (P.pw !== w || !P.on) { c.width = 0; return; } P.pt = null; drop(); P.pap = c; const i = P.el.querySelector('img'); i ? i.after(c) : P.el.prepend(c);
+}
 function cv(P, k) {
   if (P[k]) return P[k].getContext('2d'); const c = h('canvas', { class: k }); P[k] = c; const w = P.win;
-  c.width = Math.max(1, Math.round((w.b[2] - w.b[0]) * w.R)); c.height = Math.max(1, Math.round((w.b[3] - w.b[1]) * w.R)); Object.assign(c.style, { left: w.b[0] + 'px', top: w.b[1] + 'px', width: w.b[2] - w.b[0] + 'px', height: w.b[3] - w.b[1] + 'px' });
+  sizeCv(c, w);
   const firstTape = P.ov.querySelector('.tp'); if (k === 'hlc') P.ov.insertBefore(c, P.ink || firstTape); else P.ov.insertBefore(c, firstTape);
   const x = c.getContext('2d'); x.dk = dkOf(P); x.setTransform(w.R, 0, 0, w.R, -w.b[0] * w.R, -w.b[1] * w.R); return x;
 }
-function paintPage(P) { for (const k of ['ink', 'hlc']) if (P[k]) { P[k].width = 0; P[k].remove(); P[k] = null; } P.win = wantWin(P); cv(P, 'ink'); for (const s of P.s) if (!P.hide?.has(s)) drawStroke(cv(P, isHL(s) ? 'hlc' : 'ink'), s); }
+function paintPage(P) { paintInk(P); if (!covers(P, P.pw)) paintPap(P); }
+function paintInk(P, live) { const t0 = performance.now(); for (const k of ['ink', 'hlc']) if (P[k]) { P[k].width = 0; P[k].remove(); P[k] = null; } P.win = wantWin(P, live); cv(P, 'ink'); for (const s of P.s) if (!P.hide?.has(s)) drawStroke(cv(P, isHL(s) ? 'hlc' : 'ink'), s); P.ms = performance.now() - t0; }
 function repaint(P, bb) {
   if (!P.on || !P.win || !bb) return; const b = [bb[0] - 2, bb[1] - 2, bb[2] + 2, bb[3] + 2];
   for (const k of ['hlc', 'ink']) { if (k === 'hlc' && !P.hlc && !P.s.some(isHL)) continue; const x = cv(P, k); x.save(); x.beginPath(); x.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]); x.clip(); x.clearRect(b[0], b[1], b[2] - b[0], b[3] - b[1]); for (const s of P.s) if ((k === 'hlc') === isHL(s) && hitBB(s.bb, b) && !P.hide?.has(s)) drawStroke(x, s); x.restore(); }
