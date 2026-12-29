@@ -11,7 +11,7 @@ static void NSBeep(void) { dispatch_async(dispatch_get_main_queue(), ^{ [[UINoti
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 
 extern "C" LibreOfficeKit *libreofficekit_hook_2(const char *, const char *);
-extern "C" void plumeAllure();
+extern "C" void plumeAllure(); extern "C" int plumeCadre();
 struct ImplSVEvent;
 class Application { public: static ImplSVEvent *PostUserEvent(const Link<void *, void> &, void * = nullptr, bool = false); };
 
@@ -158,19 +158,9 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
         d->pClass->postMouseEvent(d, g, p.x, p.y, n, b, m); }]; if (g == 1) [self bientot]; }
 - (void)choisis:(int)g a:(CGPoint)p { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->setTextSelection(d, g, p.x, p.y); }]; }
 - (void)tire:(int)g a:(CGPoint)p { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->setGraphicSelection(d, g, p.x, p.y); }]; }
-- (BOOL)cadreChoisi {
-    if (![self.module hasSuffix:@"PresentationDocument"]) return NO;
-    try {
-        auto k = cadre.is() ? cadre->getController() : uno::Reference<frame::XController>(); auto m = k.is() ? k->getModel() : uno::Reference<frame::XModel>(); if (!m.is()) return NO;
-        uno::Reference<uno::XInterface> s = m->getCurrentSelection(); uno::Reference<drawing::XShapes> l(s, uno::UNO_QUERY); // pendant qu'on écrit, c'est du texte et non des formes
-        if (!l.is() || l->getCount() != 1) return NO;
-        uno::Reference<text::XText> t; l->getByIndex(0) >>= t; return t.is();
-    } catch (const uno::Exception &) { return NO; }
-}
-/// Le curseur est dans le texte d'un cadre de la diapo.
-- (BOOL)dansCadre {
-    try { auto m = self.modele; uno::Reference<text::XTextRange> t(m.is() ? m->getCurrentSelection() : uno::Reference<uno::XInterface>(), uno::UNO_QUERY); return t.is(); } catch (const uno::Exception &) { return NO; }
-}
+- (int)etatCadre { return [self.module hasSuffix:@"PresentationDocument"] ? plumeCadre() : 0; }
+- (BOOL)cadreChoisi { return self.etatCadre == 1; }
+- (BOOL)dansCadre { return self.etatCadre == 2; }
 /// Sur le fil du moteur. « Text » se sert du cadre choisi ; un double clic, lui, cherche une souris que l'iPad n'a pas, et perd le cadre.
 - (void)entre:(LibreOfficeKitDocument *)d {
     d->pClass->postUnoCommand(d, ".uno:Text", nullptr, false); cadreOuvert = YES;
