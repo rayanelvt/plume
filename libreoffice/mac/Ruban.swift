@@ -176,6 +176,10 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
     init(_ d: Doc) {
         doc = d; module = d.module ?? ""; plan = Vie.plan(module) ?? Plan(); boutons = d.boutons; texte = module.hasSuffix("TextDocument")
         accueil = UserDefaults.standard.stringArray(forKey: "plume.accueil." + module) ?? d.boutons.filter { $0["niveau"] as? Int == 0 }.compactMap { $0["cmd"] as? String }
+        #if !os(macOS)
+        // Tableau et Bordures toujours à portée du doigt, tant que la barre n'a pas été réglée à la main.
+        if texte, UserDefaults.standard.stringArray(forKey: "plume.accueil." + module) == nil, !accueil.contains("InsertTable") { accueil = accueil + ["InsertTable"]; UserDefaults.standard.removeObject(forKey: "plume.accueil." + module) }
+        #endif
         if ProcessInfo.processInfo.environment["PLUME_ARBRE"] != nil {
             var l: [Outil] = []
             for (_, g) in plan.onglets { for x in g { l += x } }

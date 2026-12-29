@@ -26,11 +26,24 @@ jobs:
         run: bash libreoffice/ipad/essai.sh ${{ steps.q.outputs.mode || 'moteur' }}
       # Fabriquer l'app ne coupe pas les essais en cours : ce travail a son propre groupe.
       - name: Assembler pour l'iPad
-        if: contains(github.event.head_commit.message, '[ipa]') && steps.q.outputs.mode == ''
+        if: contains(github.event.head_commit.message, '[ipa]') && !contains(github.event.head_commit.message, '[test]') && steps.q.outputs.mode == ''
         run: |
           bash libreoffice/ipad/assemble.sh appareil
           cd libreoffice/build/ipad-appareil && mkdir Payload && mv app/Plume.app Payload/ && zip -qry Plume.ipa Payload && ls -lh Plume.ipa
           gh release view ipad > /dev/null 2>&1 || gh release create ipad --prerelease --title "Plume pour iPad (version d'essai)" --notes "À installer avec un identifiant Apple."
+          gh release upload ipad Plume.ipa --clobber
+  # « [ipa] [test] » : une version à essayer, fabriquée en parallèle des contrôles.
+  test:
+    if: ${{ contains(github.event.head_commit.message, '[test]') }}
+    runs-on: macos-26
+    timeout-minutes: 60
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Assembler pour l'iPad
+        run: |
+          bash libreoffice/ipad/assemble.sh appareil
+          cd libreoffice/build/ipad-appareil && mkdir Payload && mv app/Plume.app Payload/ && zip -qry Plume.ipa Payload && ls -lh Plume.ipa
           gh release upload ipad Plume.ipa --clobber
   doigt:
     if: contains(github.event.head_commit.message, '[doigt]')
