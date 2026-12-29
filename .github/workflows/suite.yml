@@ -7,7 +7,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: suite-${{ github.sha }} # plusieurs vérifications peuvent aller en même temps
+  group: suite-${{ contains(github.event.head_commit.message, '[publier]') && github.sha || 'verification' }}
   cancel-in-progress: true
 jobs:
   mac:

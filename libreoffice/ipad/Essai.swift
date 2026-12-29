@@ -49,6 +49,17 @@ import UIKit
             case "attends": await dors(n[0])
             case "photo": await dors(0.5); FileManager.default.createFile(atPath: Seance.dossier.appending(path: "." + a + ".photo").path, contents: nil); for _ in 0..<400 { await dors(0.25); if !FileManager.default.fileExists(atPath: Seance.dossier.appending(path: "." + a + ".photo").path) { break } }
             case "tour": await tour(a, dors)
+            case "doubles": // deux lignes du même nom dans un même menu
+                guard let f = s.feuille, let u = Bundle.main.resourceURL?.appendingPathComponent("plume/ruban.json"), let d = try? Data(contentsOf: u), let t = String(data: d, encoding: .utf8) else { break }
+                for m in t.components(separatedBy: "\"").filter({ $0.hasPrefix("*") }) {
+                    let p = m.components(separatedBy: "|"); guard p.count > 2 else { continue }
+                    var dans = "", vus: [String: String] = [:]
+                    for c in p[2].split(separator: ",").map(String.init) where c != "-" && !PlumeRuban.absents.contains(c) {
+                        if c.hasPrefix(">") { dans = c; continue }
+                        let n = f.nom(de: c); if n == c { continue }
+                        if let v = vus[dans + n], v != c { NSLog("ESSAI DOUBLE %@ : « %@ » %@ et %@", p[0], n, v, c) }; vus[dans + n] = c
+                    }
+                }
             default: NSLog("ESSAI inconnu %@", c)
             }
         }

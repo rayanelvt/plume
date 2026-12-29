@@ -146,6 +146,7 @@ final class Doigt: XCTestCase {
         var i = 0
         for _ in 0..<12 {
             guard lance(doc, repere) else { return }
+            if i == 0 { for l in demande("doubles").components(separatedBy: "\n") where l.contains("DOUBLE") { dit("   " + (l.components(separatedBy: "ESSAI ").last ?? "")) } }
             try? "tour \(i) \(contexte)".write(toFile: docs + "/.ordre", atomically: true, encoding: .utf8); var fini = false, vu = 0, calme = 0
             while !fini { dors(2); let j = journal(); if j.contains("TOUR FINI") || j.contains("s'est fermé") { fini = true; break }; if j.count == vu { calme += 1 } else { calme = 0; vu = j.count }; if app.state != .runningForeground || calme > 12 { break } }
             let j = journal(), l = j.components(separatedBy: "\n").filter { $0.contains("ESSAI TOUR") }.map { $0.components(separatedBy: "ESSAI TOUR ").last ?? "" }
