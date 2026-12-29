@@ -9,7 +9,11 @@ final class Doigt: XCTestCase {
     override func setUp() { continueAfterFailure = true; XCUIDevice.shared.orientation = .landscapeLeft }
 
     func dit(_ s: String) { let f = env["BILAN"]!; if !FileManager.default.fileExists(atPath: f) { FileManager.default.createFile(atPath: f, contents: nil) }; let h = FileHandle(forWritingAtPath: f)!; h.seekToEndOfFile(); h.write((s + "\n").data(using: .utf8)!); try? h.close() }
-    func juge(_ bien: Bool, _ s: String) { dit((bien ? "FIDÈLE" : "ÉCHEC") + " iPad au doigt : " + s) }
+    func juge(_ bien: Bool, _ s: String) {
+        dit((bien ? "FIDÈLE" : "ÉCHEC") + " iPad au doigt : " + s)
+        // Ce que le moteur a refusé, juste avant : la vraie raison.
+        if !bien { for l in journal().components(separatedBy: "\n").filter({ $0.contains("Plume, ") }).suffix(3) { dit("   moteur : " + l.suffix(260)) } }
+    }
     func photo(_ nom: String) { Self.n += 1; let c = nom.folding(options: .diacriticInsensitive, locale: nil).lowercased().map { $0.isLetter && $0.isASCII || $0.isNumber ? $0 : "_" }; try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: env["PHOTOS"]! + String(format: "/d%03d_", Self.n) + String(c) + ".png")) }
     func dors(_ s: Double) { Thread.sleep(forTimeInterval: s) }
     func journal() -> String { String(decoding: (try? Data(contentsOf: URL(fileURLWithPath: docs + "/.journal"))) ?? Data(), as: UTF8.self) }
@@ -207,16 +211,16 @@ final class Doigt: XCTestCase {
         juge(app.buttons.matching(NSPredicate(format: "label == %@", "Gras")).count == 1, "pas de petit menu au-dessus du texte choisi")
         touche(bouton("Italique")); dors(1.2); juge(demande("lis Italic").contains("\"coche\": 1") && choisi() == m, "l'italique s'applique au mot, qui reste choisi")
         func ligne(_ n: String) -> Bool { let b = bouton(n); guard b.waitForExistence(timeout: 5) else { juge(false, "menu de l'appui long, « \(n) » introuvable"); photo("sans " + n); ferme(); return false }; touche(b); dors(1.5); return true }
-        mot.press(forDuration: 1); dors(1); photo("appui long sur le mot")
+        mot.press(forDuration: 1); dors(1); photo("appui long sur le mot"); let q = choisi(); juge(q.count > 2 && !q.contains(" "), "l'appui long choisit un mot (\(q))")
         if ligne("Copier") {
-            demande("touche 9221"); dors(0.5); app.typeText("\nCollé : "); dors(1); let p = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)); _ = p
-            demande("cmd Paste"); dors(2); demande("cmd SelectAll"); let t = choisi(); juge(t.contains("Collé : " + m), "copier puis coller"); if !t.contains("Collé : " + m) { dit("   lu : " + t.suffix(300)) }; photo("colle")
+            demande("touche 9221"); dors(0.5); app.typeText("\nCollé : "); dors(1); 
+            demande("cmd Paste"); dors(2); demande("cmd SelectAll"); let t = choisi(); juge(t.contains("Collé : " + q), "copier puis coller"); if !t.contains("Collé : " + q) { dit("   lu : " + t.suffix(300)) }; photo("colle")
         }
-        demande("touche 9220"); dors(0.8); mot.doubleTap(); dors(1.5); let c = choisi(); mot.press(forDuration: 1); dors(1)
-        if ligne("Couper") { demande("cmd SelectAll"); let t = choisi(); juge(!c.isEmpty && !t.hasPrefix("Le " + c), "couper retire le mot"); photo("coupe"); demande("cmd Undo"); dors(1); demande("cmd SelectAll"); juge(choisi().hasPrefix("Le " + c), "annuler le remet") }
+        demande("cmd SelectAll"); let avant = choisi(); demande("touche 9220"); dors(0.8); mot.press(forDuration: 1); dors(1); let c = choisi()
+        if ligne("Couper") { demande("cmd SelectAll"); let t = choisi(); juge(c.count > 2 && avant.count - t.count >= c.count && avant.count - t.count <= c.count + 1, "couper retire le mot (\(c))"); photo("coupe"); demande("cmd Undo"); dors(1); demande("cmd SelectAll"); juge(choisi() == avant, "annuler le remet") }
         demande("touche 9220"); mot.press(forDuration: 1); dors(1); photo("appui long ailleurs"); ferme()
         // Rechercher et remplacer
-        if ouvre("Rechercher", "Haut") { app.typeText("jardin"); dors(1.5); photo("cherche"); ferme(); juge(choisi().lowercased().contains("jardin"), "rechercher trouve le mot") }
+        if ouvre("Rechercher", "Haut") { app.typeText("jardin\n"); dors(1.5); photo("cherche"); ferme(); juge(choisi().lowercased().contains("jardin"), "rechercher trouve le mot") }
     }
 
     /// Chaque bouton de chaque onglet : il ouvre, il agit, ou on le note.
