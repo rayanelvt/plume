@@ -1,0 +1,42 @@
+<!DOCTYPE html>
+<html lang="fr">
+<head>
+<meta charset="utf-8">
+<title>Plume Carnet</title>
+<meta name="claude:search" content="Application de prise de notes pour iPad et Apple Pencil, entre GoodNotes et Word. On y crée des cahiers et des documents, on écrit au stylet, on surligne, on met du texte en forme, on annote des PDF et on exporte en PDF ou Word. Bibliothèque de couvertures colorées, barre d'outils en haut dont la couleur se choisit. Autres noms : carnet numérique, bloc-notes manuscrit, traitement de texte.">
+<meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
+<link rel="stylesheet" href="css/app.css">
+</head>
+<body>
+<div id="lib">
+  <header class="bar" id="libbar"></header>
+  <div id="libmain"><nav id="libnav" aria-label="Rubriques"></nav><main id="grid"></main></div>
+</div>
+<div id="edt" hidden>
+  <header class="bar" id="top"><div class="row" id="r1"></div><div class="row" id="r2"></div></header>
+  <div id="main">
+    <aside id="side" hidden></aside>
+    <div id="stage">
+      <div id="scroll"><div id="hold"><div id="world"></div></div></div>
+      <canvas id="wet"></canvas><canvas id="tail"></canvas>
+      <div id="ruler" hidden><i></i><button id="rrot" aria-label="Tourner la règle"></button></div>
+      <div id="rib" hidden></div>
+      <div id="find" hidden></div>
+      <div id="zoomtag"></div>
+      <button id="pgno" aria-label="Aller à une page"></button>
+    </div>
+  </div>
+</div>
+<div id="meas" aria-hidden="true"></div>
+<div id="toast" role="status"></div>
+<input type="file" id="file" hidden>
+<script src="js/icons.js"></script>
+<script src="js/util.js"></script>
+<script src="js/store.js"></script>
+<script src="js/ink.js"></script>
+<script src="js/text.js"></script>
+<script src="js/editor.js"></script>
+<script src="js/files.js"></script>
+<script src="js/library.js"></script>
+</body>
+</html>
