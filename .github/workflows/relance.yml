@@ -8,9 +8,13 @@ jobs:
   relance:
     if: github.event.workflow_run.conclusion != 'success' && github.event.workflow_run.run_attempt < 12
     runs-on: ubuntu-latest
-    env: { GH_TOKEN: '${{ github.token }}', R: '${{ github.repository }}', N: '${{ github.event.workflow_run.id }}' }
+    env: { GH_TOKEN: '${{ github.token }}', R: '${{ github.repository }}', N: '${{ github.event.workflow_run.id }}', W: '${{ github.event.workflow_run.workflow_id }}' }
     steps:
       - run: |
+          # Relancer une ancienne version prendrait la place de la nouvelle, qui serait annulée.
+          d=$(gh api "repos/$R/actions/workflows/$W/runs?per_page=20" -q '[.workflow_runs[] | select((.head_commit.message | test("\\[(vise|menus)\\]")) | not)][0].id')
+          m=$(gh api "repos/$R/actions/runs/$N" -q '.head_commit.message')
+          if [ "$N" -lt "${d:-0}" ] && ! echo "$m" | grep -q '\[\(ipa\|publier\|vise\|menus\)\]'; then echo "une version plus récente existe"; exit 0; fi
           for j in $(gh api "repos/$R/actions/runs/$N/jobs" -q '.jobs[].id'); do
             if gh api "repos/$R/check-runs/$j/annotations" -q '.[].message' | grep -q "not acquired by Runner"; then gh api -X POST "repos/$R/actions/runs/$N/rerun-failed-jobs"; echo relancé; exit 0; fi
           done; echo "vraie fin, rien à relancer"
