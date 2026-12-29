@@ -56,7 +56,9 @@ if [ "$1" = vide ]; then
 else
   # « [cherche] » dans le message : seulement la recherche, sans les essais.
   J=/dev/null; if git log -1 --format=%B | grep -q "\[cherche\]"; then cherche; fi
-  . ipad/essai_moteur.sh; fi 2>&1 | tee /tmp/bilan.txt
+  # « [doigt] » : seulement les boutons touchés un par un.
+  git log -1 --format=%B | grep -q "\[doigt\]" || . ipad/essai_moteur.sh
+  . ipad/essai_doigt.sh; fi 2>&1 | tee /tmp/bilan.txt
 xcrun simctl shutdown $D; xcrun simctl delete $D
 # Pas de fichier à installer si un seul essai a raté.
 ! grep -aq "^ÉCHEC\|^BLOCAGE\|^PLANTAGE" /tmp/bilan.txt

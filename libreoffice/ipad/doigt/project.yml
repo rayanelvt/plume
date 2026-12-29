@@ -1,0 +1,11 @@
+name: Doigt
+options: { bundleIdPrefix: app.plume }
+targets:
+  Doigt:
+    type: bundle.ui-testing
+    platform: iOS
+    deploymentTarget: "17.4"
+    sources: [Doigt.swift]
+    settings: { GENERATE_INFOPLIST_FILE: YES, CODE_SIGNING_ALLOWED: "YES", CODE_SIGN_IDENTITY: "-", SWIFT_VERSION: "5.0" }
+schemes:
+  Doigt: { build: { targets: { Doigt: [test] } }, test: { targets: [Doigt] } }
