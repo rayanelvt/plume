@@ -71,7 +71,7 @@ static __weak id<Hote> hote; static int feutre = 0xFDE661; static BOOL enMain;
 - (void)fermeBulle {}
 - (void)bordures:(NSDictionary *)b {}
 - (void)sommaire {}
-- (void)regle:(NSString *)q avec:(NSDictionary *)a {}
+- (void)reglage:(NSString *)q avec:(NSDictionary *)a {}
 - (NSDictionary *)infos { return @{}; }
 - (NSDictionary *)fauteApres:(NSInteger)m a:(NSInteger)p { return nil; }
 - (void)remplaceChoix:(NSString *)t {}

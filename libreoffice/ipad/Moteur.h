@@ -68,7 +68,7 @@ NS_SWIFT_NAME(Feuille) @interface Fenetre : NSObject <Doc>
 - (nullable NSString *)selection:(NSString *)type NS_SWIFT_NAME(selection(_:));
 - (void)colle:(NSData *)d type:(NSString *)t NS_SWIFT_NAME(colle(_:type:));
 /// Liste, Trier, Numéro de page, Numéroter les titres, Numéroter les lignes, Aller à la page, Informations : sans les boîtes du moteur.
-- (void)regle:(NSString *)quoi avec:(NSDictionary<NSString *, id> *)a NS_SWIFT_NAME(regle(_:avec:));
+- (void)reglage:(NSString *)quoi avec:(NSDictionary<NSString *, id> *)a NS_SWIFT_NAME(regle(_:avec:));
 @property (readonly) NSDictionary<NSString *, NSString *> *infos;
 /// La prochaine faute, choisie dans la page : morceau, place, mot, idees ; nil s'il n'y en a plus. Hors du fil principal.
 - (nullable NSDictionary<NSString *, id> *)fauteApres:(NSInteger)morceau a:(NSInteger)place NS_SWIFT_NAME(faute(_:_:));

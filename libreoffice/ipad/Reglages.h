@@ -38,7 +38,7 @@ static uno::Sequence<beans::PropertyValue> suite(std::initializer_list<std::pair
     } catch (const uno::Exception &) {}
     return @{};
 }
-- (void)regle:(NSString *)quoi avec:(NSDictionary<NSString *, id> *)a {
+- (void)reglage:(NSString *)quoi avec:(NSDictionary<NSString *, id> *)a {
     surMoteur(^{
         auto m = self.modele; auto c = self.curseur; if (!m.is()) return;
         ensemble(m, quoi, ^{
@@ -98,7 +98,7 @@ static uno::Sequence<beans::PropertyValue> suite(std::initializer_list<std::pair
             } else if ([quoi isEqual:@"Notes de bas de page"]) {
                 uno::Reference<text::XFootnotesSupplier> s(m, uno::UNO_QUERY); auto p = s->getFootnoteSettings();
                 p->setPropertyValue(OUString("NumberingType"), uno::Any(sal_Int16([a[@"genre"] intValue]))); p->setPropertyValue(OUString("FootnoteCounting"), uno::Any(sal_Int16([a[@"compte"] intValue])));
-            } else if ([quoi isEqual:@"Légende"]) [self legende:a[@"texte"]];
+            } else if ([quoi isEqual:@"Légende"]) [self poseLegende:a[@"texte"]];
             else if ([quoi isEqual:@"Renvoi"]) {
                 auto l = self.titres; size_t i = [a[@"titre"] intValue]; uno::Reference<text::XTextRange> ici(c, uno::UNO_QUERY); uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY); if (i >= l.size() || !ici.is()) return;
                 // Un repère sur le titre : le renvoi le suit, même s'il change de nom ou de page.
@@ -115,7 +115,7 @@ static uno::Sequence<beans::PropertyValue> suite(std::initializer_list<std::pair
     });
 }
 /// « Figure 1 : … » sous l'image, « Tableau 1 : … » sous le tableau ; le numéro suit tout seul.
-- (void)legende:(NSString *)t {
+- (void)poseLegende:(NSString *)t {
     auto m = self.modele; auto c = self.curseur; uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY);
     uno::Reference<text::XTextRange> p(u->createInstance(OUString("com.sun.star.text.Paragraph")), uno::UNO_QUERY); uno::Reference<text::XTextTable> k; c->getPropertyValue(OUString("TextTable")) >>= k;
     uno::Reference<text::XTextContent> o(m->getCurrentSelection(), uno::UNO_QUERY); uno::Reference<text::XTextRange> la; NSString *nom = k.is() ? @"Tableau" : @"Figure", *suite = k.is() ? @"Table" : @"Figure";
