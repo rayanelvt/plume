@@ -111,9 +111,6 @@ final class Doigt: XCTestCase {
         for (n, c) in [("Centrer", "CenterPara"), ("Aligner à droite", "EndPara"), ("Justifier", "JustifyPara"), ("Aligner à gauche", "StartPara")] { let f = bouton(n).frame; for x in [f.width - 3, f.width / 2] { pique(f, x); juge(coche(c), "toucher « \(n) » à \(Int(x))") } }
         for n in ["Style Titre 1", "Style Titre 2", "Style Titre 3", "Style Normal"] { let f = bouton(n).frame; for x in [4, f.width - 4] { pique(f, x); let l = demande("lis StyleApply"); if n == "Style Normal" { juge(bouton(n).isSelected, "toucher « \(n) » à \(Int(x))"); continue }; juge(l.contains("\"valeur\": " + n.dropFirst(6) + ","  ) || l.contains("\"valeur\": " + n.dropFirst(6) + "]"), "toucher « \(n) » à \(Int(x))") } }
         let f = bouton("Style Titre 1").frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 1); juge(attends(5), "l'appui long sur un style"); photo("appui long"); ferme()
-        app.terminate(); if lance("private:factory/simpress", "Couleur du texte") { essaieDiapo() }
-        app.terminate(); guard lance("private:factory/scalc", "Couleur du texte") else { return }
-        for (n, _) in paires { let a = paires.map { coche($0.1) }; let f = bouton(n).frame; pique(f, f.width - 3); let b = paires.map { coche($0.1) }; juge(zip(paires, zip(a, b)).filter { $0.1.0 != $0.1.1 }.map(\.0.0) == [n], "tableur, le bord droit de « \(n) »") }
     }
     /// Écrire dans une diapo, des trois façons : deux touchers, un toucher puis taper, un toucher sur un cadre déjà choisi.
     func essaieDiapo() {
@@ -142,12 +139,44 @@ final class Doigt: XCTestCase {
             if lance(docs + "/" + nom + ".odt", "Surligneur") { demande("cmd SelectAll"); juge(demande("choix").contains("1789"), "le cours est là quand on le rouvre"); photo("rouvert") }
             app.terminate()
         }
+    }
+    /// Tableur et diapos : l'essentiel.
+    func testAutres() {
+        let paires = [("Gras", "Bold"), ("Italique", "Italic"), ("Souligné", "Underline")]
+        func coche(_ c: String) -> Bool { demande("lis \(c)").contains("\"coche\": 1") }
+        func pique(_ f: CGRect, _ x: CGFloat) { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + x, dy: f.midY)).tap(); dors(0.9) }
+        func bords() {
+            guard lance("private:factory/scalc", "Couleur du texte") else { return }
+            for (n, _) in paires { let a = paires.map { coche($0.1) }; let f = bouton(n).frame; pique(f, f.width - 3); let b = paires.map { coche($0.1) }; juge(zip(paires, zip(a, b)).filter { $0.1.0 != $0.1.1 }.map(\.0.0) == [n], "tableur, le bord droit de « \(n) »") }
+            app.terminate()
+        }
+        bords()
         if lance("private:factory/scalc", "Couleur du texte") {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)).tap(); dors(1.5); demande("cmd GoToCell ToPoint=A1"); app.typeText("12\n30\n=A1+A2\n"); dors(1.5); demande("cmd GoToCell ToPoint=A3"); let r = demande("choix"); juge(r.contains("42"), "le tableur calcule ce qu'on tape"); if !r.contains("42") { dit("   lu : " + r.suffix(200)) }; photo("calcul"); app.terminate()
         }
         if lance("private:factory/simpress", "Couleur du texte") {
             essaieDiapo()
         }
+    }
+    /// Choisir un mot au doigt, le mettre en forme, le copier, le coller, le couper.
+    func testChoix() {
+        guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
+        let mot = app.coordinate(withNormalizedOffset: CGVector(dx: 0.27, dy: 0.447))
+        func choisi() -> String { String(demande("choix").components(separatedBy: "« ").last?.components(separatedBy: " »").first ?? "") }
+        mot.doubleTap(); dors(1.5); let m = choisi(); photo("mot au doigt"); juge(m.count > 2 && !m.contains(" "), "deux touchers choisissent un mot (\(m))")
+        juge(app.buttons.matching(NSPredicate(format: "label == %@", "Gras")).count == 1, "pas de petit menu au-dessus du texte choisi")
+        touche(bouton("Italique")); dors(1.2); juge(demande("lis Italic").contains("\"coche\": 1") && choisi() == m, "l'italique s'applique au mot, qui reste choisi")
+        func ligne(_ n: String) -> Bool { let b = bouton(n); guard b.waitForExistence(timeout: 5) else { juge(false, "menu de l'appui long, « \(n) » introuvable"); photo("sans " + n); ferme(); return false }; touche(b); dors(1.5); return true }
+        mot.press(forDuration: 1); dors(1); photo("appui long sur le mot")
+        if ligne("Copier") {
+            demande("touche 9221"); dors(0.5); app.typeText("\nCollé : "); dors(1); let p = app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.3)); _ = p
+            demande("cmd Paste"); dors(2); demande("cmd SelectAll"); let t = choisi(); juge(t.contains("Collé : " + m), "copier puis coller"); if !t.contains("Collé : " + m) { dit("   lu : " + t.suffix(300)) }; photo("colle")
+        }
+        demande("touche 9220"); dors(0.8); mot.doubleTap(); dors(1.5); let c = choisi(); mot.press(forDuration: 1); dors(1)
+        if ligne("Couper") { demande("cmd SelectAll"); let t = choisi(); juge(!c.isEmpty && !t.hasPrefix("Le " + c), "couper retire le mot"); photo("coupe"); demande("cmd Undo"); dors(1); demande("cmd SelectAll"); juge(choisi().hasPrefix("Le " + c), "annuler le remet") }
+        demande("touche 9220"); mot.press(forDuration: 1); dors(1); photo("appui long ailleurs"); ferme()
+        // Rechercher et remplacer
+        if ouvre("Rechercher", "Haut") { app.typeText("jardin"); dors(1.5); photo("cherche"); ferme(); juge(choisi().lowercased().contains("jardin"), "rechercher trouve le mot") }
     }
 
     /// Chaque bouton de chaque onglet : il ouvre, il agit, ou on le note.

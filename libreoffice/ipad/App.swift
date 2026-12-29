@@ -71,7 +71,7 @@ private struct Bureau: View {
                 }
                 HStack(spacing: 0) {
                     if s.diapos && !s.sansBarres { Vignettes(s: s, t: t) }
-                    feuille(p.gestes)
+                    feuille
                     if s.volet && !s.sansBarres { p.volet.frame(width: pt(268)).transition(.move(edge: .trailing)) }
                 }
                 .frame(maxHeight: .infinity)
@@ -83,12 +83,9 @@ private struct Bureau: View {
             .overlay(alignment: .topTrailing) { if s.sansBarres { Rond("arrow.down.right.and.arrow.up.left", "Quitter le plein écran") { s.plein() }.background(.regularMaterial, in: .circle).padding(16) } }
         }
     }
-    @ViewBuilder private func feuille(_ gestes: AnyView) -> some View {
+    private var feuille: some View {
         Entetes(s: s, t: t) {
             VuePage(s: s, accent: UIColor(t.accent), plan: UIColor(t.plan))
-                .overlay(alignment: .topLeading) {
-                    if let r = s.bulleGestes { GeometryReader { g in gestes.fixedSize().position(x: min(max(210, r.midX), g.size.width - 210), y: r.minY > 90 ? r.minY - 34 : r.maxY + 60) }.transition(.opacity) }
-                }
                 .clipped()
         }
     }

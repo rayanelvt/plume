@@ -26,8 +26,6 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     private var cellule = CGRect.null, curseurVisible = true, place = CGRect.zero
     var zoomChange: (Double) -> Void = { _ in }
     var defilement: () -> Void = {}
-    var selectionFinie: (CGRect?) -> Void = { _ in }
-    var touchee: () -> Void = {}
 
     override init(frame: CGRect) {
         super.init(frame: frame)
@@ -163,7 +161,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         switch g {
         case 0: salis(t.hasPrefix("EMPTY") ? nil : Self.rects(t).first)
         case 1: if let r = Self.rects(t).first { let bouge = r != place; place = r; decore(); if bouge { suis(r) } }
-        case 2: selection = Self.rects(t); if selection.isEmpty { selectionFinie(nil) }; decore()
+        case 2: selection = Self.rects(t); decore()
         case 5: curseurVisible = t == "true"; decore()
         case 6: objet = Self.rects(t).first ?? .null; decore()
         case 13: mesure(); montre()
@@ -206,13 +204,13 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         // Le clavier qui arrive peut déplacer la page entre deux touchers : le second vise le même endroit que le premier.
         if !proche { vise = document(g.location(in: fond)) }
         let d = vise, n = !calc && !objet.isNull && !proche && objet.contains(d) && !curseurVisible ? 2 : Int32(dernier.2) // toucher un cadre déjà choisi : on y écrit
-        touchee(); if clavier { becomeFirstResponder() }
+        if clavier { becomeFirstResponder() }
         let m: Int32 = g.modifierFlags.contains(.shift) ? 0x1000 : g.modifierFlags.contains(.command) ? 0x2000 : 0
         if m == 0, let f = feuille, f.module?.hasSuffix("PresentationDocument") == true, !f.dansCadre, dernier.2 > 1 || !objet.isNull && objet.contains(d) && f.cadreChoisi { f.ouvreCadre(); return } // une diapo : le second toucher ouvre le texte
         feuille?.souris(0, a: d, fois: n, bouton: 1, touches: m); feuille?.souris(1, a: d, fois: n, bouton: 1, touches: m)
         if n > 1 { fini() }
     }
-    private func fini() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [self] in if Pont.enMain { _ = Pont.surligne(Pont.feutre) } else { selectionFinie(selection.first.map(surEcran)) } } }
+    private func fini() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [self] in if Pont.enMain { _ = Pont.surligne(Pont.feutre) } } }
     @objc private func appui(_ g: UILongPressGestureRecognizer) {
         guard g.state == .began else { return }
         let p = g.location(in: fond), d = document(p), dedans = selection.contains { $0.contains(d) } || objet.contains(d)
@@ -222,7 +220,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         lieuMenu = p
     }
     private(set) var lieuMenu = CGPoint.zero
-    @objc private func clicDroit(_ g: UITapGestureRecognizer) { lieuMenu = g.location(in: fond); let d = document(lieuMenu); touchee(); feuille?.souris(0, a: d, fois: 1, bouton: 4, touches: 0); feuille?.souris(1, a: d, fois: 1, bouton: 4, touches: 0) }
+    @objc private func clicDroit(_ g: UITapGestureRecognizer) { lieuMenu = g.location(in: fond); let d = document(lieuMenu); feuille?.souris(0, a: d, fois: 1, bouton: 4, touches: 0); feuille?.souris(1, a: d, fois: 1, bouton: 4, touches: 0) }
     func menu(_ m: NSMenu) { m.montre(CGRect(x: lieuMenu.x, y: lieuMenu.y, width: 1, height: 1), fond) }
 
     private var poigneeObjet = false
@@ -245,7 +243,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
             return
         }
         switch g.state {
-        case .began: becomeFirstResponder(); touchee(); feuille?.souris(0, a: document(CGPoint(x: p.x - t.x, y: p.y - t.y)), fois: 1, bouton: 1, touches: 0)
+        case .began: becomeFirstResponder(); feuille?.souris(0, a: document(CGPoint(x: p.x - t.x, y: p.y - t.y)), fois: 1, bouton: 1, touches: 0)
         case .changed: feuille?.souris(2, a: document(p), fois: 1, bouton: 1, touches: 0)
         case .ended, .cancelled: feuille?.souris(2, a: document(p), fois: 1, bouton: 1, touches: 0); feuille?.souris(1, a: document(p), fois: 1, bouton: 1, touches: 0); fini()
         default: break

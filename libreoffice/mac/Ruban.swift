@@ -26,9 +26,9 @@ import SwiftUI
     }
     #else
     /// Les mêmes pièces que sur Mac, posées par l'écran de l'iPad.
-    var piece: (onglets: AnyView, ruban: AnyView, volet: AnyView, pied: AnyView, gestes: AnyView, recherche: AnyView, styles: AnyView) {
+    var piece: (onglets: AnyView, ruban: AnyView, volet: AnyView, pied: AnyView, recherche: AnyView, styles: AnyView) {
         func t(_ v: some View) -> AnyView { AnyView(v.modifier(Teinte())) }
-        return (t(Onglets(vie: vie)), t(Rangee(vie: vie)), t(Volet(vie: vie)), t(Pied(vie: vie)), t(Gestes(vie: vie)), t(Recherche(vie: vie)), t(RangeeStyles(vie: vie)))
+        return (t(Onglets(vie: vie)), t(Rangee(vie: vie)), t(Volet(vie: vie)), t(Pied(vie: vie)), t(Recherche(vie: vie)), t(RangeeStyles(vie: vie)))
     }
     func va(_ onglet: String) { vie.onglet = onglet }
     func montreVolet(_ page: String) { vie.pageVolet = page; if !vie.volet { bascule() } }
@@ -893,7 +893,9 @@ private struct Suite: View {
                 }
             }
             m.addItem(.separator())
+            #if os(macOS)
             if vie.texte { let k = "plume.sansGestes", non = UserDefaults.standard.bool(forKey: k); m.ajoute("Petite barre sur la sélection", coche: !non) { UserDefaults.standard.set(!non, forKey: k) } }
+            #endif
             m.ajoute("Personnaliser la barre…") { [vie] in vie.compose = true }
             m.montre(sous: v)
         } label: { Image(systemName: "ellipsis").font(.system(size: pt(13))) }
@@ -1143,6 +1145,7 @@ private struct Clic: NSViewRepresentable {
     func updateNSView(_ z: Zone, context: Context) { z.f = f }
 }
 #endif
+#if os(macOS)
 private struct Gestes: View {
     @ObservedObject var vie: Vie
     @State private var a = Attache()
@@ -1171,6 +1174,7 @@ private struct Gestes: View {
         .shadow(color: .black.opacity(0.14), radius: 9, y: 3).padding(14).fixedSize()
     }
 }
+#endif
 
 // MARK: Les styles
 

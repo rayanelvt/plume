@@ -24,7 +24,6 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
     @Published var retablir = false
     @Published var formule = ""
     @Published var adresse = ""
-    @Published var bulleGestes: CGRect?
     @Published var diaporama = false
     @Published var sansBarres = false
     @Published var tour = 0 // l'accueil relit ses documents
@@ -46,12 +45,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         super.init()
         Pont.hote = self
         page.zoomChange = { [weak self] _ in self?.relit() }
-        page.defilement = { [weak self] in guard let self else { return }; if bulleGestes != nil { bulleGestes = nil }; if calc { vu = page.vu } }
-        page.touchee = { [weak self] in self?.bulleGestes = nil }
-        page.selectionFinie = { [weak self] r in
-            guard let self, texte, r != nil, !UserDefaults.standard.bool(forKey: "plume.sansGestes") else { self?.bulleGestes = nil; return }
-            bulleGestes = r; ruban?.actualise()
-        }
+        page.defilement = { [weak self] in guard let self else { return }; if calc { vu = page.vu } }
         Feuille.motDePasse = { let s = DispatchSemaphore(value: 0); var m: String?; DispatchQueue.main.async { Seance.demande("Ce fichier est protégé", "Mot de passe", secret: true) { m = $0; s.signal() } }; s.wait(); return m }
         for n in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] { NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Seance.seule.enregistre() } } }
         Timer.scheduledTimer(withTimeInterval: 12, repeats: true) { _ in MainActor.assumeIsolated { Seance.seule.enregistre() } }
@@ -143,7 +137,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
     }
     func ferme(_ apres: @escaping () -> Void = {}) {
         guard let f = feuille else { return apres() }
-        page.resignFirstResponder(); bulleGestes = nil
+        page.resignFirstResponder()
         enregistre { [self] in
             if let u = dehors ?? fichier, let i = f.vignette(0, large: 520) { try? FileManager.default.createDirectory(at: Self.apercus, withIntermediateDirectories: true); try? i.pngData()?.write(to: Self.apercu(u.absoluteString)) }
             feuille = nil; ruban = nil; boites = []; vues = [:]; page.feuille = nil; page.vide(); tour += 1; diaporama = false; sansBarres = false
