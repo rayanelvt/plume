@@ -11,6 +11,7 @@ import SwiftUI
     @objc(initWithDoc:) init(doc: Doc) { vie = Vie(doc); super.init() }
     #if !os(macOS)
     static var absents: Set<String> { Vie.absents }
+    static var vieilles: Set<String> { Vie.vieilles }
     #endif
     @objc(connait:) static func connait(_ module: String) -> Bool { Vie.plan(module) != nil }
     #if os(macOS)
@@ -134,6 +135,11 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
     #if !os(macOS)
     /// Ce qui n'a pas de sens sur un iPad (fenêtres, scanner, macros, bases de données, vieux panneaux) : pas de bouton qui ne ferait rien.
     static let absents = Set("SolverDialog ChooseDesign SaveGraphic FontWork Label Edit CheckBox RadioButton ListBox ComboBox Pushbutton Imagebutton FormattedField DateField TimeField NumericField CurrencyField PatternField GroupBox ImageControl FileControl Grid NavigationBar SpinButton ControlProperties FormProperties TabDialog AddField AutoControlFocus HangulHanjaConversion ChineseConversion ShowFmExplorer ChangeDatabaseField DiaMode OutlineMode EditGlossary Hyphenate AutoSaveDoc SaveBackground CustomAnimation AnimationObjects NewWindow CloseWin PrinterSetup PrintPreview SendViaBluetooth OpenRemote SaveAsRemote SaveAll SaveAsTemplate OpenTemplate VersionDialog Reload NewGlobalDoc NewHtmlDoc WebHtml SendOutlineToStarImpress SendOutlineToClipboard CreateAbstract SendAbstractToStarImpress Gallery ViewDataSourceBrowser MailMergeWizard AddressBookSource BibliographyComponent RunMacro MacroRecorder MacroManager BasicIDEAppear ScriptOrganizer MacroOrganizer?TabId:short=1 MacroSignature TwainSelect TwainTransfer MoreDictionaries ExtensionManager OptionsTreeDialog ConfigureDialog OpenXMLFilterSettings DevelopmentToolsDockingWindow ToolProtectionDocument Ruler ShowRuler VRuler HScroll VScroll ScrollBar StatusBarVisible InputLineVisible FullScreen Sidebar CommandPopup HelplinesMove ViewSidebarStyles CheckIn CheckOut CancelCheckOut Remote PresentationMinimizer LeftPaneImpress BottomPaneImpress ShadowCursor ExternalEdit ShareDocument AVMediaPlayer InsertAVMedia EditDoc OpenReadOnly UseWizards SwitchControlDesignMode Signature SignPDF AccessibilityCheckOnline SplitWindow BookView SinglePagePerRow MultiplePagesPerRow DraftView BrowseView PrintLayout ZoomPrevious ZoomNext ZoomPanning ZoomObjects ZoomPage ZoomPageWidth".split(separator: " ").map(String.init))
+        .union(vieilles).union(muets)
+    /// Les fenêtres d'un autre âge, inutiles pour écrire sur un iPad ou remplacées par nos réglages.
+    static let vieilles = Set("RedactDoc AutoRedactDoc AccessibilityCheck LoadStyles InsertSignatureLine InsertEnvelope RubyDialog InsertObject ProtectTraceChangeMode InsertAuthoritiesEntry InsertIndexesEntry FontworkGalleryFloater ThemeDialog TitlePageDialog InsertSection InsertFrameInteract Fieldnames EditStyle MergeDocuments CommentChangeTracking ChangeCaseToHalfWidth ChangeCaseToFullWidth ChangeCaseToHiragana ChangeCaseToKatakana".split(separator: " ").map(String.init))
+    /// Ces commandes ne servent qu'en touchant un commentaire : dans la barre, elles ne feraient rien.
+    static let muets = Set("DeleteAuthor DeleteComment DeleteCommentThread PromoteComment ReplyComment ResolveComment ResolveCommentThread".split(separator: " ").map(String.init))
     private static func trie(_ l: [[Outil]]) -> [[Outil]] {
         l.map { g in g.compactMap { o in
             if o.id == "SlideChangeWindow" { return Outil("@transition") }
@@ -444,7 +450,9 @@ private struct Special: View {
             m.addItem(.separator()); m.ajoute("Autre format…") { [vie] in vie.fais("SlideSetup") }
         case "@colonnes":
             for (i, n) in ["Une", "Deux", "Trois", "Quatre"].enumerated() { m.ajoute(n, coche: Int(p("colonnes")) == i + 1) { [vie] in vie.pose(["colonnes": i + 1], sur: "page") } }
+            #if os(macOS)
             m.addItem(.separator()); m.ajoute("Autres colonnes…") { [vie] in vie.fais("FormatColumns") }
+            #endif
         case "@entete":
             for (n, k) in [("En-tête", "HeaderIsOn"), ("Pied de page", "FooterIsOn")] {
                 let la = vie.situation["page." + k] as? Bool ?? false
@@ -1017,7 +1025,11 @@ private struct Volet: View {
     private func bascule(_ c: String, _ s: String, _ n: String) -> some View {
         Button { vie.fais(c) } label: { Image(systemName: s).font(.system(size: pt(13))) }.buttonStyle(Touche(active: vie.coche(c))).disabled(!vie.dispo(c)).help(n).accessibilityLabel(n)
     }
-    private func lien(_ t: String, _ c: String) -> some View { Button(t) { vie.fais(enEntier(c)) }.buttonStyle(.plain).font(.system(size: pt(12))).foregroundStyle(.tint) }
+    @ViewBuilder private func lien(_ t: String, _ c: String) -> some View {
+        #if os(macOS)
+        Button(t) { vie.fais(c) }.buttonStyle(.plain).font(.system(size: pt(12))).foregroundStyle(.tint)
+        #endif
+    }
     @ViewBuilder private var texte: some View {
         Section1("Style") {
             VStack(spacing: 2) {
@@ -1062,14 +1074,6 @@ private struct Volet: View {
         lien("Ancien panneau, galerie, navigateur…", "Sidebar")
         #endif
     }
-}
-/// Sur iPad ces commandes ouvrent d'abord nos réglages ; « ! » demande la fenêtre complète.
-private func enEntier(_ c: String) -> String {
-    #if os(macOS)
-    c
-    #else
-    ["ParagraphDialog", "FontDialog", "PageDialog"].contains(c) ? c + "!" : c
-    #endif
 }
 @MainActor private func PlumeFond() -> NSColor { NSColor.windowBackgroundColor }
 private struct Rang: ButtonStyle {
@@ -1282,7 +1286,9 @@ private struct Editeur: View {
                 Pas("Espace après", n("ParaBottomMargin") / 35.278, 2, 0...200, "pt") { pose(["ParaBottomMargin:long": ($0 * 35.278).rounded()]) }
             }
             HStack {
+            #if os(macOS)
                 Button("Tous les réglages…") { fini(); vie.fais("EditStyle", ["Param": vie.vrai(s), "Family:short": 2]) }.buttonStyle(.plain).font(.system(size: pt(12))).foregroundStyle(.tint)
+            #endif
                 Spacer(); Button("Terminé", action: fini).controlSize(.small).buttonStyle(.borderedProminent)
             }
         }
@@ -1345,7 +1351,9 @@ private struct Recherche: View {
                 Button("Un") { va(2) }.help("Remplacer celui-ci"); Button("Tout") { va(3) }.help("Tout remplacer")
             }
             .controlSize(.regular).disabled(vie.trouve.quoi.isEmpty)
+            #if os(macOS)
             Button("Plus d'options…") { vie.doc?.fermeBulle(); vie.fais("SearchDialog", ["Complet:bool": true]) }.buttonStyle(.plain).font(.system(size: pt(12))).foregroundStyle(.tint)
+            #endif
         }
     }
     private var liste: some View {
@@ -1373,7 +1381,12 @@ private struct Recherche: View {
         let mots = plat(t.quoi).split(separator: " ").map(String.init)
         guard let q = mots.first, let doc = vie.doc else { outils = []; return }
         var vus = Set<String>()
-        let l = doc.commandes.map { ($0, plat($0[1])) }.filter { c in mots.allSatisfy { c.1.contains($0) } }.sorted { ($0.1.hasPrefix(q) ? 0 : 1, $0.1.count) < ($1.1.hasPrefix(q) ? 0 : 1, $1.1.count) }.filter { vus.insert($0.1).inserted }.prefix(40).map(\.0)
+        #if os(macOS)
+        let caches = Set<String>()
+        #else
+        let caches = Vie.absents
+        #endif
+        let l = doc.commandes.filter { !caches.contains($0[0]) }.map { ($0, plat($0[1])) }.filter { c in mots.allSatisfy { c.1.contains($0) } }.sorted { ($0.1.hasPrefix(q) ? 0 : 1, $0.1.count) < ($1.1.hasPrefix(q) ? 0 : 1, $1.1.count) }.filter { vus.insert($0.1).inserted }.prefix(40).map(\.0)
         let e = doc.lis(l.map { $0[0] })
         outils = l.filter { e[$0[0]]?["dispo"] as? Bool ?? true }
     }
@@ -1485,7 +1498,9 @@ private struct Objet: View {
                     if o["angle"] != nil && genre != "diagramme" { Pas("Rotation", n("angle"), 15, -360...360, "°") { pose(["angle": $0.truncatingRemainder(dividingBy: 360)]) } }
                 }
             }
+            #if os(macOS)
             Button("Tous les réglages…") { vie.fais(genre == "image" && vie.texte ? "GraphicDialog" : genre == "diagramme" && vie.texte ? "FrameDialog" : "TransformDialog") }.buttonStyle(.plain).font(.system(size: pt(12))).foregroundStyle(.tint)
+            #endif
         }
         .onAppear(perform: relit).onReceive(vie.$etats) { _ in relit() }.onReceive(Timer.publish(every: 1, on: .main, in: .common).autoconnect()) { _ in relit() }
     }

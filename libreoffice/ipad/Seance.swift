@@ -212,6 +212,15 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
                 for (n, p) in [("Écrire le titre", false), ("Écrire le numéro de page", true)] { a.addAction(UIAlertAction(title: n, style: .default) { [self] _ in feuille?.regle("Renvoi", avec: ["titre": i, "page": p]) }) }
                 a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); presente(a)
             } })
+        case "InsertBreak" where texte: actions("Insérer un saut", [("Nouvelle page", "InsertPagebreak"), ("Nouvelle colonne", "InsertColumnBreak"), ("Nouvelle ligne", "InsertLinebreak")])
+        case "FormatColumns" where texte:
+            let a = UIAlertController(title: "Colonnes", message: nil, preferredStyle: .alert)
+            for (i, n) in ["Une", "Deux", "Trois", "Quatre"].enumerated() { a.addAction(UIAlertAction(title: n, style: .default) { [self] _ in feuille?.pose(["colonnes": i + 1], sur: "page") }) }
+            a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); presente(a)
+        case "InsertFrame" where texte: feuille?.lance("InsertFrame", avec: ["AnchorType:short": 4])
+        case "AcceptTrackedChanges", "AutoFormatRedlineApply": actions("Modifications", [("Tout accepter", "AcceptAllTrackedChanges"), ("Tout refuser", "RejectAllTrackedChanges"), ("Aller à la suivante", "NextTrackedChange")])
+        case "InsertDoc" where texte: Partage.copie { [self] u in feuille?.lance("InsertDoc", avec: ["Name": u.absoluteString]) }
+        case "CompareDocuments" where texte: Partage.copie { [self] u in feuille?.lance("CompareDocuments", avec: ["URL": u.absoluteString, "NoAcceptDialog:bool": true]) }
         case "GotoPage" where texte: Self.demande("Aller à la page", "1") { [self] t in if let n = Int((t ?? "").filter(\.isNumber)), n > 0, n < 9999 { feuille?.regle("Aller à la page", avec: ["n": n]) } }
         case "InsertQrCode": Self.demande("QR code : adresse ou texte", "") { [self] t in if let t, !t.isEmpty, let u = Self.qr(t) { feuille?.lance("InsertGraphic", avec: ["FileName": u.absoluteString]) } }
         case "PasteSpecial" where texte:
@@ -262,6 +271,11 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
     private func choix(_ titre: String, _ l: [(String, [String: Any])]) {
         let a = UIAlertController(title: titre, message: nil, preferredStyle: .alert)
         for (n, v) in l { a.addAction(UIAlertAction(title: n, style: .default) { [self] _ in feuille?.regle(titre, avec: v) }) }
+        a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); presente(a)
+    }
+    private func actions(_ titre: String, _ l: [(String, String)]) {
+        let a = UIAlertController(title: titre, message: nil, preferredStyle: .alert)
+        for (n, c) in l { a.addAction(UIAlertAction(title: n, style: .default) { [self] _ in feuille?.envoie(c) }) }
         a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); presente(a)
     }
     private static func qr(_ t: String) -> URL? {
@@ -336,6 +350,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
     private func remplis(_ m: NSMenu, _ l: [[String: Any]]) {
         for x in l {
             if x["type"] as? String == "separator" { m.addItem(.separator()); continue }
+            guard !PlumeRuban.vieilles.contains((x["command"] as? String ?? "").replacingOccurrences(of: ".uno:", with: "")) else { continue }
             let i = Choix(((x["text"] as? String) ?? "").replacingOccurrences(of: "~", with: "").replacingOccurrences(of: "...", with: "…"), (x["command"] as? String ?? "").replacingOccurrences(of: ".uno:", with: ""))
             i.isEnabled = "\(x["enabled"] ?? "true")" != "false"; i.state = "\(x["checked"] ?? "false")" == "true" ? .on : .off
             if let s = x["menu"] as? [[String: Any]] { let k = NSMenu(); remplis(k, s); i.submenu = k }
@@ -389,6 +404,8 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
     private let suite: (URL) -> Void
     private init(_ f: @escaping (URL) -> Void) { suite = f }
     static func ouvre(_ f: @escaping (URL) -> Void) { fichiers(["odt", "ods", "odp", "odg", "ott", "ots", "otp", "docx", "doc", "xlsx", "xls", "pptx", "ppt", "rtf", "txt", "csv", "pdf"].compactMap { UTType(filenameExtension: $0) }, false, f) }
+    /// Un document à glisser dans celui-ci : on en prend une copie, l'original ne bouge pas.
+    static func copie(_ f: @escaping (URL) -> Void) { fichiers(["odt", "docx", "doc", "rtf", "txt"].compactMap { UTType(filenameExtension: $0) }, true, f) }
     private static func fichiers(_ t: [UTType], _ copie: Bool, _ f: @escaping (URL) -> Void) { let p = Partage(f), v = UIDocumentPickerViewController(forOpeningContentTypes: t, asCopy: copie); actif = p; v.delegate = p; presente(v) }
     static func image(_ f: @escaping (URL) -> Void) {
         let a = UIAlertController(title: "Insérer une image", message: nil, preferredStyle: .alert)
