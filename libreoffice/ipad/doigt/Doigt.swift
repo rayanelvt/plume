@@ -102,14 +102,18 @@ final class Doigt: XCTestCase {
     func testVise() {
         guard lance("private:factory/swriter", "Surligneur") else { return }
         func bord(_ n: String) { let b = bouton(n).frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: b.maxX - 5, dy: b.midY)).tap(); dors(1.2) }
-        bord("Rechercher"); photo("bord rechercher"); ferme(); bord("Accueil"); photo("bord accueil"); bord("Insertion"); photo("bord insertion"); touche(bouton("Accueil")); dors(1)
-        demande("sonde"); photo("sonde")
-        for r in ["fixe", "glisse"] { for q in 0..<6 {
+        for n in 0...11 {
+            app.terminate(); app.launchEnvironment["PLUME_SANS"] = "\(n)"; guard lance("private:factory/swriter", n == 8 ? "barre 2" : "Rechercher") else { continue }
             var l = ""
-            for d in [3, 12, 19, 26, 35] as [CGFloat] { let f = bouton("\(r)\(q) 2").frame, avant = journal().count; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + d, dy: f.midY)).tap(); dors(0.5); let t = String(journal().dropFirst(avant)).components(separatedBy: "SONDE ").dropFirst().map { $0.prefix(9).split(separator: "\n").first ?? "" }.joined(separator: "+"); l += " \(Int(d))→\(t)" }
-            dit("   sonde \(r)\(q) :" + l)
-        } }
-        app.terminate(); guard lance("private:factory/swriter", "Surligneur") else { return }
+            if n == 8 { for d in [3, 19, 35] as [CGFloat] { let f = bouton("barre 2").frame, avant = journal().count; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + d, dy: f.midY)).tap(); dors(0.7); l += " \(Int(d))→" + String(journal().dropFirst(avant).suffix(9)).replacingOccurrences(of: "\n", with: "") } }
+            else { for (x, c) in [("Gras", "Bold"), ("Italique", "Italic")] { for d in [3, 19, 35] as [CGFloat] {
+                let f = bouton(x).frame; func etat() -> [Bool] { let r = demande("lis Bold").contains("\"coche\": 1"), i = demande("lis Italic").contains("\"coche\": 1"), u = demande("lis Underline").contains("\"coche\": 1"); return [r, i, u] }
+                let a = etat(); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + d, dy: f.midY)).tap(); dors(1); let b = etat()
+                l += " \(c)\(Int(d))→" + zip(["B", "I", "U"], zip(a, b)).filter { $0.1.0 != $0.1.1 }.map(\.0).joined()
+            } } }
+            dit("   sans \(n) :" + l)
+        }
+        app.launchEnvironment["PLUME_SANS"] = "0"; return
         func gras(_ x: CGFloat, _ y: CGFloat) -> String { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).tap(); dors(1.2); let r = demande("lis Bold Italic Underline").replacingOccurrences(of: "\n", with: " "); return String(r.suffix(230)) }
         dit("   écran \(app.frame)"); photo("avant")
         for n in ["Police", "Taille", "Gras", "Italique", "Souligné", "Couleur du texte", "Surligneur", "Accueil", "Documents", "Rechercher"] { dit("   \(n) \(bouton(n).frame) touchable \(bouton(n).isHittable)") }

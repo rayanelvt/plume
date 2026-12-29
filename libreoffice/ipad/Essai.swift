@@ -103,7 +103,8 @@ import UIKit
     }
 }
 /// Des rangées de petits boutons voisins, chacune avec une particularité : laquelle décale le toucher ?
-private struct Sonde: View {
+struct Sonde: View {
+    static var barre: some View { let s = Sonde(); return ScrollView(.horizontal) { HStack(spacing: 0) { s.cinq("barre", 0); s.cinq("fin", 0) }.padding(.horizontal, 14) }.frame(height: 40) }
     private struct Nu: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.frame(width: 38, height: 38).background(.gray.opacity(0.2)).contentShape(.rect) } }
     @ViewBuilder private func cinq(_ r: String, _ q: Int) -> some View {
         HStack(spacing: 2) {

@@ -63,8 +63,12 @@ private struct Bureau: View {
                         }
                         .padding(.horizontal, 10).frame(height: 50)
                         if large <= 1050 { onglets(p.onglets).frame(height: 44) } // en vertical, les onglets ont leur propre rangée
+                        #if ESSAI
+                        if sansQuoi == 8 { Sonde.barre } else if sansQuoi == 5 { p.ruban.frame(height: doigt(40)).fixedSize(horizontal: true, vertical: false).frame(maxWidth: .infinity, alignment: .leading) } else { p.ruban.frame(height: doigt(40)) }
+                        #else
                         p.ruban.frame(height: doigt(40))
-                        p.styles
+                        #endif
+                        if sansQuoi != 9 { p.styles }
                     }
                     .background { ZStack { t.fond; if t.id != "clair" { LinearGradient(colors: [t.a, t.b, t.c].map { $0.opacity(0.35) }, startPoint: .leading, endPoint: .trailing); LinearGradient(colors: [t.fond.opacity(0), t.fond], startPoint: .top, endPoint: .bottom) } }.ignoresSafeArea(edges: .top) }
                     if s.calc { Formule(s: s, t: t) }

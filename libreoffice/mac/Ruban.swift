@@ -28,7 +28,7 @@ import SwiftUI
     /// Les mêmes pièces que sur Mac, posées par l'écran de l'iPad.
     var piece: (onglets: AnyView, ruban: AnyView, volet: AnyView, pied: AnyView, gestes: AnyView, recherche: AnyView, styles: AnyView) {
         func t(_ v: some View) -> AnyView { AnyView(v.modifier(Teinte())) }
-        return (t(Onglets(vie: vie)), t(Rangee(vie: vie)), t(Volet(vie: vie)), t(Pied(vie: vie)), t(Gestes(vie: vie)), t(Recherche(vie: vie)), t(RangeeStyles(vie: vie)))
+        return (t(Onglets(vie: vie)), sansQuoi == 6 ? AnyView(Rangee(vie: vie)) : t(Rangee(vie: vie)), t(Volet(vie: vie)), t(Pied(vie: vie)), t(Gestes(vie: vie)), t(Recherche(vie: vie)), t(RangeeStyles(vie: vie)))
     }
     func va(_ onglet: String) { vie.onglet = onglet }
     func montreVolet(_ page: String) { vie.pageVolet = page; if !vie.volet { bascule() } }
@@ -295,6 +295,13 @@ private struct Ancre: NSViewRepresentable {
 
 // MARK: Pièces
 
+/// Pour la vérification : retirer une particularité à la fois. Partout ailleurs, tout est là.
+#if ESSAI
+let sansQuoi = Int(ProcessInfo.processInfo.environment["PLUME_SANS"] ?? "") ?? 0
+#else
+let sansQuoi = 0
+#endif
+extension View { @ViewBuilder func sauf<V: View>(_ n: Int, _ f: (Self) -> V) -> some View { if sansQuoi == n { self } else { f(self) } } }
 /// Le bouton de toute l'interface : gris très léger au survol, un peu plus au clic ; actif, l'icône prend la couleur du thème.
 private struct Touche: ButtonStyle {
     var active = false, serre = true
@@ -309,10 +316,9 @@ private struct Touche: ButtonStyle {
                 .padding(.horizontal, serre ? 0 : 8)
                 .frame(minWidth: doigt(28), minHeight: doigt(28))
                 .background(Color.primary.opacity(!actif ? 0 : c.isPressed ? 0.12 : active ? 0.07 : dessus ? 0.05 : 0), in: .rect(cornerRadius: 8, style: .continuous))
-                .contentShape(.rect(cornerRadius: 8))
-                .onHover { dessus = $0 }
-                .animation(.easeOut(duration: c.isPressed ? 0 : 0.16), value: c.isPressed)
-                .animation(.easeOut(duration: 0.12), value: dessus)
+                .sauf(3) { $0.contentShape(.rect(cornerRadius: 8)) }
+                .sauf(2) { $0.onHover { dessus = $0 } }
+                .sauf(10) { $0.animation(.easeOut(duration: c.isPressed ? 0 : 0.16), value: c.isPressed).animation(.easeOut(duration: 0.12), value: dessus) }
         }
     }
 }
@@ -711,8 +717,8 @@ private struct Rangee: View {
                 .padding(.horizontal, 14).frame(height: doigt(40)).accessibilityIdentifier("outil")
             }
             .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
-            .id(vie.onglet).transition(.opacity)
-            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.975), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
+            .sauf(4) { $0.id(vie.onglet).transition(.opacity)
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.975), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing)) }
             if vie.onglet == "Accueil" && vie.texte && vie.accueil.contains("StyleApply") { BoutonStyles(vie: vie) }
             if vie.onglet == "Accueil" { Suite(vie: vie).padding(.trailing, 12) }
         }
@@ -729,7 +735,7 @@ private struct Accueil1: View {
         "NumberFormatCurrency": "eurosign", "NumberFormatPercent": "percent", "NumberFormatDecimal": "number", "NumberFormatDate": "calendar", "FormatPaintbrush": "paintbrush", "SearchDialog": "magnifyingglass", "InsertTable": "tablecells", "InsertGraphic": "photo", "HyperlinkDialog": "link", "InsertAnnotation": "text.bubble",
         "InsertObjectChart": "chart.bar", "Save": "square.and.arrow.down", "Undo": "arrow.uturn.backward", "Redo": "arrow.uturn.forward", "Print": "printer", "Cut": "scissors", "Copy": "doc.on.doc", "Paste": "doc.on.clipboard", "InsertPage": "plus.rectangle.on.rectangle", "Presentation": "play", "Text": "character.textbox", "DrawText": "character.textbox", "FillShadow": "square.filled.on.square"]
     var body: some View {
-        let l = vie.boutons.filter { vie.accueil.contains($0["cmd"] as? String ?? "") }
+        let l = vie.boutons.filter { vie.accueil.contains($0["cmd"] as? String ?? "") && (sansQuoi != 7 || ["Bold", "Italic", "Underline"].contains($0["cmd"] as? String ?? "")) }
         let groupes = l.reduce(into: [(String, [[String: Any]])]()) { r, b in let g = b["groupe"] as? String ?? ""; if r.last?.0 == g { r[r.count - 1].1.append(b) } else { r.append((g, [b])) } }.sorted { rang($0.0) < rang($1.0) }
         ForEach(Array(groupes.enumerated()), id: \.offset) { i, g in
             if i > 0 { Trait1() }
@@ -770,7 +776,7 @@ private struct Accueil1: View {
     private func teinte(_ c: String, _ nom: String) -> some View { Bouton(vie: vie, o: Outil("!\(c)|\(c == "XLineColor" || c == "FrameLineColor" ? "pencil.line" : c == "CharBackColor" ? "highlighter" : "paintbrush.pointed")|\(nom)"), ecrit: false) }
     private func bouton(_ c: String, _ menu: String, _ nom: String) -> some View {
         Button { vie.fais(menu) } label: { Picto(vie: vie, symbole: Self.symboles[c] ?? "", cmd: c) }
-            .buttonStyle(Touche(active: vie.coche(c))).disabled(!vie.dispo(c)).help(nom).accessibilityLabel(nom)
+            .buttonStyle(Touche(active: vie.coche(c))).disabled(!vie.dispo(c)).sauf(1) { $0.help(nom) }.accessibilityLabel(nom)
     }
 }
 private extension [String: Any] { var nomCommande: String { self["cmd"] as? String ?? "" } }
