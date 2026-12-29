@@ -208,7 +208,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         let d = vise, n = !calc && !objet.isNull && !proche && objet.contains(d) && !curseurVisible ? 2 : Int32(dernier.2) // toucher un cadre déjà choisi : on y écrit
         touchee(); if clavier { becomeFirstResponder() }
         let m: Int32 = g.modifierFlags.contains(.shift) ? 0x1000 : g.modifierFlags.contains(.command) ? 0x2000 : 0
-        if !objet.isNull, objet.contains(d), m == 0, feuille?.cadreChoisi == true { feuille?.ouvreCadre(); return } // une diapo : le second toucher ouvre le texte
+        if m == 0, let f = feuille, f.module?.hasSuffix("PresentationDocument") == true, !f.dansCadre, dernier.2 > 1 || !objet.isNull && objet.contains(d) && f.cadreChoisi { f.ouvreCadre(); return } // une diapo : le second toucher ouvre le texte
         feuille?.souris(0, a: d, fois: n, bouton: 1, touches: m); feuille?.souris(1, a: d, fois: n, bouton: 1, touches: m)
         if n > 1 { fini() }
     }

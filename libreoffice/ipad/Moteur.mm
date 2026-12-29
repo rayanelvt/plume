@@ -178,7 +178,7 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
     usleep(60000);
 }
 - (void)ouvreCadre {
-    [self fais:^(LibreOfficeKitDocument *d) { if (self.cadreChoisi) [self entre:d]; }];
+    [self fais:^(LibreOfficeKitDocument *d) { for (int i = 0; i < 40 && !self.cadreChoisi && !self.dansCadre; i++) usleep(10000); if (self.cadreChoisi) [self entre:d]; }];
     [self bientot];
 }
 - (NSArray<NSString *> *)textes {

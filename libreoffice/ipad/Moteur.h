@@ -55,7 +55,9 @@ NS_SWIFT_NAME(Feuille) @interface Fenetre : NSObject <Doc>
 - (void)ecris:(NSString *)t fini:(BOOL)f dans:(unsigned)fenetre NS_SWIFT_NAME(ecris(_:fini:dans:));
 /// Dans une diapo : un cadre qui accepte du texte est choisi, mais on n'écrit pas encore dedans.
 @property (readonly) BOOL cadreChoisi;
-/// Ouvre le texte du cadre choisi.
+/// Le curseur est dans le texte d'un cadre de la diapo.
+@property (readonly) BOOL dansCadre;
+/// Ouvre le texte du cadre choisi, dès qu'il l'est.
 - (void)ouvreCadre;
 /// Ce que contient chaque cadre de la diapo affichée.
 @property (readonly) NSArray<NSString *> *textes;
