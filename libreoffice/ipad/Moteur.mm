@@ -164,15 +164,24 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
         uno::Reference<text::XText> t; l->getByIndex(0) >>= t; return t.is();
     } catch (const uno::Exception &) { return NO; }
 }
-- (void)ecris:(NSString *)tout fini:(BOOL)f dans:(unsigned)w {
+/// Sur le fil du moteur. « Text » se sert du cadre choisi ; le double clic, lui, cherche une souris que l'iPad n'a pas.
+- (void)entre:(LibreOfficeKitDocument *)d {
+    for (int n = 0; n < 2 && self.cadreChoisi; n++) {
+        d->pClass->postUnoCommand(d, ".uno:Text", nullptr, false);
+        for (int i = 0; i < 50 && self.cadreChoisi; i++) usleep(10000);
+    }
+    usleep(60000);
+}
+- (void)ouvreCadre {
+    [self fais:^(LibreOfficeKitDocument *d) { usleep(120000); if (self.cadreChoisi) [self entre:d]; }];
+    [self bientot];
+}
+- (void)ecris:(NSString *)t fini:(BOOL)f dans:(unsigned)w {
     [self fais:^(LibreOfficeKitDocument *d) {
-        NSString *t = tout;
-        // Un cadre choisi : la première lettre l'ouvre, comme au clavier d'un ordinateur ; la suite attend qu'il soit prêt.
+        // Un cadre est choisi : taper l'ouvre d'abord.
         if (!w && self.cadreChoisi) {
             if (!f || !t.length) return; // un accent en cours de composition : on attend la lettre finie
-            for (int g : {LOK_KEYEVENT_KEYINPUT, LOK_KEYEVENT_KEYUP}) d->pClass->postKeyEvent(d, g, [t characterAtIndex:0], 0);
-            for (int i = 0; i < 80 && self.cadreChoisi; i++) usleep(10000);
-            t = [t substringFromIndex:1]; if (!t.length) { [self bientot]; return; }
+            [self entre:d];
         }
         d->pClass->postWindowExtTextInputEvent(d, w, LOK_EXT_TEXTINPUT, t.UTF8String);
         if (f) d->pClass->postWindowExtTextInputEvent(d, w, LOK_EXT_TEXTINPUT_END, t.UTF8String);

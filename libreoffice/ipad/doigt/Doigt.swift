@@ -120,8 +120,8 @@ final class Doigt: XCTestCase {
         let titre = app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.32))
         func lu(_ t: String, _ n: String) { dors(1.5); demande("cmd SelectAll"); let r = demande("choix"); juge(r.contains(t), n); if !r.contains(t) { dit("   lu : " + r.suffix(200)) }; photo(n); demande("touche 1281"); demande("touche 1281"); dors(0.5) }
         titre.doubleTap(); dors(1.5); app.typeText("Mon exposé"); lu("Mon exposé", "le titre de la diapo se tape")
-        demande("cmd InsertPage"); dors(2); titre.tap(); dors(1.5); app.typeText("Été 1789"); lu("Été 1789", "un cadre touché une fois se remplit en tapant")
-        demande("cmd InsertPage"); dors(2); titre.tap(); dors(2); titre.tap(); dors(1.5); app.typeText("Trois ordres"); lu("Trois ordres", "toucher un cadre déjà choisi ouvre son texte")
+        demande("cmd InsertPage"); dors(2); titre.tap(); dors(1.5); photo("touche une fois"); dit("   après un toucher : " + demande("situation").suffix(300)); app.typeText("Été 1789"); lu("Été 1789", "un cadre touché une fois se remplit en tapant")
+        demande("cmd InsertPage"); dors(2); titre.tap(); dors(2); titre.tap(); dors(1.5); photo("touche deux fois"); app.typeText("Trois ordres"); lu("Trois ordres", "toucher un cadre déjà choisi ouvre son texte")
     }
     /// Un vrai cours, tapé au clavier de l'iPad, puis fermé et rouvert.
     func testCours() {
