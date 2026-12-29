@@ -9,23 +9,31 @@ xcrun simctl install $D "$A" || exit 1; C=$(xcrun simctl get_app_container $D ap
 cherche() { # le moteur n'a pas démarré : on le relance sous le débogueur pour voir où il renonce
   echo "== recherche"; tail -c 4000 "$J"
   cat > /tmp/ordres <<'L'
-settings set target.process.stop-on-exec false
-breakpoint set -n "desktop::Desktop::HandleBootstrapErrors" -n "desktop::Desktop::SetBootstrapError" -n "desktop::Desktop::DeInit" -n "exit" -n "_exit" -n "abort"
-breakpoint command add 1
+settings set stop-line-count-before 0
+breakpoint set -s PlumeApp -n lo_startmain
+continue
+thread list
+breakpoint set -s PlumeApp -M HandleBootstrapErrors -M SetBootstrapError -M SetBootstrapStatus
+breakpoint command add 2
 register read x0 x1 x2
-memory read -c 200 $x2
 bt 25
 continue
 DONE
 breakpoint set -n __cxa_throw
-breakpoint command add 2
-bt 16
+breakpoint command add 3
+bt 14
+continue
+DONE
+breakpoint set -s PlumeApp -n DeInitVCL -M SetReady
+breakpoint command add 4
+register read x0
+bt 25
 continue
 DONE
 continue
 L
   SIMCTL_CHILD_PLUME_ESSAI="attends 1;; ouvre private:factory/swriter" xcrun simctl launch --terminate-running-process --wait-for-debugger $D app.plume.ipad; sleep 2
-  xcrun lldb -b -p $(pgrep -x PlumeApp | head -1) -s /tmp/ordres > /tmp/lldb.txt 2>&1 & l=$!; sleep 150; kill $l 2>/dev/null
+  xcrun lldb -b -p $(pgrep -x PlumeApp | head -1) -s /tmp/ordres > /tmp/lldb.txt 2>&1 & l=$!; sleep 110; kill $l 2>/dev/null
   grep -v "^ *$" /tmp/lldb.txt | cut -c1-260 | head -900; tail -40 /tmp/lldb.txt | cut -c1-260; exit 1
 }
 joue() { # joue nom "gestes"
@@ -42,7 +50,10 @@ joue() { # joue nom "gestes"
 }
 if [ "$1" = vide ]; then
   joue vide "attends 2;; photo accueil;; palette;; photo themes;; palette;; ouvre private:factory/swriter;; photo texte;; onglet Insertion;; photo insertion;; volet;; onglet Accueil;; photo volet;; volet;; theme lavande;; photo lavande;; ferme;; ouvre private:factory/scalc;; photo tableur;; ferme;; theme clair;; ouvre private:factory/simpress;; photo diapos;; tourne large;; photo large_diapos;; ferme;; photo large_accueil;; ouvre private:factory/swriter;; photo large_texte;; volet;; photo large_volet" 3000
-else . ipad/essai_moteur.sh; fi 2>&1 | tee /tmp/bilan.txt
+else
+  # « [cherche] » dans le message : seulement la recherche, sans les essais.
+  J=/dev/null; if git log -1 --format=%B | grep -q "\[cherche\]"; then cherche; fi
+  . ipad/essai_moteur.sh; fi 2>&1 | tee /tmp/bilan.txt
 xcrun simctl shutdown $D; xcrun simctl delete $D
 # Pas de fichier à installer si un seul essai a raté.
 ! grep -aq "^ÉCHEC\|^BLOCAGE\|^PLANTAGE" /tmp/bilan.txt
