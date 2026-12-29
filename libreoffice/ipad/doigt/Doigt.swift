@@ -56,6 +56,15 @@ final class Doigt: XCTestCase {
             a.press(forDuration: 0.02, thenDragTo: z); dors(0.4)
         }
     }
+    /// La liste d'Apple a des centaines de lignes : la relire bloque le robot plus de dix secondes. On écoute l'app.
+    func police(_ ou: String) -> Bool {
+        let b = bouton("Police"); guard b.waitForExistence(timeout: 4) else { juge(false, "\(ou), Police introuvable"); return false }
+        let avant = journal().count, t = Date(); touche(b); var la = false
+        while Date().timeIntervalSince(t) < 10 { if journal().dropFirst(avant).contains("fenetre là") { la = true; break }; dors(0.1) }
+        juge(la, "\(ou), « Police » s'ouvre"); dit("   en \(String(format: "%.1f", Date().timeIntervalSince(t))) s"); dors(1.2); photo(ou + " Police"); return la
+    }
+    /// Referme sans rien relire.
+    func fermePolice() { app.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.4)).tap(); dors(1.5) }
     @discardableResult func ouvre(_ nom: String, _ ou: String) -> Bool {
         let b = bouton(nom); guard b.waitForExistence(timeout: 4) else { juge(false, "\(ou), \(nom) introuvable"); return false }
         approche(b); touche(b)
@@ -77,7 +86,7 @@ final class Doigt: XCTestCase {
         choisis("Interligne", "Accueil", "2", "interligne = 2;")
         for b in ["Styles", "Plus d'outils", "Bordures", "Tableau"] { ouvre(b, "Accueil"); ferme() }
         // La police et la couleur : les écrans d'Apple
-        if ouvre("Police", "Accueil") { let c = app.staticTexts["Georgia"].firstMatch; if c.waitForExistence(timeout: 6) { touche(c) } else { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: bouton("Police").exists ? bouton("Police").frame.midX : 90, dy: 420)).tap() }; dors(1.2); let r = demande("lis CharFontName"); juge(!r.contains("Liberation"), "la police choisie s'applique"); dit("   " + r.suffix(200)); ferme(); photo("police mise") }
+        if police("Accueil") { let avant = demande("lis CharFontName"); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 90, dy: 420)).tap(); dors(2.5); let r = demande("lis CharFontName"), v = { (t: String) in t.components(separatedBy: "\"valeur\": ").last?.prefix(24) ?? "" }; juge(v(avant) != v(r), "la police choisie s'applique"); dit("   " + r.suffix(160)); photo("police mise") }
         if ouvre("Couleur du texte", "Accueil") { let g = app.buttons["Curseurs"].firstMatch, t = Date(), vu = g.waitForExistence(timeout: 15); juge(vu, "le nuancier est rempli dès la première ouverture"); photo("nuancier"); let large = app.popovers.firstMatch.frame.width; juge(large < 480, "le nuancier garde sa taille (\(Int(large)) points)"); dit("   rempli après \(Int(Date().timeIntervalSince(t) * 1000)) ms"); let b = bouton("Couleur du texte").frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: max(150, b.midX), dy: b.maxY + 330)).tap(); dors(1.2); let r = demande("lis Color"); dit("   " + r.suffix(200)); photo("couleur choisie"); ferme(); photo("couleur mise") }
         if ouvre("Surligneur", "Accueil") { let b = bouton("Rose"); if b.waitForExistence(timeout: 3) { touche(b) }; dors(1); ferme(); photo("surligne"); dit("   " + demande("lis CharBackColor").suffix(200)) }
         for s in ["Titre 2", "Bloc de citation", "Titre principal"] { let b = bouton("Style " + s); if b.waitForExistence(timeout: 4) { approche(b); touche(b); dors(1.2); let r = demande("lis StyleApply"); juge(r.contains(s), "la puce « \(s) » change le style"); dit("   " + r.suffix(160)) } else { juge(false, "puce « \(s) » introuvable") } }
@@ -243,6 +252,7 @@ final class Doigt: XCTestCase {
                 let b = app.buttons.matching(NSPredicate(format: "identifier == 'outil' AND label == %@", nom)).firstMatch
                 guard b.exists else { continue }
                 if !b.isEnabled { dit("   \(o), « \(nom) » : grisé"); continue }
+                if nom == "Police" { if police(o) { fermePolice() }; continue }
                 approche(b); let depart = Date(); touche(b); _ = attends(2.2)
                 if !ouvert, doivent.contains(nom), o != "Outils", attends(12) { dit("   \(o), « \(nom) » : ouvert après \(Int(Date().timeIntervalSince(depart))) s") }
                 if app.state != .runningForeground { juge(false, "\(o), « \(nom) » : PLANTAGE"); guard lance(doc, repere) else { return }; onglet(o); continue }
@@ -287,11 +297,22 @@ final class Doigt: XCTestCase {
                 for l in String(journal().dropFirst(avant)).components(separatedBy: "\n").suffix(14) { dit("      " + l.suffix(150)) }; if !bien { photo("perdu " + nom) }
             }
             for i in 0..<8 {
-                for nom in ["Police", "Taille", "Interligne", "Tableau", "Bordures", "Surligneur"] { let b = bouton(nom); guard b.waitForExistence(timeout: 4) else { continue }; let a = journal().count, t = Date(); touche(b); var vu = false; while Date().timeIntervalSince(t) < 10 { if ouvert { vu = true; break }; dors(0.1) }; note("\(nom) \(i)", a, vu, t); dors(0.4); ferme() }
+                if police("Accueil \(i)") { fermePolice() }
+                for nom in ["Taille", "Interligne", "Tableau", "Bordures", "Surligneur"] { let b = bouton(nom); guard b.waitForExistence(timeout: 4) else { continue }; let a = journal().count, t = Date(); touche(b); var vu = false; while Date().timeIntervalSince(t) < 10 { if ouvert { vu = true; break }; dors(0.1) }; note("\(nom) \(i)", a, vu, t); dors(0.4); ferme() }
                 demande("cmd OutlineBullet"); let b = bouton(i % 2 == 0 ? "Puce Tiret" : "Puce Coche"); if b.waitForExistence(timeout: 6) { dors(0.5); let a = journal().count, t = Date(); touche(b); var parti = false; while Date().timeIntervalSince(t) < 10 { if !ouvert { parti = true; break }; dors(0.1) }; note("puce \(i)", a, parti, t) }; ferme()
             }
             app.terminate()
         }
         juge(perdus == 0, "aucun toucher perdu (\(perdus) sur \(total))")
+    }
+    /// Dès l'ouverture d'un document, le premier geste compte.
+    func testDepart() {
+        var rates = 0
+        for i in 0..<8 {
+            guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
+            demande("temoin"); let avant = journal().count; demande("cmd OutlineBullet"); let b = bouton("Puce Tiret"); guard b.waitForExistence(timeout: 8) else { juge(false, "les puces ne s'ouvrent pas"); continue }
+            dors(0.5); touche(b); dors(1.5); let la = ouvert; if la { rates += 1; dit("   RATÉ au départ \(i)"); for l in journal().dropFirst(avant).components(separatedBy: "\n").suffix(14) { dit("      " + l.suffix(150)) }; photo("rate \(i)") }; app.terminate()
+        }
+        juge(rates == 0, "le premier geste agit toujours (\(rates) ratés sur 8)")
     }
 }
