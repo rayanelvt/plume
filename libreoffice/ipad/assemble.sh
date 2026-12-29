@@ -58,6 +58,9 @@ P
   xcrun --sdk $sdk clang++ -c -std=c++20 -target $triple -isysroot "$S" -O2 -DNDEBUG -DLIBO_INTERNAL_ONLY "${c[@]}" -I"$P" -o "$W/o/sofficemain.o" "$P/sofficemain.cxx" || rate=1
   # Les images à fond transparent : LibreOffice garde leur transparence, mais son dessin pour iPad l'oublie (fond noir).
   rm -rf "$W/vcl"; git clone -q --depth 1 --filter=blob:none --sparse --branch libreoffice-26.8.4.1-macfix1 https://github.com/LibreOffice/core.git "$W/vcl"; (cd "$W/vcl"; git sparse-checkout set vcl/inc vcl/quartz)
+  mkdir -p "$W/hb"; curl -sSfL --retry 4 -o "$W/hb/hb.tar.xz" https://github.com/harfbuzz/harfbuzz/releases/download/14.2.1/harfbuzz-14.2.1.tar.xz
+  echo "a54a5d8e9380a41fbb762ce367bcbf7704792dfca0d93f1bbca86c5a57902e0e  $W/hb/hb.tar.xz" | shasum -a 256 -c - && tar xJf "$W/hb/hb.tar.xz" -C "$W/hb" --strip-components 1
+  B=$(brew --prefix boost); [ -d "$B/include/boost" ] || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q boost > /dev/null
   python3 - "$W/vcl/vcl" <<'P'
 import sys
 def change(f,a,b):
@@ -65,7 +68,7 @@ def change(f,a,b):
 change("quartz/salbmp.cxx","        // no conversion needed for truecolor\n","        // no conversion needed for truecolor\n        aCGBmpInfo = kCGImageAlphaPremultipliedFirst;\n")
 change("inc/quartz/salgdi.h","class AquaSalFrame;\nclass XorEmulation;","class AquaSalFrame;\nclass SalVirtualDevice;\nclass XorEmulation;")
 P
-  xcrun --sdk $sdk clang++ -x objective-c++ -c -std=c++20 -target $triple -isysroot "$S" -O2 -DNDEBUG -DLIBO_INTERNAL_ONLY -DVCL_DLLIMPLEMENTATION "${c[@]}" -I"$W/vcl/vcl/inc" -o "$W/o/salbmp.o" "$W/vcl/vcl/quartz/salbmp.cxx" || rate=1
+  xcrun --sdk $sdk clang++ -x objective-c++ -c -std=c++20 -target $triple -isysroot "$S" -O2 -DNDEBUG -DLIBO_INTERNAL_ONLY -DVCL_DLLIMPLEMENTATION "${c[@]}" -I"$W/vcl/vcl/inc" -I"$W/hb/src" -I"$B/include" -o "$W/o/salbmp.o" "$W/vcl/vcl/quartz/salbmp.cxx" || rate=1
   # Ces pièces passent avant les bibliothèques : l'éditeur de liens n'y prend alors plus les anciennes.
 else xcrun --sdk $sdk clang++ -c -std=c++20 "${f[@]}" -o "$W/o/Moteur.o" ipad/MoteurVide.mm || rate=1; fi
 sources=(mac/Couleurs.swift mac/Vues.swift mac/Ruban.swift ipad/Compat.swift ipad/Saisie.swift ipad/Page.swift ipad/Seance.swift ipad/App.swift ipad/Essai.swift)
