@@ -9,6 +9,9 @@ import SwiftUI
 @objc(PlumeRuban) @MainActor final class PlumeRuban: NSObject {
     private let vie: Vie
     @objc(initWithDoc:) init(doc: Doc) { vie = Vie(doc); super.init() }
+    #if !os(macOS)
+    static var absents: Set<String> { Vie.absents }
+    #endif
     @objc(connait:) static func connait(_ module: String) -> Bool { Vie.plan(module) != nil }
     #if os(macOS)
     @objc func onglets() -> NSView { vue(Onglets(vie: vie), fixe: true) }
@@ -130,9 +133,11 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
 
     #if !os(macOS)
     /// Ce qui n'a pas de sens sur un iPad (fenêtres, scanner, macros, bases de données, vieux panneaux) : pas de bouton qui ne ferait rien.
-    private static let absents = Set("NewWindow CloseWin PrinterSetup PrintPreview SendViaBluetooth OpenRemote SaveAsRemote SaveAll SaveAsTemplate OpenTemplate VersionDialog Reload NewGlobalDoc NewHtmlDoc WebHtml SendOutlineToStarImpress SendOutlineToClipboard CreateAbstract SendAbstractToStarImpress Gallery ViewDataSourceBrowser MailMergeWizard AddressBookSource BibliographyComponent RunMacro MacroRecorder MacroManager BasicIDEAppear ScriptOrganizer MacroOrganizer?TabId:short=1 MacroSignature TwainSelect TwainTransfer MoreDictionaries ExtensionManager OptionsTreeDialog ConfigureDialog OpenXMLFilterSettings DevelopmentToolsDockingWindow ToolProtectionDocument Ruler ShowRuler VRuler HScroll VScroll ScrollBar StatusBarVisible InputLineVisible FullScreen Sidebar CommandPopup HelplinesMove ViewSidebarStyles CheckIn CheckOut CancelCheckOut Remote PresentationMinimizer LeftPaneImpress BottomPaneImpress ShadowCursor ExternalEdit ShareDocument AVMediaPlayer InsertAVMedia EditDoc OpenReadOnly UseWizards SwitchControlDesignMode Signature SignPDF AccessibilityCheckOnline SplitWindow BookView SinglePagePerRow MultiplePagesPerRow DraftView BrowseView PrintLayout ZoomPrevious ZoomNext ZoomPanning ZoomObjects ZoomPage ZoomPageWidth".split(separator: " ").map(String.init))
+    static let absents = Set("EditGlossary Hyphenate AutoSaveDoc SaveBackground CustomAnimation AnimationObjects NewWindow CloseWin PrinterSetup PrintPreview SendViaBluetooth OpenRemote SaveAsRemote SaveAll SaveAsTemplate OpenTemplate VersionDialog Reload NewGlobalDoc NewHtmlDoc WebHtml SendOutlineToStarImpress SendOutlineToClipboard CreateAbstract SendAbstractToStarImpress Gallery ViewDataSourceBrowser MailMergeWizard AddressBookSource BibliographyComponent RunMacro MacroRecorder MacroManager BasicIDEAppear ScriptOrganizer MacroOrganizer?TabId:short=1 MacroSignature TwainSelect TwainTransfer MoreDictionaries ExtensionManager OptionsTreeDialog ConfigureDialog OpenXMLFilterSettings DevelopmentToolsDockingWindow ToolProtectionDocument Ruler ShowRuler VRuler HScroll VScroll ScrollBar StatusBarVisible InputLineVisible FullScreen Sidebar CommandPopup HelplinesMove ViewSidebarStyles CheckIn CheckOut CancelCheckOut Remote PresentationMinimizer LeftPaneImpress BottomPaneImpress ShadowCursor ExternalEdit ShareDocument AVMediaPlayer InsertAVMedia EditDoc OpenReadOnly UseWizards SwitchControlDesignMode Signature SignPDF AccessibilityCheckOnline SplitWindow BookView SinglePagePerRow MultiplePagesPerRow DraftView BrowseView PrintLayout ZoomPrevious ZoomNext ZoomPanning ZoomObjects ZoomPage ZoomPageWidth".split(separator: " ").map(String.init))
     private static func trie(_ l: [[Outil]]) -> [[Outil]] {
         l.map { g in g.compactMap { o in
+            if o.id == "SlideChangeWindow" { return Outil("@transition") }
+            if o.id == "SelectBackground" { return Outil("@fond") }
             guard o.genre == .menu else { return absents.contains(o.id) ? nil : o }
             var r: [String] = [] // un trait ou un sous-menu resté vide s'en va aussi
             for c in o.sous where !absents.contains(c) {
@@ -358,11 +363,12 @@ private struct Special: View {
     var ecrit = true
     @State private var a = Attache()
     @State private var ouvert = false
-    private static let modele: [String: (String, String)] = ["@tableau": ("Tableau", "tablecells"), "@bordures": ("Bordures", "square.split.2x2"), "@formes": ("Forme", "square.on.circle"), "@marges": ("Marges", "rectangle.inset.filled"), "@orientation": ("Orientation", "rectangle.portrait.rotate"),
+    @State private var teinte = false
+    private static let modele: [String: (String, String)] = ["@tableau": ("Tableau", "tablecells"), "@bordures": ("Bordures", "square.split.2x2"), "@transition": ("Transition", "rectangle.2.swap"), "@fond": ("Fond", "paintbrush.pointed"), "@formes": ("Forme", "square.on.circle"), "@marges": ("Marges", "rectangle.inset.filled"), "@orientation": ("Orientation", "rectangle.portrait.rotate"),
         "@format": ("Format", "doc"), "@colonnes": ("Colonnes", "text.alignleft"), "@entete": ("En-tête, pied", "rectangle.topthird.inset.filled"), "@disposition": ("Disposition", "rectangle.split.2x2"), "@diagramme": ("Diagramme", "chart.bar"), "@theme": ("Thème", "swatchpalette"), "@genre": ("Type", "chart.bar.xaxis"), "@donnees": ("Données", "tablecells"), "@teintes": ("Couleurs", "swatchpalette"), "@zoom": ("Zoom", "magnifyingglass")]
     var body: some View {
         let (nom, s) = Self.modele[quoi] ?? (quoi, "")
-        Button { if ["@tableau", "@formes", "@diagramme", "@theme", "@genre", "@donnees", "@teintes", "@bordures"].contains(quoi) { ouvert.toggle() } else { menu().montre(sous: a.vue ?? NSView()) } } label: {
+        Button { if ["@tableau", "@formes", "@diagramme", "@theme", "@genre", "@donnees", "@teintes", "@bordures"].contains(quoi) { ouvert.toggle() } else if quoi == "@fond" { teinte.toggle() } else { menu().montre(sous: a.vue ?? NSView()) } } label: {
             HStack(spacing: 5) {
                 Picto(vie: vie, symbole: s, cmd: quoi)
                 if ecrit { Text(quoi == "@zoom" ? "\(Int(vie.nombre("ZoomValue") ?? 100)) %" : nom).font(.system(size: pt(12))).fixedSize() }
@@ -370,6 +376,7 @@ private struct Special: View {
             }
         }
         .buttonStyle(Touche(serre: !ecrit)).background(Ancre(a: a)).help(nom).accessibilityLabel(nom)
+        .couleurs($teinte, "Fond de la diapositive", nil, sans: "Aucun") { vie.doc?.diapo(["fond": $0], toutes: false) }
         .bulle($ouvert) {
             if quoi == "@tableau" { Quadrille { c, l in ouvert = false; vie.fais("InsertTable", ["Columns:long": c, "Rows:long": l]) } }
             else if quoi == "@bordures" { Bordures(vie: vie) }
@@ -392,6 +399,12 @@ private struct Special: View {
         func p(_ k: String) -> Double { vie.nombre("page." + k) ?? 0 }
         func egal(_ a: Double, _ b: Double) -> Bool { abs(a - b) < 20 }
         switch quoi {
+        case "@transition":
+            let t = vie.doc?.transition().map(\.intValue) ?? [0, 0]
+            for (n, k) in [("Aucune", [0, 0]), ("Fondu", [37, 0]), ("Pousser", [35, 10]), ("Glisser", [36, 10]), ("Volet", [1, 1]), ("Dissoudre", [40, 0]), ("Cercle", [17, 27]), ("Horloge", [22, 33]), ("Damier", [39, 14]), ("Bandes", [38, 13])] {
+                m.ajoute(n, coche: t[0] == k[0]) { [vie] in vie.doc?.diapo(["transition": k], toutes: false) }
+            }
+            m.addItem(.separator()); m.ajoute("La même pour toutes les diapositives") { [vie] in vie.doc?.diapo(["transition": t], toutes: true) }
         case "@marges":
             for (n, h, l) in [("Normales, 2,5 cm", 2500, 2500), ("Étroites, 1,3 cm", 1270, 1270), ("Moyennes, 2,5 et 1,9 cm", 2500, 1900), ("Larges, 2,5 et 5 cm", 2500, 5000)] {
                 m.ajoute(n, coche: egal(p("TopMargin"), Double(h)) && egal(p("LeftMargin"), Double(l))) { [vie] in vie.pose(["TopMargin:long": h, "BottomMargin:long": h, "LeftMargin:long": l, "RightMargin:long": l], sur: "page") }
@@ -470,7 +483,7 @@ private struct Quadrille: View {
 private struct Bordures: View {
     @ObservedObject var vie: Vie
     @AppStorage("plume.bord.trait") private var trait = 0
-    @AppStorage("plume.bord.epaisseur") private var epaisseur = 0.75
+    @AppStorage("plume.bord.epaisseur") private var epaisseur = 0.5
     @AppStorage("plume.bord.couleur") private var couleur = 0
     @State private var encre = false
     private static let choix: [(String, String, String)] = [("tout", "square.split.2x2", "Toutes"), ("contour", "square", "Contour"), ("interieur", "plus", "Intérieur"), ("aucune", "square.dashed", "Aucune"),
@@ -486,7 +499,7 @@ private struct Bordures: View {
                 }
             }
             Picker("Trait", selection: $trait) { Text("Plein").tag(0); Text("Points").tag(1); Text("Tirets").tag(2); Text("Double").tag(3) }.pickerStyle(.segmented).labelsHidden()
-            Pas("Épaisseur", epaisseur, 0.25, 0.25...6, "pt") { epaisseur = $0 }
+            Pas("Épaisseur", epaisseur, 0.5, 0.5...6, "pt") { epaisseur = $0 }
             HStack {
                 Text("Couleur").font(.system(size: pt(12))); Spacer()
                 Button { encre.toggle() } label: { RoundedRectangle(cornerRadius: 6).fill(couleurDe(couleur)).overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.primary.opacity(0.15))).frame(width: 44, height: doigt(20)).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("Couleur des bordures")
@@ -498,6 +511,11 @@ private struct Bordures: View {
     }
 }
 /// Toutes les formes, rangées par famille.
+#if os(macOS)
+private let pose = "Choisissez, puis tracez sur la page."
+#else
+private let pose = "La forme se pose sur la page ; tirez-la pour la placer."
+#endif
 private struct Formes: View {
     let vie: Vie
     let choisis: (String) -> Void
@@ -518,7 +536,7 @@ private struct Formes: View {
                 }
             }
             .frame(height: 330).scrollIndicators(.never)
-            Text("Choisissez, puis tracez sur la page.").font(.system(size: pt(11))).foregroundStyle(.secondary)
+            Text(pose).font(.system(size: pt(11))).foregroundStyle(.secondary)
         }
         .padding(16).frame(width: pt(322))
     }

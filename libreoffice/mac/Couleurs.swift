@@ -104,6 +104,18 @@ struct Grille: View {
     }
 }
 
+#if !os(macOS)
+/// N'importe quelle couleur, avec le sélecteur de l'iPad.
+struct Libre: View {
+    let depart: Int
+    let choisis: (Int) -> Void
+    @State private var ouvert = false
+    var body: some View {
+        Button { ouvert = true } label: { Label("Autre couleur…", systemImage: "paintpalette").font(.system(size: pt(12))).frame(height: 36).contentShape(.rect) }.buttonStyle(.plain).foregroundStyle(.tint)
+            .roue($ouvert, "Couleur", depart, "Annuler") { if $0 >= 0 { choisis($0) } }
+    }
+}
+#else
 /// N'importe quelle couleur : on glisse dans le carré, on écrit son code, ou on la prend à l'écran.
 struct Libre: View {
     let depart: Int
@@ -148,6 +160,7 @@ struct Libre: View {
         }
     }
 }
+#endif
 
 struct Nuancier: View {
     let titre: String

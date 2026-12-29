@@ -64,7 +64,7 @@ final class ListePolices: UIFontPickerViewController, Passagere, UIFontPickerVie
         let p = Seance.seule.page; clavier = p.isFirstResponder; if clavier { p.resignFirstResponder() } // sans quoi le clavier l'écrase
         ecran = v; v.modalPresentationStyle = .popover
         v.partie = { [weak self] in guard let self else { return }; ecran = nil; ferme(); if clavier, dessus()?.presentingViewController == nil { Seance.seule.page.becomeFirstResponder() } }
-        if let c = v.popoverPresentationController { c.delegate = self; c.sourceView = a; c.sourceRect = r ?? a?.bounds ?? .zero; c.permittedArrowDirections = [.up, .down] }
+        if let c = v.popoverPresentationController { c.delegate = self; c.sourceView = a; c.sourceRect = r ?? a?.bounds ?? .zero; c.permittedArrowDirections = [.up, .down]; c.backgroundColor = UIColor(Ambiance.seule.theme.fond) }
         presente(v)
     }
     func renvoie() { if let e = ecran { ecran = nil; e.presentingViewController?.dismiss(animated: true) } }
@@ -122,7 +122,7 @@ struct VueMenu: View {
                                 HStack(spacing: 11) {
                                     if coches { Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tint).opacity(x.state == .on ? 1 : 0).frame(width: 16) }
                                     if images { Group { if let i = x.image { Image(uiImage: i).renderingMode(.template) } }.frame(width: 24) }
-                                    Text(x.title).font(.system(size: 16)).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 8)
+                                    Text(x.title).font(.system(size: 16)).lineLimit(1); Spacer(minLength: 8)
                                     if x.submenu != nil { Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(.tertiary) }
                                 }
                                 .padding(.horizontal, 16).frame(height: 44).contentShape(.rect)
@@ -135,7 +135,12 @@ struct VueMenu: View {
             }
             .scrollBounceBehavior(.basedOnSize).frame(height: min(h, 500)).id(pile.count)
         }
-        .frame(width: 300).tint(ambiance.theme.accent)
+        .frame(width: large).tint(ambiance.theme.accent)
+    }
+    /// Assez large pour le plus long des titres : aucun n'est rapetissé.
+    private var large: CGFloat {
+        let l = (pile.last?.1 ?? racine).items, m = l.map { ($0.title as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 16)]).width + ($0.submenu == nil ? 0 : 22) }.max() ?? 0
+        return min(460, max(240, m + 44 + (l.contains { $0.state == .on } ? 27 : 0) + (l.contains { $0.image != nil } ? 35 : 0)))
     }
     private struct Ligne: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.background(.primary.opacity(c.isPressed ? 0.09 : 0)) } }
 }
@@ -202,6 +207,7 @@ struct FicheSymboles: View {
 }
 @MainActor enum Fiches {
     private static let garde = Garde()
+    static func couleur(_ titre: String, _ sans: String, _ f: @escaping (Int) -> Void) { garde.montre(RoueCouleur.nouvelle(titre, nil, sans, f), sous: nil) }
     static func lien(_ f: Feuille) { weak var ici: Bulle?; let b = Bulle(rootView: AnyView(FicheLien(feuille: f, ferme: { ici?.presentingViewController?.dismiss(animated: true) }, texte: f.selection("text/plain;charset=utf-8") ?? ""))); ici = b; b.sizingOptions = .preferredContentSize; garde.montre(b, sous: nil) }
     static func symboles(_ f: Feuille) { let b = Bulle(rootView: AnyView(FicheSymboles { f.ecris($0, fini: true, dans: 0) })); b.sizingOptions = .preferredContentSize; garde.montre(b, sous: nil) }
 }

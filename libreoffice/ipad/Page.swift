@@ -176,7 +176,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         if !cellule.isNull { q.addRoundedRect(in: ecran(cellule), cornerWidth: 2, cornerHeight: 2) }
         if !objet.isNull { let r = ecran(objet); q.addRect(r); for a in Self.coins(r) { q.addEllipse(in: CGRect(x: a.x - 4, y: a.y - 4, width: 8, height: 8)) } }
         cadre.path = q
-        curseur.isHidden = !curseurVisible || !isFirstResponder && !selection.isEmpty || calc && place.height < 1; let c = ecran(place); curseur.frame = CGRect(x: c.minX - 1, y: c.minY, width: 2, height: max(4, c.height)); endroit = fond.convert(curseur.frame, to: self)
+        curseur.isHidden = !curseurVisible || !isFirstResponder && !selection.isEmpty || place.height < 1; let c = ecran(place); curseur.frame = CGRect(x: c.minX - 1, y: c.minY, width: 2, height: max(4, c.height)); endroit = fond.convert(curseur.frame, to: self)
         CATransaction.commit()
         debut.isHidden = selection.isEmpty || calc; fin.isHidden = debut.isHidden
         if let a = selection.first, let b = selection.last { let x = ecran(a), y = ecran(b); if debut.gestureRecognizers?.first?.state != .changed { debut.center = CGPoint(x: x.minX, y: x.minY - 5) }; if fin.gestureRecognizers?.first?.state != .changed { fin.center = CGPoint(x: y.maxX, y: y.maxY + 5) } }
@@ -253,7 +253,9 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
 
 /// Une boîte de dialogue du moteur, dessinée par lui.
 final class VueDialogue: Saisie {
-    private var i: UIImage?
+    private var i: UIImage?, touche = Date.distantPast
+    /// Le clavier vient quand on touche une case où écrire, pas pour un bouton.
+    func ecrit(_ oui: Bool) { if oui { if Date().timeIntervalSince(touche) < 1.5 { becomeFirstResponder() } } else { resignFirstResponder() } }
     override init(frame: CGRect) { super.init(frame: frame); isOpaque = true; backgroundColor = .white; autocapitalizationType = .none }
     required init?(coder: NSCoder) { nil }
     var taille = CGSize.zero
@@ -269,7 +271,7 @@ final class VueDialogue: Saisie {
         }
     }
     private func lieu(_ t: Set<UITouch>) -> CGPoint { let p = t.first?.location(in: self) ?? .zero; return CGPoint(x: p.x * taille.width / max(1, bounds.width), y: p.y * taille.height / max(1, bounds.height)) }
-    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) { becomeFirstResponder(); feuille?.souris(0, dans: cible, a: lieu(t), fois: Int32(min(2, t.first?.tapCount ?? 1))) }
+    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent?) { touche = Date(); feuille?.souris(0, dans: cible, a: lieu(t), fois: Int32(min(2, t.first?.tapCount ?? 1))) }
     override func touchesMoved(_ t: Set<UITouch>, with e: UIEvent?) { feuille?.souris(2, dans: cible, a: lieu(t), fois: 1) }
     override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent?) { feuille?.souris(1, dans: cible, a: lieu(t), fois: 1); peins() }
     override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent?) { touchesEnded(t, with: e) }

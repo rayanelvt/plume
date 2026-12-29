@@ -35,7 +35,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', SEUL: '${{ matrix.seul }}' }
-    strategy: { fail-fast: false, matrix: { seul: [testTexte, testVisiteTexte, testVisiteTableur, testVisiteDiapos, testTourTexte, testTourTableur, testTourDiapos] } }
+    strategy: { fail-fast: false, matrix: { seul: [testTexte, testVisiteTexte, testVisiteTableur, testVisiteDiapos, testTourTexte, testTourObjets, testTourTableur, testTourDiapos] } }
     steps:
       - uses: actions/checkout@v4
       - name: Le moteur est-il prêt ?

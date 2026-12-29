@@ -2,7 +2,10 @@ import SwiftUI
 import UIKit
 import UniformTypeIdentifiers
 
-struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = "dialog", taille = CGSize.zero, lieu = CGPoint.zero, parent: UInt32 = 0, vue = true }
+struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = "dialog", taille = CGSize.zero, lieu = CGPoint.zero, parent: UInt32 = 0, vue = true
+    /// Une vraie fenêtre, avec son titre et sa croix ; le reste s'accroche à elle.
+    var haute: Bool { genre == "dialog" || genre == "child" && parent == 0 && !titre.isEmpty }
+}
 
 /// Le document ouvert, et tout ce qui l'entoure : fichiers, enregistrement, boîtes de dialogue.
 @MainActor final class Seance: NSObject, ObservableObject, Hote, EcranMoteur {
@@ -150,9 +153,11 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         switch c {
         case "Open", "OpenRemote", "OpenFromCalc", "OpenFromWriter": Partage.ouvre { [self] in ouvre($0.absoluteString, modele: false) }
         case "CloseDoc", "CloseWin", "Quit", "BackingWindow": ferme()
-        case "Save": modifie = true; enregistre()
+        case "Save": enregistre()
         case "SaveAs", "SaveACopy", "SaveAsRemote", "ExportTo", "SendMail": Partage.formats(self)
         case "ExportToPDF", "ExportDirectToPDF", "SendMailDocAsPDF": partage("pdf")
+        case "SendMailDocAsMS": partage(calc ? "xlsx" : diapos ? "pptx" : "docx")
+        case "SendMailDocAsOOo": partage(calc ? "ods" : diapos ? "odp" : "odt")
         case "Print", "PrintDefault", "PrintPreview": exporte("pdf") { u in let p = UIPrintInteractionController.shared; p.printingItem = u; p.present(animated: true) }
         case "Copy", "Cut": copier(c)
         case "Paste": coller()
@@ -171,6 +176,16 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         case "Sidebar", "DesignerDialog", "Navigator": ruban?.montreVolet("Texte")
         case "HyperlinkDialog", "EditHyperlink": if let f = feuille { Fiches.lien(f) }
         case "InsertMultiIndex" where texte: feuille?.sommaire()
+        // Les feuilles du tableur
+        case "Insert" where calc, "Add" where calc:
+            let noms = (0..<parties).map { feuille?.nomPartie(Int32($0)) ?? "" }; var n = parties + 1; while noms.contains("Feuille\(n)") { n += 1 }
+            feuille?.lance("Insert", avec: ["Name": "Feuille\(n)", "Index:long": c == "Add" ? parties + 1 : partie + 2])
+        case "RenameTable" where calc: let i = partie; Self.demande("Nom de la feuille", feuille?.nomPartie(Int32(i)) ?? "") { [self] t in if let t, !t.isEmpty { feuille?.lance("Name", avec: ["Name": t, "Index:long": i + 1]) } }
+        case "Remove" where calc:
+            if parties < 2 { Self.dis("Une seule feuille", "Un classeur garde toujours au moins une feuille."); break }
+            let i = partie, a = UIAlertController(title: "Supprimer « \(feuille?.nomPartie(Int32(i)) ?? "") » ?", message: nil, preferredStyle: .alert)
+            a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); a.addAction(UIAlertAction(title: "Supprimer", style: .destructive) { [self] _ in feuille?.lance("Remove", avec: ["Index:long": i + 1]) }); presente(a)
+        case "SetTabBgColor": Fiches.couleur("Couleur de l'onglet", "Aucune") { [self] k in feuille?.lance("SetTabBgColor", avec: ["TabBgColor:long": k]) }
         case "InsertSymbol": if let f = feuille { Fiches.symboles(f) }
         case "WordCountDialog": Self.dis("Statistiques", [f("StateWordCount"), f("StatePageNumber")].filter { !$0.isEmpty }.joined(separator: "\n"))
         case "InsertAnnotation": Self.demande("Commentaire", "") { [self] t in if let t, !t.isEmpty { feuille?.lance("InsertAnnotation", avec: ["Text": t]) } }
@@ -233,13 +248,13 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         page.nouvelle(g, t)
         switch g {
         case 0: relitVignettes()
-        case 8: if t.hasPrefix(".uno:ModifiedStatus=") { if t.hasSuffix("true") { modifie = true } }
+        case 8: if t.hasPrefix(".uno:ModifiedStatus=") { modifie = t.hasSuffix("true") }
         case 14: if let i = Int(t) { partie = i }
         case 16: let j = Self.json(t); if j["commandName"] as? String == ".uno:Save" { enregistreFini(j["success"] as? Bool ?? true) }
         case 19: formule = t.hasPrefix("{") ? Self.json(t)["formula"] as? String ?? t : t
         case 22: let j = Self.json(t); if let m = j["message"] as? String, !m.isEmpty { Self.dis("Plume", m) }
         case 23: let m = NSMenu(); remplis(m, Self.json(t)["menu"] as? [[String: Any]] ?? []); page.menu(m)
-        case 7: if let u = URL(string: t) { UIApplication.shared.open(u) }
+        case 7: if let u = URL(string: t), !(u.host() ?? "").contains("libreoffice") { UIApplication.shared.open(u) }
         case 34: adresse = t
         case 36: boite(Self.json(t))
         default: break
@@ -266,6 +281,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         if quoi == "created" {
             var b = Boite(id: i); b.titre = j["title"] as? String ?? ""; b.genre = j["type"] as? String ?? "dialog"; if b.genre == "tooltip" || b.genre == "deck" { return }
             if let t = Self.paire(j["size"]) { b.taille = CGSize(width: t.x, height: t.y) }; b.lieu = Self.paire(j["position"]) ?? .zero; b.parent = Self.n(j["parentId"])
+            if b.haute { page.resignFirstResponder() }
             let v = VueDialogue(frame: .zero); v.feuille = feuille; v.cible = i; v.taille = b.taille; vues[i] = v
             boites.removeAll { $0.id == i }; withAnimation(.easeOut(duration: 0.16)) { boites.append(b) }; v.peins(); return
         }
@@ -274,6 +290,8 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         case "title_changed": boites[k].titre = j["title"] as? String ?? ""
         case "size_changed": if let t = Self.paire(j["size"]) { boites[k].taille = CGSize(width: t.x, height: t.y); vues[i]?.taille = boites[k].taille }; vues[i]?.peins()
         case "invalidate": vues[i]?.peins()
+        case "cursor_visible": vues[i]?.ecrit(["true", "1"].contains("\(j["visible"] ?? "")"))
+        case "cursor_invalidate": vues[i]?.ecrit(true)
         case "show": boites[k].vue = true; vues[i]?.peins()
         case "hide": boites[k].vue = false
         case "close": vues[i]?.resignFirstResponder(); vues[i] = nil; withAnimation(.easeOut(duration: 0.14)) { _ = boites.remove(at: k) }; if boites.isEmpty { page.becomeFirstResponder(); feuille?.bientot() }

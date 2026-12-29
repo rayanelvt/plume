@@ -32,15 +32,17 @@ final class Doigt: XCTestCase {
     var ouvert: Bool { fenetre || boite.exists }
     func ferme() {
         for _ in 0..<4 {
-            if app.alerts.count > 0 { app.alerts.firstMatch.buttons.element(boundBy: 0).tap() }
-            else if boite.exists { boite.tap() }
-            else if fenetre { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.985)).tap() }
+            if app.alerts.count > 0 { let l = app.alerts.firstMatch.buttons; touche(l["Annuler"].exists ? l["Annuler"] : l.element(boundBy: l.count - 1)) }
+            else if boite.exists { touche(boite) }
+            else if fenetre { app.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.4)).tap() }
             else { return }
             dors(0.6)
         }
         if ouvert { juge(false, "une fenêtre ne se referme pas"); photo("coince") }
     }
-    func touche(_ b: XCUIElement) { if b.isHittable { b.tap() } else { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } }
+    func touche(_ b: XCUIElement) { guard b.exists else { return }; b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() }
+    /// Le simulateur est lent : on laisse à la fenêtre le temps de venir.
+    func attends(_ s: Double) -> Bool { let fin = Date().addingTimeInterval(s); while Date() < fin { if ouvert { dors(0.8); return true }; dors(0.15) }; return ouvert }
     /// Amène un outil dans la partie visible de la barre.
     func approche(_ b: XCUIElement) {
         let l = app.frame.width
@@ -52,8 +54,8 @@ final class Doigt: XCTestCase {
     }
     @discardableResult func ouvre(_ nom: String, _ ou: String) -> Bool {
         let b = bouton(nom); guard b.waitForExistence(timeout: 4) else { juge(false, "\(ou), \(nom) introuvable"); return false }
-        approche(b); touche(b); dors(0.9)
-        let la = ouvert; juge(la, "\(ou), « \(nom) » s'ouvre"); photo(ou + " " + nom); return la
+        approche(b); touche(b)
+        let la = attends(5); juge(la, "\(ou), « \(nom) » s'ouvre"); photo(ou + " " + nom); return la
     }
     func onglet(_ n: String) { let b = bouton(n); if b.waitForExistence(timeout: 4) { touche(b) } else { juge(false, "onglet \(n)") }; dors(0.7) }
     /// Ouvre un menu, choisit une ligne, relit l'effet.
@@ -68,13 +70,13 @@ final class Doigt: XCTestCase {
         guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
         demande("tape 2308 2308 2"); photo("mot choisi")
         choisis("Taille", "Accueil", "24", "24", "lis FontHeight")
-        choisis("Interligne", "Accueil", "Double", "interligne = 2;")
+        choisis("Interligne", "Accueil", "2", "interligne = 2;")
         for b in ["Styles", "Plus d'outils", "Bordures", "Tableau"] { ouvre(b, "Accueil"); ferme() }
         // La police et la couleur : les écrans d'Apple
         if ouvre("Police", "Accueil") { let c = app.staticTexts["Georgia"].firstMatch; if c.waitForExistence(timeout: 6) { touche(c) } else { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: bouton("Police").exists ? bouton("Police").frame.midX : 90, dy: 420)).tap() }; dors(1.2); let r = demande("lis CharFontName"); juge(!r.contains("Liberation"), "la police choisie s'applique"); dit("   " + r.suffix(200)); ferme(); photo("police mise") }
         if ouvre("Couleur du texte", "Accueil") { let b = bouton("Couleur du texte").frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: max(150, b.midX), dy: b.maxY + 330)).tap(); dors(1.2); let r = demande("lis Color"); dit("   " + r.suffix(200)); photo("couleur choisie"); ferme(); photo("couleur mise") }
         if ouvre("Surligneur", "Accueil") { let b = bouton("Rose"); if b.waitForExistence(timeout: 3) { touche(b) }; dors(1); ferme(); photo("surligne"); dit("   " + demande("lis CharBackColor").suffix(200)) }
-        for s in ["Titre 2", "Citation", "Titre"] { let b = bouton("Style " + s); if b.waitForExistence(timeout: 4) { approche(b); touche(b); dors(1.2); let r = demande("lis StyleApply"); juge(r.contains(s), "la puce « \(s) » change le style"); dit("   " + r.suffix(160)) } else { juge(false, "puce « \(s) » introuvable") } }
+        for s in ["Titre 2", "Bloc de citation", "Titre principal"] { let b = bouton("Style " + s); if b.waitForExistence(timeout: 4) { approche(b); touche(b); dors(1.2); let r = demande("lis StyleApply"); juge(r.contains(s), "la puce « \(s) » change le style"); dit("   " + r.suffix(160)) } else { juge(false, "puce « \(s) » introuvable") } }
         photo("styles")
         if ouvre("Bordures", "Accueil") { touche(bouton("Bordure : Contour")); dors(1); ferme(); photo("bordure paragraphe") }
         onglet("Page")
@@ -102,7 +104,7 @@ final class Doigt: XCTestCase {
                 let b = app.buttons.matching(NSPredicate(format: "identifier == 'outil' AND label == %@", nom)).firstMatch
                 guard b.exists else { continue }
                 if !b.isEnabled { dit("   \(o), « \(nom) » : grisé"); continue }
-                approche(b); touche(b); dors(0.9)
+                approche(b); touche(b); _ = attends(2.2)
                 if app.state != .runningForeground { juge(false, "\(o), « \(nom) » : PLANTAGE"); guard lance(doc, repere) else { return }; onglet(o); continue }
                 dit("   \(o), « \(nom) » : \(boite.exists ? "fenêtre du moteur" : fenetre ? "s'ouvre" : "agit")"); if ouvert { photo(o + " " + nom) }; ferme()
                 if !bouton(o).exists { photo("perdu " + nom); juge(false, "\(o), « \(nom) » : l'écran est perdu"); guard lance(doc, repere) else { return }; onglet(o) }
@@ -114,20 +116,21 @@ final class Doigt: XCTestCase {
     func testVisiteDiapos() { visite("private:factory/simpress", "Couleur du texte", ["Accueil", "Insertion", "Diapositive", "Animations", "Affichage", "Outils"]) }
 
     /// Toutes les commandes des menus, par le moteur ; un arrêt brutal est noté et on reprend juste après.
-    func tour(_ doc: String, _ repere: String) {
+    func tour(_ doc: String, _ repere: String, _ contexte: String = "") {
         var i = 0
         for _ in 0..<12 {
             guard lance(doc, repere) else { return }
-            try? "tour \(i)".write(toFile: docs + "/.ordre", atomically: true, encoding: .utf8); var fini = false, vu = 0, calme = 0
+            try? "tour \(i) \(contexte)".write(toFile: docs + "/.ordre", atomically: true, encoding: .utf8); var fini = false, vu = 0, calme = 0
             while !fini { dors(2); let j = journal(); if j.contains("TOUR FINI") || j.contains("s'est fermé") { fini = true; break }; if j.count == vu { calme += 1 } else { calme = 0; vu = j.count }; if app.state != .runningForeground || calme > 12 { break } }
             let j = journal(), l = j.components(separatedBy: "\n").filter { $0.contains("ESSAI TOUR") }.map { $0.components(separatedBy: "ESSAI TOUR ").last ?? "" }
             for x in l where x.contains(" : ") { dit("   menu \(x)") }
-            if j.contains("TOUR FINI") { dit("   menus de \(repere) : fini"); return }
+            if j.contains("TOUR FINI") { dit("   menus de \(repere) \(contexte) : fini"); return }
             guard let d = l.last(where: { !$0.contains(" : ") }), let k = Int(d.split(separator: "/").first ?? "") else { juge(false, "tour impossible : " + j.suffix(300)); return }
             juge(false, "menu \(d) : \(app.state != .runningForeground ? "PLANTAGE" : fini ? "ferme le document" : "BLOCAGE")"); photo("menu arret"); i = k + 1; app.terminate()
         }
     }
     func testTourTexte() { tour("\(docs)/Jardin.fodt", "Surligneur") }
+    func testTourObjets() { for c in ["tableau", "image", "forme"] { tour("\(docs)/Jardin.fodt", "Surligneur", c); app.terminate() } }
     func testTourTableur() { tour("private:factory/scalc", "Bordures") }
     func testTourDiapos() { tour("private:factory/simpress", "Couleur du texte") }
 }

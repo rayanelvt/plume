@@ -38,6 +38,9 @@ NS_ASSUME_NONNULL_BEGIN
 /// quoi (tout, contour, interieur, aucune, haut, bas, gauche, droite), trait, epaisseur en points, couleur.
 - (void)bordures:(NSDictionary<NSString *, id> *)b NS_SWIFT_NAME(bordures(_:));
 - (void)sommaire;
+/// La diapositive montrée, ou toutes : transition (type, sous-type), fond (couleur ; -1 : aucun).
+- (void)diapo:(NSDictionary<NSString *, id> *)a toutes:(BOOL)t NS_SWIFT_NAME(diapo(_:toutes:));
+- (NSArray<NSNumber *> *)transition;
 - (void)insereDiagramme:(NSString *)genre NS_SWIFT_NAME(insereDiagramme(_:));
 @property (readonly) NSDictionary<NSString *, id> *diagrammeChoisi;
 - (void)regleDiagramme:(NSDictionary<NSString *, id> *)a NS_SWIFT_NAME(regleDiagramme(_:));

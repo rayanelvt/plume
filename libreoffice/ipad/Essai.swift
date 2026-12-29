@@ -55,19 +55,28 @@ import UIKit
     }
     /// Toutes les commandes des menus, une par une : ce qui s'ouvre est noté puis refermé, ce qui change est annulé.
     private static func tour(_ a: String, _ dors: (Double) async -> Void) async {
-        let s = Seance.seule, passe = Set(["CloseDoc", "NewDoc", "AddDirect", "Open", "Presentation", "PresentationCurrentSlide", "SelectAll", "Print", "Repeat", "RehearseTimings"])
+        let s = Seance.seule, passe = Set(["CloseDoc", "NewDoc", "AddDirect", "Open", "Presentation", "PresentationCurrentSlide", "SelectAll", "Print", "Repeat", "RehearseTimings", "Save"]).union(PlumeRuban.absents), mots = a.split(separator: " ").map(String.init)
         guard let u = Bundle.main.resourceURL?.appendingPathComponent("plume/ruban.json"), let d = try? Data(contentsOf: u), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let m = s.feuille?.module, let x = j[m.replacingOccurrences(of: "com.sun.star.", with: "")] else { NSLog("ESSAI tour impossible"); return }
         var l: [String] = []
         func prends(_ x: Any) {
             if let t = x as? String { let p = t.split(separator: "|", omittingEmptySubsequences: false).map(String.init); if p[0].hasPrefix("*") { l += p[2].split(separator: ",").map(String.init).filter { $0 != "-" && !$0.hasPrefix(">") } } else if p.count > 1, !p[0].hasPrefix("@"), !p[0].hasPrefix("!") { l.append(p[0]) } }
             else if let t = x as? [Any] { t.forEach(prends) } else if let t = x as? [String: Any] { t.keys.sorted().forEach { prends(t[$0]!) } }
         }
-        prends(x)
+        let contexte = mots.count > 1 ? mots[1] : ""
+        if var x = x as? [String: Any] { let k = x["contexte"] as? [String: Any]; x["contexte"] = nil; prends(contexte.isEmpty ? x : k?[contexte] ?? []) }
         var vus = Set<String>(); l = l.filter { vus.insert($0).inserted && !passe.contains($0) }
-        let depart = Int(a) ?? 0
+        let depart = Int(mots.first ?? "") ?? 0
         for (i, c) in l.enumerated() where i >= depart {
             NSLog("ESSAI TOUR %d/%d %@", i, l.count, c)
-            let dispo = s.feuille?.lis([c])[c]?["dispo"] as? Bool ?? false
+            // On repart d'un état connu : curseur dans le texte, ou l'objet du contexte juste posé et choisi.
+            for _ in 0..<2 { s.feuille?.touche(1281, dans: 0) }; await dors(0.15)
+            switch contexte {
+            case "tableau": s.feuille?.lance("InsertTable", avec: ["Columns:long": 3, "Rows:long": 3]); await dors(0.9)
+            case "forme": s.feuille?.lance("BasicShapes.rectangle", avec: [:]); await dors(0.9)
+            case "image": s.feuille?.lance("InsertGraphic", avec: ["FileName": URL(fileURLWithPath: NSHomeDirectory() + "/Documents/image.png").absoluteString]); await dors(1.1)
+            default: break
+            }
+            _ = s.feuille?.lis([c]); await dors(0.1); let dispo = s.feuille?.lis([c])[c]?["dispo"] as? Bool ?? false
             s.commande(".uno:" + c); await dors(0.7)
             var r = dispo ? "faite" : "grisée"
             if !s.boites.isEmpty { r = "fenêtre " + s.boites.map { "\($0.genre) « \($0.titre) » \(Int($0.taille.width))x\(Int($0.taille.height))" }.joined(separator: " + "); for b in s.boites.reversed() { s.feuille?.ferme(b.id) }; await dors(0.5); if !s.boites.isEmpty { r += " NE SE FERME PAS" ; s.boites = [] } }

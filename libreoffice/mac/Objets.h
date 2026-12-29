@@ -160,6 +160,28 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
         [self bientot];
     });
 }
+- (NSArray<NSNumber *> *)transition {
+    uno::Reference<drawing::XDrawView> v(cadre->getController(), uno::UNO_QUERY); auto p = v.is() ? prop(v->getCurrentPage()) : Prop();
+    return @[@(prends(p, "TransitionType", sal_Int16(0))), @(prends(p, "TransitionSubtype", sal_Int16(0)))];
+}
+- (void)diapo:(NSDictionary<NSString *, id> *)a toutes:(BOOL)toutes {
+    surMoteur(^{
+        std::vector<Prop> l; auto m = self.modele;
+        uno::Reference<drawing::XDrawView> v(self->cadre->getController(), uno::UNO_QUERY); uno::Reference<drawing::XDrawPagesSupplier> s(m, uno::UNO_QUERY); uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY);
+        if (toutes && s.is()) { auto d = s->getDrawPages(); for (sal_Int32 i = 0; i < d->getCount(); i++) { Prop p; d->getByIndex(i) >>= p; l.push_back(p); } }
+        else if (v.is()) l.push_back(prop(v->getCurrentPage()));
+        for (auto &p : l) {
+            if (NSArray<NSNumber *> *t = a[@"transition"]) { met(p, "TransitionType", uno::Any(sal_Int16(t[0].intValue))); met(p, "TransitionSubtype", uno::Any(sal_Int16(t[1].intValue))); met(p, "TransitionDuration", uno::Any(double(0.8))); }
+            if (NSNumber *k = a[@"fond"]) {
+                Prop f; if (u.is()) f.set(u->createInstance(OUString("com.sun.star.drawing.Background")), uno::UNO_QUERY);
+                met(f, "FillStyle", uno::Any(k.intValue < 0 ? drawing::FillStyle_NONE : drawing::FillStyle_SOLID)); if (k.intValue >= 0) met(f, "FillColor", uno::Any(sal_Int32(k.intValue)));
+                met(p, "Background", uno::Any(f));
+            }
+        }
+        uno::Reference<util::XModifiable> x(m, uno::UNO_QUERY); if (x.is()) try { x->setModified(true); } catch (const uno::Exception &) {}
+        [self bientot];
+    });
+}
 /// La table des matières, là où l'on écrit, sans passer par une fenêtre. S'il y en a déjà une, elle se met à jour.
 - (void)sommaire {
     surMoteur(^{
