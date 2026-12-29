@@ -7,7 +7,7 @@ on:
 permissions:
   contents: write
 concurrency:
-  group: ipad-${{ contains(github.event.head_commit.message, '[vise]') && 'vise' || contains(github.event.head_commit.message, '[doigt]') && 'doigt' || github.sha }}
+  group: ipad-${{ contains(github.event.head_commit.message, '[vise]') && 'vise' || contains(github.event.head_commit.message, '[menus]') && 'menus' || contains(github.event.head_commit.message, '[doigt]') && 'doigt' || github.sha }}
   cancel-in-progress: true
 jobs:
   ipad:
@@ -36,7 +36,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', SEUL: '${{ matrix.seul }}' }
-    strategy: { fail-fast: false, matrix: { seul: "${{ fromJSON(contains(github.event.head_commit.message, '[vise]') && '[\"testVise\"]' || contains(github.event.head_commit.message, '[texte]') && '[\"testVise\", \"testChoix\", \"testTexte\", \"testCours\", \"testVisiteTexte\", \"testTourTexte\", \"testTourObjets\"]' || '[\"testVise\", \"testChoix\", \"testTexte\", \"testCours\", \"testAutres\", \"testVisiteTexte\", \"testVisiteTableur\", \"testVisiteDiapos\", \"testTourTexte\", \"testTourObjets\", \"testTourTableur\", \"testTourDiapos\"]') }}" } }
+    strategy: { fail-fast: false, matrix: { seul: "${{ fromJSON(contains(github.event.head_commit.message, '[vise]') && '[\"testVise\"]' || contains(github.event.head_commit.message, '[menus]') && '[\"testTourTexte\", \"testTourObjets\"]' || contains(github.event.head_commit.message, '[texte]') && '[\"testVise\", \"testChoix\", \"testTexte\", \"testCours\", \"testVisiteTexte\", \"testTourTexte\", \"testTourObjets\"]' || '[\"testVise\", \"testChoix\", \"testTexte\", \"testCours\", \"testAutres\", \"testVisiteTexte\", \"testVisiteTableur\", \"testVisiteDiapos\", \"testTourTexte\", \"testTourObjets\", \"testTourTableur\", \"testTourDiapos\"]') }}" } }
     steps:
       - uses: actions/checkout@v4
       - name: Le moteur est-il prêt ?

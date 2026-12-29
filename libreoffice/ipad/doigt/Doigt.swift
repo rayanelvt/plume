@@ -203,14 +203,15 @@ final class Doigt: XCTestCase {
     /// Toutes les commandes des menus, par le moteur ; un arrêt brutal est noté et on reprend juste après.
     func tour(_ doc: String, _ repere: String, _ contexte: String = "") {
         var i = 0
-        for _ in 0..<12 {
+        for _ in 0..<20 {
             guard lance(doc, repere) else { return }
             if i == 0 { for l in demande("doubles").components(separatedBy: "\n") where l.contains("DOUBLE") { dit("   " + (l.components(separatedBy: "ESSAI ").last ?? "")) } }
             try? "tour \(i) \(contexte)".write(toFile: docs + "/.ordre", atomically: true, encoding: .utf8); var fini = false, vu = 0, calme = 0
-            while !fini { dors(2); let j = journal(); if j.contains("TOUR FINI") || j.contains("s'est fermé") { fini = true; break }; if j.count == vu { calme += 1 } else { calme = 0; vu = j.count }; if app.state != .runningForeground || calme > 12 { break } }
+            while !fini { dors(2); let j = journal(); if j.contains("TOUR FINI") || j.contains("s'est fermé") || j.contains("TOUR REPART") { fini = true; break }; if j.count == vu { calme += 1 } else { calme = 0; vu = j.count }; if app.state != .runningForeground || calme > 12 { break } }
             let j = journal(), l = j.components(separatedBy: "\n").filter { $0.contains("ESSAI TOUR") }.map { $0.components(separatedBy: "ESSAI TOUR ").last ?? "" }
             for x in l where x.contains(" : ") { dit("   menu \(x)") }
             if j.contains("TOUR FINI") { dit("   menus de \(repere) \(contexte) : fini"); return }
+            if let x = l.last(where: { $0.hasPrefix("REPART ") }), let k = Int(x.dropFirst(7)), k > i { dit("   " + (l.last { $0.hasPrefix("COINCE") } ?? "")); i = k; app.terminate(); continue }
             guard let d = l.last(where: { !$0.contains(" : ") }), let k = Int(d.split(separator: "/").first ?? "") else { juge(false, "tour impossible : " + j.suffix(300)); return }
             juge(false, "menu \(d) : \(app.state != .runningForeground ? "PLANTAGE" : fini ? "ferme le document" : "BLOCAGE")"); photo("menu arret"); i = k + 1; app.terminate()
         }

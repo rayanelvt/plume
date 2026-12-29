@@ -82,6 +82,11 @@ import UIKit
             NSLog("ESSAI TOUR %d/%d %@", i, l.count, c)
             // On repart d'un état connu : curseur dans le texte, ou l'objet du contexte juste posé et choisi.
             for _ in 0..<2 { s.feuille?.touche(1281, dans: 0) }; await dors(0.15)
+            let ecrit = s.feuille?.module?.hasSuffix("TextDocument") == true
+            if ecrit {
+                s.feuille?.touche(9220, dans: 0); await dors(0.2)
+                if s.feuille?.lis(["InsertPagebreak"])["InsertPagebreak"]?["dispo"] as? Bool != true { await dors(0.8); if s.feuille?.lis(["InsertPagebreak"])["InsertPagebreak"]?["dispo"] as? Bool != true { NSLog("ESSAI TOUR COINCE avant %@ %@", c, "\((s.feuille?.situation ?? [:]) as NSDictionary)".replacingOccurrences(of: "\n", with: " ")); NSLog("ESSAI TOUR REPART %d", i); return } }
+            }
             switch contexte {
             case "tableau": s.feuille?.lance("InsertTable", avec: ["Columns:long": 3, "Rows:long": 3]); await dors(0.9)
             case "forme": s.feuille?.lance("BasicShapes.rectangle", avec: [:]); await dors(0.9)
@@ -89,8 +94,11 @@ import UIKit
             default: break
             }
             _ = s.feuille?.lis([c]); await dors(0.1); let dispo = s.feuille?.lis([c])[c]?["dispo"] as? Bool ?? false
+            func etat() -> String { s.relit(); return "\((s.feuille?.situation ?? [:]) as NSDictionary)" + "\(s.feuille?.lis([c])[c]?["coche"] ?? 0) \(s.feuille?.lis([c])[c]?["valeur"] ?? 0) \(s.annuler) \(s.volet) \(s.recherche) \(s.page.place) \(s.page.selection) \(s.page.objet) \(s.page.pages.count)" }
+            await dors(0.3); let avant = etat()
             s.commande(".uno:" + c); await dors(0.7)
-            var r = dispo ? "faite" : "grisée"
+            var agit = false; for _ in 0..<5 { if !s.boites.isEmpty || dessus()?.presentingViewController != nil || etat() != avant { agit = true; break }; await dors(0.4) }
+            var r = !dispo ? "grisée" : agit ? "faite" : "SANS EFFET"
             if !s.boites.isEmpty { r = "fenêtre " + s.boites.map { "\($0.genre) « \($0.titre) » \(Int($0.taille.width))x\(Int($0.taille.height))" }.joined(separator: " + "); for b in s.boites.reversed() { s.renvoie(b.id) }; for _ in 0..<8 where !s.boites.isEmpty { await dors(0.3) }; if !s.boites.isEmpty { await dors(1.2) }; if !s.boites.isEmpty { r += " NE SE FERME PAS" ; s.boites = [] } }
             else if let v = dessus(), v.presentingViewController != nil { r = "native " + String(describing: type(of: v)) + " " + (v.title ?? ""); v.presentingViewController?.dismiss(animated: false); await dors(0.4) }
             else if s.volet { r = "panneau"; s.ruban?.bascule(); await dors(0.3) }

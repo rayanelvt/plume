@@ -23,7 +23,8 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     var calc = false
     var clavier = true
     private(set) var selection: [CGRect] = [], objet = CGRect.null
-    private var cellule = CGRect.null, curseurVisible = true, place = CGRect.zero
+    private var cellule = CGRect.null, curseurVisible = true
+    private(set) var place = CGRect.zero
     var zoomChange: (Double) -> Void = { _ in }
     var defilement: () -> Void = {}
 
