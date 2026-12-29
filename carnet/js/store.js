@@ -16,7 +16,7 @@ async function get(st, k) { if (mem[st].has(k)) return mem[st].get(k); if (idb) 
 async function rm(st, k) { mem[st].delete(k); if (idb) try { await tx(st, 'readwrite', s => s.delete(k)); } catch { } }
 
 const DB = { docs: new Map(), folders: new Map(), elems: new Map() };   // n_, d_, e_
-const DEF = { u: 0, bar: 'auto', finger: false, predict: true, scribErase: false, hold: true, tool: 'pen', stab: .25, press: .6,
+const DEF = { u: 0, bar: 'auto', dkp: true, tmode: 'page', finger: false, predict: true, scribErase: false, hold: true, tool: 'pen', stab: .25, press: .6,
   pen: { t: 'f', cols: ['#111111', '#0068d6', '#d70015'], c: 0, w: 1, ws: [1.6, 2.4, 3.8] }, hl: { cols: ['#ffe600', '#8ff06a', '#6fd8ff'], c: 0, w: 1, ws: [12, 18, 28], straight: false },
   er: { mode: 'stroke', w: 1, only: false, auto: false }, shape: { k: 'auto', c: 0, cols: ['#111111', '#0068d6', '#d70015'], w: 1, ws: [1.6, 2.6, 5], fill: '', dash: false }, tape: { c: '#ff9f0a', w: 1, ws: [18, 28, 42] }, side: false, sort: 'u' };
 let S = structuredClone(DEF);

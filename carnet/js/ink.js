@@ -36,7 +36,13 @@ function pencilStyle(ctx, c) {
   }
   const p = ctx.createPattern(t, 'repeat'); p.setTransform?.(new DOMMatrix([.5, 0, 0, .5, 0, 0])); return p;
 }
-function setup(ctx, s) { ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = ctx.fillStyle = s.t === 'p' ? pencilStyle(ctx, s.c) : s.c; }
+// sur une page foncée, l'encre trop sombre est affichée claire (le noir devient blanc) ; la couleur enregistrée ne change pas
+const inkM = new Map();
+function inkC(c, bg) {
+  if (!bg) return c; const k = c + bg; if (inkM.has(k)) return inkM.get(k); const L = lum(bg), cr = x => (Math.max(lum(x), L) + .05) / (Math.min(lum(x), L) + .05); let r = c;
+  if (cr(c) < 3.2) { const v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); if (Math.max(...v) - Math.min(...v) < 24) r = Math.max(...v) < 70 ? '#ffffff' : mix(c, '#ffffff', .5); else for (let q = .15; q < 1 && cr(r) < 4.5; q += .1) r = mix(c, '#ffffff', q); } inkM.set(k, r); return r;
+}
+function setup(ctx, s) { if (ctx.dk && s.t !== 'h') s = { t: s.t, c: inkC(s.c, ctx.dk) }; ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = ctx.fillStyle = s.t === 'p' ? pencilStyle(ctx, s.c) : s.c; }
 const lw = (s, f) => Math.max(.25, Math.round(s.w * f * 8) / 8);
 // morceau i : du milieu (i-1,i) au milieu (i,i+1), en passant par i
 function piece(ctx, s, i) {
@@ -68,20 +74,28 @@ function drawStroke(ctx, s) {
 const isHL = s => s.t === 'h';
 
 // ---- papiers ----
-const PAPERS = [['blanc', 'Blanc'], ['ligne', 'Ligné'], ['fin', 'Ligné serré'], ['seyes', 'Grands carreaux'], ['carreau', 'Quadrillé 5 mm'], ['points', 'Pointillé'], ['cornell', 'Cornell'], ['liste', 'Liste à cocher'], ['semaine', 'Semaine'], ['musique', 'Portées']];
-const PCOL = [['#ffffff', 'Blanc'], ['#fdf8e8', 'Crème'], ['#eef6ff', 'Bleuté'], ['#1f2023', 'Sombre']];
-const RULE = { ligne: 30, fin: 23, seyes: 30.24, cornell: 30 };
+const PAPERS = [['blanc', 'Blanc'], ['ligne', 'Ligné'], ['fin', 'Ligné serré'], ['seyes', 'Grands carreaux'], ['carreau', 'Petits carreaux'], ['c10', 'Carreaux 10 mm'], ['milli', 'Millimétré'], ['iso', 'Isométrique'], ['points', 'Pointillé'], ['cornell', 'Cornell'], ['liste', 'Liste à cocher'], ['semaine', 'Semaine'], ['musique', 'Portées']];
+const PCOL = [['#ffffff', 'Blanc'], ['#fdf8e8', 'Crème'], ['#eef6ff', 'Bleuté'], ['#fff0f3', 'Rosé'], ['#1f2023', 'Sombre'], ['#000000', 'Noir'], ['#1d3b32', 'Tableau vert']];
+const STEP = { ligne: 30, fin: 23, seyes: 30.24, carreau: 18.9, c10: 37.8, iso: 24, points: 18.9, cornell: 30, liste: 40 };   // pas par défaut, en px
+// un papier personnalisé est écrit « type~pas~couleur~épaisseur~marge » (champ vide : valeur du modèle)
+function pap(t) { const [k, s, c, w, m] = (t || 'blanc').split('~'); return { k, s: +s > 3 ? +s : STEP[k], c: /^#[0-9a-f]{6}$/i.test(c || '') ? c : '', w: +w || 1, m: m === '' || m == null ? 1 : +m, own: !!(s || c || w || m) }; }
+const papStr = o => { const s = [o.k, o.s && Math.abs(o.s - STEP[o.k]) > .05 ? +o.s.toFixed(2) : '', o.c || '', o.w !== 1 ? o.w : '', o.m ? '' : 0]; return s.slice(1).every(x => x === '') ? o.k : s.join('~'); };
+// lignes d'écriture : première ligne, pas, position du trait de marge
+function ruleOf(t) { const p = pap(t), s = p.s, k = p.k, x = p.m ? { ligne: 84, fin: 84, seyes: 113.4, cornell: 220 }[k] : k === 'cornell' ? 220 : 0; const y = { ligne: 90, fin: 90, seyes: 90, cornell: 120, liste: 118, carreau: s, c10: s, points: 28 }[k]; return k === 'milli' ? { y: 37.8, s: 37.8, x: 0 } : y ? { y, s, x } : null; }
+const mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
 function paperLines(t, w, hh, bg) {
-  const dk = lum(bg) < .2, a = dk ? '#4a4c55' : '#b9cbe2', r = dk ? '#7c4048' : '#eda3a8', g = dk ? '#383a42' : '#d6deea', o = [];
-  const L = (x1, y1, x2, y2, c, k = 1, d) => o.push([x1, y1, x2, y2, c, k, d]);
-  if (t === 'ligne' || t === 'fin') { const s = RULE[t]; for (let y = 90; y < hh - 20; y += s) L(0, y, w, y, a); L(84, 0, 84, hh, r); }
-  if (t === 'seyes') { const s = 30.24; for (let y = 90, i = 0; y < hh - 20; y += s / 4, i++) L(0, y, w, y, i % 4 ? g : dk ? '#626aa0' : '#9a9fd6', i % 4 ? .7 : 1.1); for (let x = 113.4 + s; x < w; x += s) L(x, 0, x, hh, dk ? '#4d5280' : '#c0c4ea', .9); L(113.4, 0, 113.4, hh, r, 1.3); }
-  if (t === 'carreau') { for (let y = 18.9; y < hh; y += 18.9) L(0, y, w, y, g, .9); for (let x = 18.9; x < w; x += 18.9) L(x, 0, x, hh, g, .9); }
-  if (t === 'points') for (let y = 28; y < hh; y += 18.9) L(18.9, y, w, y, dk ? '#666a75' : '#a9b4c4', 1.7, [0, 18.9]);
-  if (t === 'cornell') { for (let y = 120; y < hh - 200; y += 30) L(220, y, w, y, a); L(0, 90, w, 90, r, 1.4); L(220, 90, 220, hh - 200, r, 1.4); L(0, hh - 200, w, hh - 200, r, 1.4); }
-  if (t === 'liste') for (let y = 90; y < hh - 40; y += 40) { L(92, y + 28, w - 50, y + 28, a); const x = 52, z = y + 8; L(x, z, x + 20, z, a, 1.5); L(x + 20, z, x + 20, z + 20, a, 1.5); L(x + 20, z + 20, x, z + 20, a, 1.5); L(x, z + 20, x, z, a, 1.5); }
-  if (t === 'semaine') { const y0 = 80, k = (hh - y0 - 30) / 4; for (let i = 0; i <= 4; i++) L(30, y0 + i * k, w - 30, y0 + i * k, a, 1.3); L(w / 2, y0, w / 2, y0 + 4 * k, a, 1.3); }
-  if (t === 'musique') for (let y = 100; y < hh - 60; y += 92) for (let i = 0; i < 5; i++) L(50, y + i * 10, w - 50, y + i * 10, dk ? '#74767f' : '#8b8f99', .9);
+  const P = pap(t), K = P.k, s = P.s, dk = lum(bg) < .2, a = P.c || (dk ? '#4a4c55' : '#b9cbe2'), r = dk ? '#7c4048' : '#eda3a8', g = P.c ? mix(P.c, bg, K === 'seyes' ? .55 : 0) : dk ? '#3d3f48' : '#d0d9e7', o = [];
+  const L = (x1, y1, x2, y2, c, k = 1, d) => o.push([x1, y1, x2, y2, c, k * P.w, d]);
+  if (K === 'ligne' || K === 'fin') { for (let y = 90; y < hh - 20; y += s) L(0, y, w, y, a); if (P.m) L(84, 0, 84, hh, r); }
+  if (K === 'seyes') { for (let y = 90, i = 0; y < hh - 20; y += s / 4, i++) L(0, y, w, y, i % 4 ? g : P.c || (dk ? '#626aa0' : '#9a9fd6'), i % 4 ? .7 : 1.1); const x0 = P.m ? 113.4 : 0; for (let x = x0 + s; x < w; x += s) L(x, 0, x, hh, P.c ? mix(P.c, bg, .3) : dk ? '#4d5280' : '#c0c4ea', .9); if (P.m) L(113.4, 0, 113.4, hh, r, 1.3); }
+  if (K === 'carreau' || K === 'c10') { for (let y = s; y < hh; y += s) L(0, y, w, y, g, .9); for (let x = s; x < w; x += s) L(x, 0, x, hh, g, .9); }
+  if (K === 'milli') { const c = P.c || (dk ? '#8a5a45' : '#e39a78'), q = [mix(c, bg, .7), mix(c, bg, .4), c], m = n => n % 10 ? n % 5 ? 0 : 1 : 2; for (let i = 1; i * 3.78 < hh; i++) L(0, i * 3.78, w, i * 3.78, q[m(i)], [.5, .7, 1][m(i)]); for (let i = 1; i * 3.78 < w; i++) L(i * 3.78, 0, i * 3.78, hh, q[m(i)], [.5, .7, 1][m(i)]); }
+  if (K === 'iso') { const d = w * Math.tan(Math.PI / 6), dx = s * Math.cos(Math.PI / 6); for (let x = dx; x < w; x += dx) L(x, 0, x, hh, g, .9); for (let y = -Math.ceil(d / s) * s; y < hh + d; y += s) { L(0, y, w, y + d, g, .9); L(0, y, w, y - d, g, .9); } }
+  if (K === 'points') for (let y = 28; y < hh; y += s) L(18.9, y, w, y, P.c || (dk ? '#666a75' : '#a9b4c4'), 1.7, [0, s]);
+  if (K === 'cornell') { for (let y = 120; y < hh - 200; y += s) L(220, y, w, y, a); L(0, 90, w, 90, r, 1.4); L(220, 90, 220, hh - 200, r, 1.4); L(0, hh - 200, w, hh - 200, r, 1.4); }
+  if (K === 'liste') for (let y = 90; y < hh - 40; y += s) { L(92, y + 28, w - 50, y + 28, a); const x = 52, z = y + 8; L(x, z, x + 20, z, a, 1.5); L(x + 20, z, x + 20, z + 20, a, 1.5); L(x + 20, z + 20, x, z + 20, a, 1.5); L(x, z + 20, x, z, a, 1.5); }
+  if (K === 'semaine') { const y0 = 80, k = (hh - y0 - 30) / 4; for (let i = 0; i <= 4; i++) L(30, y0 + i * k, w - 30, y0 + i * k, a, 1.3); L(w / 2, y0, w / 2, y0 + 4 * k, a, 1.3); }
+  if (K === 'musique') for (let y = 100; y < hh - 60; y += 92) for (let i = 0; i < 5; i++) L(50, y + i * 10, w - 50, y + i * 10, P.c || (dk ? '#74767f' : '#8b8f99'), .9);
   return o;
 }
 const DAYS = ['Lundi', 'Mardi', 'Mercredi', 'Jeudi', 'Vendredi', 'Samedi', 'Dimanche', 'À retenir'];
@@ -91,14 +105,14 @@ function paperURL(t, w, hh, bg) {
   const k = [t, w, hh, bg].join(); if (svgCache.has(k)) return svgCache.get(k);
   let s = `<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ${w} ${hh}" width="${w}" height="${hh}"><rect width="100%" height="100%" fill="${bg}"/>`;
   for (const [x1, y1, x2, y2, c, l, d] of paperLines(t, w, hh, bg)) s += `<path d="M${x1} ${y1.toFixed(1)}L${x2} ${y2.toFixed(1)}" stroke="${c}" stroke-width="${l}"${d ? ` stroke-dasharray="${d}" stroke-linecap="round"` : ''}/>`;
-  if (t === 'semaine') DAYS.forEach((d, i) => { const [x, y] = dayPos(i, w, hh); s += `<text x="${x}" y="${y}" font-family="sans-serif" font-size="15" font-weight="600" fill="#7d8796">${d}</text>`; });
+  if (pap(t).k === 'semaine') DAYS.forEach((d, i) => { const [x, y] = dayPos(i, w, hh); s += `<text x="${x}" y="${y}" font-family="sans-serif" font-size="15" font-weight="600" fill="#7d8796">${d}</text>`; });
   const u = `url("data:image/svg+xml,${encodeURIComponent(s + '</svg>')}")`; svgCache.set(k, u); return u;
 }
 function drawPaper(ctx, t, w, hh, bg) {
   ctx.fillStyle = bg; ctx.fillRect(0, 0, w, hh);
   for (const [x1, y1, x2, y2, c, l, d] of paperLines(t, w, hh, bg)) { ctx.strokeStyle = c; ctx.lineWidth = l; ctx.lineCap = d ? 'round' : 'butt'; ctx.setLineDash(d || []); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
   ctx.setLineDash([]);
-  if (t === 'semaine') { ctx.fillStyle = '#7d8796'; ctx.font = '600 15px sans-serif'; DAYS.forEach((d, i) => ctx.fillText(d, ...dayPos(i, w, hh))); }
+  if (pap(t).k === 'semaine') { ctx.fillStyle = '#7d8796'; ctx.font = '600 15px sans-serif'; DAYS.forEach((d, i) => ctx.fillText(d, ...dayPos(i, w, hh))); }
 }
 
 // ---- transformations ----

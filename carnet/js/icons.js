@@ -1,5 +1,6 @@
 // Icônes Lucide (licence ISC)
 const ICONS = {
+"margin": "<rect width=\"18\" height=\"18\" x=\"3\" y=\"3\" rx=\"2\" /> <path d=\"M8 3v18M16 3v18\" stroke-dasharray=\"2.5 2.5\" />",
 "back": "<path d=\"m15 18-6-6 6-6\" />",
 "down": "<path d=\"m6 9 6 6 6-6\" />",
 "up": "<path d=\"m18 15-6-6-6 6\" />",

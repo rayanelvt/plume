@@ -1,7 +1,7 @@
 // Texte : nettoyage, pagination du document, commandes de mise en forme, dessin du texte sur canevas.
 const OKT = new Set('P DIV H1 H2 H3 BR B STRONG I EM U S STRIKE DEL SUB SUP SPAN A UL OL LI TABLE TBODY THEAD TR TD TH IMG HR BLOCKQUOTE PRE CODE'.split(' '));
 const OKS = ['color', 'background-color', 'font-size', 'font-family', 'font-weight', 'font-style', 'text-decoration-line', 'text-decoration', 'text-align', 'line-height', 'margin-left', 'margin-top', 'margin-bottom', 'text-indent', 'width'];
-const OKC = new Set(['pb', 'ck', 'toc', 'nts', 'ti', 'st']);
+const OKC = new Set(['pb', 'ck', 'toc', 'nts', 'ti', 'st', 'cnt']);
 function sanitize(html, plain) {
   const d = new DOMParser().parseFromString('<body>' + html, 'text/html'), out = document.createElement('div');
   const go = (n, to) => {
@@ -29,16 +29,16 @@ async function hydrate(root, owner) {
   for (const i of root.querySelectorAll('img')) {
     if (i.dataset.a) { if (!i.src) { const u = await assetURL(i.dataset.a, owner); if (u) i.src = u; } }
     else if (i.src.startsWith('data:')) { const [m, b] = i.src.split(','), a = Uint8Array.from(atob(b), c => c.charCodeAt(0)), bl = new Blob([a], { type: m.slice(5, m.indexOf(';')) }); i.dataset.a = await addAsset(bl, owner); i.src = URL.createObjectURL(bl); }
-    if (!i.complete) await new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 4000); });
+    if (!i.complete) await new Promise(r => { i.onload = i.onerror = r; setTimeout(r, 4000); }); if (i.naturalWidth && i.dataset.a) IMGD[i.dataset.a] = [i.naturalWidth, i.naturalHeight];
   }
 }
-function cleanHTML(el) { const c = el.cloneNode(true); c.querySelectorAll('img[data-a]').forEach(i => i.removeAttribute('src')); c.querySelectorAll('hr.pb').forEach(i => i.removeAttribute('style')); return c.innerHTML.replace(/\u200b/g, ''); }
+function cleanHTML(el) { const c = el.cloneNode(true); c.querySelectorAll('img[data-a]').forEach(i => i.removeAttribute('src')); c.querySelectorAll('hr.pb').forEach(i => i.removeAttribute('style')); c.querySelectorAll('[style*="--fs"]').forEach(i => { i.style.removeProperty('--fs'); if (!i.getAttribute('style')) i.removeAttribute('style'); }); return c.innerHTML.replace(/\u200b/g, ''); }
 
 // ---- pagination ----
 // Des blocs flottants pleine largeur occupent marges et intervalles : chaque ligne saute d'elle-même à la page suivante.
 function paginate() {
   const d = E.d; if (!d || d.kind !== 'doc') return;
-  const m = d.set, [W, H] = E.size, BH = H - m.mt - m.mb, G = E.gap, SK = m.mb + G + m.mt, ed = $('ed'), bx = $('fbox');
+  const m = d.set, [W, H] = E.size, BH = H - m.mt - m.mb, G = E.gap, SK = m.mb + G + m.mt, ed = $('ed'), bx = $('fbox'); if (ed.classList.contains('rul')) snapRul(ed);
   for (const t of ed.querySelectorAll('table')) { if (t.offsetHeight > BH && t.rows.length > 1) { let k = 1; const y = t.getBoundingClientRect().top; while (k < t.rows.length && (t.rows[k].getBoundingClientRect().bottom - y) / E.z < BH - 20) k++; const n = t.cloneNode(false), b = document.createElement('tbody'); [...t.rows].slice(k).forEach(r => b.append(r)); n.append(b); t.after(n); } }
   let N = Math.max(1, E.minPages());
   for (let it = 0; it < 400; it++) {
@@ -160,7 +160,7 @@ function paintDom(ctx, root, ref, z, y0, y1, words) {
     if (N === 'BLOCKQUOTE') { ctx.fillStyle = '#b9bcc4'; ctx.fillRect(b[0], Math.max(b[1], y0), 4, Math.min(b[1] + b[3], y1) - Math.max(b[1], y0)); }
     if (N === 'LI') {
       const fs = parseFloat(cs.fontSize), rg = document.createRange(); rg.selectNodeContents(el); const f = rg.getClientRects()[0], q = f ? R(f) : b, my = q[1] + q[3] / 2;
-      if (vis(q[1], q[3])) { ctx.fillStyle = cs.color; if (el.parentNode.classList.contains('ck')) { ctx.strokeStyle = '#8a8a90'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(b[0] - fs, my, fs * .48, 0, 7); if ('on' in el.dataset) { ctx.fillStyle = '#0a84ff'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(b[0] - fs * 1.22, my); ctx.lineTo(b[0] - fs * 1.05, my + fs * .18); ctx.lineTo(b[0] - fs * .76, my - fs * .2); } ctx.stroke(); } else if (el.parentNode.nodeName === 'OL') { ctx.font = `${fs}px ${cs.fontFamily}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText([...el.parentNode.children].indexOf(el) + 1 + '.', b[0] - 6, my); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; } else { ctx.beginPath(); ctx.arc(b[0] - fs * .7, my, fs * .17, 0, 7); ctx.fill(); } }
+      if (vis(q[1], q[3]) && !el.classList.contains('cnt')) { ctx.fillStyle = cs.color; if (el.parentNode.classList.contains('ck')) { ctx.strokeStyle = '#8a8a90'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.arc(b[0] - fs, my, fs * .48, 0, 7); if ('on' in el.dataset) { ctx.fillStyle = '#0a84ff'; ctx.fill(); ctx.strokeStyle = '#fff'; ctx.beginPath(); ctx.moveTo(b[0] - fs * 1.22, my); ctx.lineTo(b[0] - fs * 1.05, my + fs * .18); ctx.lineTo(b[0] - fs * .76, my - fs * .2); } ctx.stroke(); } else if (el.parentNode.nodeName === 'OL') { ctx.font = `${fs}px ${cs.fontFamily}`; ctx.textAlign = 'right'; ctx.textBaseline = 'middle'; ctx.fillText([...el.parentNode.children].indexOf(el) + (el.parentNode.start || 1) + '.', b[0] - 6, my); ctx.textAlign = 'left'; ctx.textBaseline = 'alphabetic'; } else { ctx.beginPath(); ctx.arc(b[0] - fs * .7, my, fs * .17, 0, 7); ctx.fill(); } }
     }
     for (const c of el.childNodes) {
       if (c.nodeType === 1) go(c);
