@@ -4,8 +4,12 @@ import UIKit
 // Tout ce qui s'ouvre par-dessus la page : petites fenêtres accrochées à un bouton, menus, couleurs et polices de l'iPad.
 // Une seule façon de faire, celle du système, pour que rien ne reste fermé.
 
+@MainActor private enum Retard { static weak var derniere: UIViewController? }
+
 /// Montre un écran dès que le précédent a fini de partir.
 @MainActor func presente(_ v: UIViewController, essais: Int = 400, encore: @escaping () -> Bool = { true }) {
+    // Une petite fenêtre en retard ne surgit pas après celle qu'on a demandée ensuite.
+    if let p = v as? any Passagere { if essais == 400 { Retard.derniere = v } else if Retard.derniere !== v { p.partie(); return } }
     guard encore() else { return }
     guard let h = dessus(), h.viewIfLoaded?.window != nil, h.transitionCoordinator == nil, h.presentedViewController == nil else {
         if essais > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { presente(v, essais: essais - 1, encore: encore) } }
@@ -43,6 +47,7 @@ final class ListePolices: UIFontPickerViewController, Passagere, UIFontPickerVie
     private var choisis: (String) -> Void = { _ in }
     /// Réveille la liste d'Apple d'avance : la première ouverture est lente.
     private static var reveil: ListePolices?
+    private static var servi = false
     static func prepare() { if reveil == nil { reveil = nouvelle("") { _ in }; reveil?.loadViewIfNeeded() }; reveillePalette(20) }
     /// Le nuancier vit dans un autre programme de l'iPad, qui ne démarre qu'une fois à l'écran : on l'y pose, invisible, pour que la première ouverture ne soit pas vide.
     private static func reveillePalette(_ essais: Int) {
@@ -57,7 +62,9 @@ final class ListePolices: UIFontPickerViewController, Passagere, UIFontPickerVie
     private static let palette = UIColorPickerViewController() // celle des couleurs aussi
     static func nouvelle(_ actuelle: String, _ f: @escaping (String) -> Void) -> ListePolices {
         let r = UIFontPickerViewController.Configuration(); r.includeFaces = false; r.displayUsingSystemFont = false
-        let v = ListePolices(configuration: r); v.choisis = f; v.delegate = v; v.preferredContentSize = CGSize(width: 340, height: 560)
+        let v: ListePolices
+        if !actuelle.isEmpty, let pret = reveil, !servi { v = pret; servi = true } else { v = ListePolices(configuration: r) } // la première fois, celle qui attend déjà
+        v.choisis = f; v.delegate = v; v.preferredContentSize = CGSize(width: 340, height: 560)
         if !actuelle.isEmpty { v.selectedFontDescriptor = UIFontDescriptor(fontAttributes: [.family: actuelle]) }
         return v
     }

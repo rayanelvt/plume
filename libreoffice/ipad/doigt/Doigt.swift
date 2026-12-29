@@ -233,6 +233,7 @@ final class Doigt: XCTestCase {
     }
 
     /// Chaque bouton de chaque onglet : il ouvre, il agit, ou on le note.
+    private var doivent: [String] { ["Police", "Taille", "Couleur du texte", "Surligneur", "Interligne", "Tableau", "Image", "Forme", "Thème", "Marges", "Orientation", "Format", "Colonnes", "Plus"] }
     func visite(_ doc: String, _ repere: String, _ onglets: [String]) {
         guard lance(doc, repere) else { return }
         for o in onglets {
@@ -242,9 +243,10 @@ final class Doigt: XCTestCase {
                 let b = app.buttons.matching(NSPredicate(format: "identifier == 'outil' AND label == %@", nom)).firstMatch
                 guard b.exists else { continue }
                 if !b.isEnabled { dit("   \(o), « \(nom) » : grisé"); continue }
-                approche(b); touche(b); _ = attends(2.2)
+                approche(b); let depart = Date(); touche(b); _ = attends(2.2)
+                if !ouvert, doivent.contains(nom), o != "Outils", attends(12) { dit("   \(o), « \(nom) » : ouvert après \(Int(Date().timeIntervalSince(depart))) s") }
                 if app.state != .runningForeground { juge(false, "\(o), « \(nom) » : PLANTAGE"); guard lance(doc, repere) else { return }; onglet(o); continue }
-                dit("   \(o), « \(nom) » : \(boite.exists ? "fenêtre du moteur" : fenetre ? "s'ouvre" : "agit")"); if !ouvert, ["Police", "Taille", "Couleur du texte", "Surligneur", "Interligne", "Tableau", "Image", "Forme", "Thème", "Marges", "Orientation", "Format", "Colonnes", "Plus"].contains(nom), o != "Outils" { juge(false, "\(o), « \(nom) » ne s'ouvre pas"); photo("muet " + nom) }; if ouvert { photo(o + " " + nom) }; ferme()
+                dit("   \(o), « \(nom) » : \(boite.exists ? "fenêtre du moteur" : fenetre ? "s'ouvre" : "agit")"); if !ouvert, doivent.contains(nom), o != "Outils" { juge(false, "\(o), « \(nom) » ne s'ouvre pas"); photo("muet " + nom) }; if ouvert { photo(o + " " + nom) }; ferme()
                 if !bouton(o).exists { photo("perdu " + nom); juge(false, "\(o), « \(nom) » : l'écran est perdu"); guard lance(doc, repere) else { return }; onglet(o) }
             }
         }
