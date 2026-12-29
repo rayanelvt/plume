@@ -1,4 +1,5 @@
 #if ESSAI
+import SwiftUI
 import UIKit
 /// Les gestes de la vérification automatique, lus dans PLUME_ESSAI : « ouvre … ; écris … ; photo nom ». L'app donnée n'a pas ce fichier.
 @MainActor enum Essai {
