@@ -55,7 +55,6 @@ final class ListePolices: UIFontPickerViewController, Passagere, UIFontPickerVie
     private var choisis: (String) -> Void = { _ in }
     /// Réveille la liste d'Apple d'avance : la première ouverture est lente.
     private static var reveil: ListePolices?
-    private static var servi = false
     static func prepare() { if reveil == nil { reveil = nouvelle("") { _ in }; reveil?.loadViewIfNeeded() }; reveillePalette(20) }
     /// Le nuancier vit dans un autre programme de l'iPad, qui ne démarre qu'une fois à l'écran : on l'y pose, invisible, pour que la première ouverture ne soit pas vide.
     private static func reveillePalette(_ essais: Int) {
@@ -70,9 +69,7 @@ final class ListePolices: UIFontPickerViewController, Passagere, UIFontPickerVie
     private static let palette = UIColorPickerViewController() // celle des couleurs aussi
     static func nouvelle(_ actuelle: String, _ f: @escaping (String) -> Void) -> ListePolices {
         let r = UIFontPickerViewController.Configuration(); r.includeFaces = false; r.displayUsingSystemFont = false
-        let v: ListePolices
-        if !actuelle.isEmpty, let pret = reveil, !servi { v = pret; servi = true } else { v = ListePolices(configuration: r) } // la première fois, celle qui attend déjà
-        v.choisis = f; v.delegate = v; v.preferredContentSize = CGSize(width: 340, height: 560)
+        let v = ListePolices(configuration: r); v.choisis = f; v.delegate = v; v.preferredContentSize = CGSize(width: 340, height: 560)
         if !actuelle.isEmpty { v.selectedFontDescriptor = UIFontDescriptor(fontAttributes: [.family: actuelle]) }
         return v
     }
