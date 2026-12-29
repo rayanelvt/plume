@@ -20,6 +20,7 @@ const DEF = { u: 0, bar: 'auto', dkp: true, tmode: 'page', finger: false, predic
   pen: { t: 'f', cols: ['#111111', '#0068d6', '#d70015'], c: 0, w: 1, ws: [1.6, 2.4, 3.8] }, hl: { cols: ['#ffe600', '#8ff06a', '#6fd8ff'], c: 0, w: 1, ws: [12, 18, 28], straight: false },
   er: { mode: 'stroke', w: 1, only: false, auto: false }, shape: { k: 'auto', c: 0, cols: ['#111111', '#0068d6', '#d70015'], w: 1, ws: [1.6, 2.6, 5], fill: '', dash: false }, tape: { c: '#ff9f0a', w: 1, ws: [18, 28, 42] }, side: false, sort: 'u' };
 let S = structuredClone(DEF);
+const pidsOf = d => [...d.pages.map(p => p.id), 'body', 'aud'];   // tout ce qu'un document enregistre à part
 const mapOf = k => ({ n: DB.docs, d: DB.folders, e: DB.elems })[k[0]];
 
 const dirty = new Set();       // clés à envoyer : « n_x », « s_main », « n_x/p1 »
@@ -33,7 +34,7 @@ function paintSync(e) {
 let setT; const saveS = () => { clearTimeout(setT); setT = setTimeout(() => putMeta('s_main', S), 400); };
 async function putMeta(k, v, keepU) {
   if (!keepU) v.u = Date.now();
-  if (v.demo) { delete v.demo; for (const p of [...v.pages.map(x => x.id), 'body']) if (await get('rec', k + '/' + p)) { v.v[p] ||= 1; dirty.add(k + '/' + p); } }
+  if (v.demo) { delete v.demo; for (const p of pidsOf(v)) if (await get('rec', k + '/' + p)) { v.v[p] ||= 1; dirty.add(k + '/' + p); } }
   if (mapOf(k)) mapOf(k).set(k, v);
   dirty.add(k); await put('rec', k, structuredClone(v)); saveDirty(); kick();
 }
@@ -48,7 +49,7 @@ async function getPage(dk, pid) {
   let r; try { r = await decRec(dk, await pull(k)); } catch { return loc; }
   if (!r) return loc;
   if (loc && !r.x && !loc.x && dirty.has(k)) {
-    if (pid === 'body') await keepCopy(d, loc);
+    if (pid === 'body') await keepCopy(d, loc); else if (pid === 'aud') { const ids = new Set(r.au.map(x => x.id)); r.au = r.au.concat(loc.au.filter(x => !ids.has(x.id))); }
     else { const seen = new Set(r.s); r.s = r.s.concat(loc.s.filter(x => !seen.has(x))); const ids = new Set(r.o.map(o => o.id)); r.o = r.o.concat(loc.o.filter(o => !ids.has(o.id))); }
   }
   await put('rec', k, d.lock && !r.x ? await encRec(KEYS.get(dk), d.lock, r) : r); return r;
@@ -59,7 +60,7 @@ async function keepCopy(d, body) {
 }
 async function delDoc(k) {
   const d = DB.docs.get(k); if (!d) return;
-  const pids = [...d.pages.map(p => p.id), 'body']; await verDrop(k); KEYS.delete(k);
+  const pids = pidsOf(d); await verDrop(k); KEYS.delete(k);
   for (const p of pids) { dirty.delete(k + '/' + p); await rm('rec', k + '/' + p); }
   for (const a in d.as || {}) if (![...DB.docs].some(([o, x]) => o !== k && x.as && a in x.as) && ![...DB.elems.values()].some(x => x.as && a in x.as)) { await rm('blob', a); const c = d.as[a]; if (c && cloud?.assets) cloud.assets.delete(c).catch(() => { }); }
   if (cloud) for (const p of pids) cloud.doc(k + '/' + p).delete().catch(() => { });
@@ -70,7 +71,7 @@ async function delDoc(k) {
 const urls = new Map();
 async function addAsset(blob, owner) { const k = 'a_' + uid(); await put('blob', k, blob); (owner.as ||= {})[k] = ''; upload(k, blob, owner); return k; }
 async function upload(k, blob, owner) {
-  if (!cloud?.assets) return;
+  if (!cloud?.assets || blob.type.startsWith('audio')) return;
   try { const r = await cloud.assets.upload(blob); owner.as[k] = r.id; for (const m of [DB.docs, DB.elems]) for (const [dk, d] of m) if (d === owner) putMeta(dk, d); } catch (e) { console.warn('envoi image', e); }
 }
 async function assetURL(k, owner) {

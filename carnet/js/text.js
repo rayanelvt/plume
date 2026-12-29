@@ -67,7 +67,8 @@ function restore() {
   if (document.activeElement !== e) e.focus({ preventScroll: true }); const s = getSelection(); s.removeAllRanges(); s.addRange(svR); return e;
 }
 function changed(e) { e.dispatchEvent(new Event('input', { bubbles: true })); }
-function ex(c, v) { const e = restore(); if (!e) return toast('Touche la page pour placer du texte'); document.execCommand('styleWithCSS', false, true); document.execCommand(c, false, v); changed(e); ribState(); }
+function ex(c, v) {
+  if (/^(in|out)dent$/.test(c)) { const n = curEd() && svR.startContainer, b = (n?.nodeType === 1 ? n : n?.parentElement)?.closest('li,blockquote'); if (n && !b) return setBlock(x => { const m = Math.max(0, (parseFloat(x.style.marginLeft) || 0) + (c === 'indent' ? 38 : -38)); x.style.marginLeft = m ? m + 'px' : ''; }); } const e = restore(); if (!e) return toast('Touche la page pour placer du texte'); document.execCommand('styleWithCSS', false, true); document.execCommand(c, false, v); changed(e); ribState(); }
 function blocks(e) {
   const r = getSelection().getRangeAt(0), o = [...e.querySelectorAll('p,h1,h2,h3,li,blockquote,pre,td,th,div:not(.toc)')].filter(b => r.intersectsNode(b) && !b.querySelector('p,h1,h2,h3,li,div'));
   return o;
@@ -138,7 +139,7 @@ function wire(el, owner) {   // événements communs au corps et aux blocs de te
     const t = e.clipboardData.getData('text/html'); if (t) { const c = sanitize(t, true); insertHTML(c.innerHTML); await hydrate(el, owner); changed(el); } else document.execCommand('insertText', false, e.clipboardData.getData('text/plain'));
   });
   el.addEventListener('click', e => { const li = e.target.closest?.('ul.ck>li'); if (li && e.target === li) { const r = li.getBoundingClientRect(); if ((e.clientX - r.left) / E.z < 2) { li.toggleAttribute('data-on'); changed(el); return; } } const a = e.target.closest?.('a'); if (a && (E.tool !== 'text')) { e.preventDefault(); openLink(a.getAttribute('href')); } });
-  el.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); const c = cellNow(); if (c) { const cs = [...c.closest('table').querySelectorAll('td,th')], n = cs[cs.indexOf(c) + (e.shiftKey ? -1 : 1)]; if (n) getSelection().collapse(n, 0); else if (!e.shiftKey) { tableOp('r+'); } } else ex(e.shiftKey ? 'outdent' : 'indent'); } });
+  el.addEventListener('keydown', e => { if (e.key === 'Tab') { e.preventDefault(); const c = cellNow(); if (c && layTable(c)?.matches('.cols')) { const n = c[e.shiftKey ? 'previousElementSibling' : 'nextElementSibling']; if (n) { caretTo(n.querySelector('p') || n); return; } } if (c && !layTable(c)) { const cs = [...c.closest('table').querySelectorAll('td,th')], n = cs[cs.indexOf(c) + (e.shiftKey ? -1 : 1)]; if (n) getSelection().collapse(n, 0); else if (!e.shiftKey) { tableOp('r+'); } } else ex(e.shiftKey ? 'outdent' : 'indent'); } });
 }
 async function insertImgText(f) { const o = E.d, b = await shrink(f), k = await addAsset(b, o), u = await assetURL(k, o); insertHTML(`<img data-a="${k}" src="${u}">`); setTimeout(repaginate, 200); }
 function openLink(u) { if (/^https?:|^mailto:/.test(u || '')) h('a', { href: u, target: '_blank', rel: 'noopener' }).click(); }
@@ -156,7 +157,7 @@ function paintDom(ctx, root, ref, z, y0, y1, words) {
     if (N === 'IMG') { if (el.complete && el.naturalWidth) ctx.drawImage(el, b[0], b[1], b[2], b[3]); return; }
     if (N === 'HR') { if (!el.classList.contains('pb')) { ctx.strokeStyle = '#b5b5bc'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(b[0], b[1]); ctx.lineTo(b[0] + b[2], b[1]); ctx.stroke(); } return; }
     if (okBg(cs.backgroundColor)) { ctx.fillStyle = cs.backgroundColor; for (const r of cs.display === 'inline' ? el.getClientRects() : [el.getBoundingClientRect()]) ctx.fillRect(...R(r)); }
-    if (/^T[DH]$/.test(N) || el.classList.contains('toc')) { ctx.strokeStyle = '#9a9aa2'; ctx.lineWidth = 1; ctx.strokeRect(...b); }
+    if (N === 'TD' && el.closest('.enc')) { ctx.fillStyle = cs.borderLeftColor; ctx.fillRect(b[0], b[1], 5, b[3]); } else if (N === 'TD' && el.closest('.cols')) { } else if (/^T[DH]$/.test(N) || el.classList.contains('toc')) { ctx.strokeStyle = '#9a9aa2'; ctx.lineWidth = 1; ctx.strokeRect(...b); }
     if (N === 'BLOCKQUOTE') { ctx.fillStyle = '#b9bcc4'; ctx.fillRect(b[0], Math.max(b[1], y0), 4, Math.min(b[1] + b[3], y1) - Math.max(b[1], y0)); }
     if (N === 'LI') {
       const fs = parseFloat(cs.fontSize), rg = document.createRange(); rg.selectNodeContents(el); const f = rg.getClientRects()[0], q = f ? R(f) : b, my = q[1] + q[3] / 2;

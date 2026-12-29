@@ -30,7 +30,7 @@ function sortMenu(a) {
   const st = (k, v) => () => { S[k] = v; saveS(); renderGrid(); };
   menu(a, [h('h3', {}, 'Affichage'), ['tiles', 'Grille', st('lview', 0), S.lview ? '' : 'on'], ['list', 'Liste', st('lview', 1), S.lview ? 'on' : ''], S.lview ? null : h('div', { class: 'pad' }, seg([[120, 'Petites'], [160, 'Moyennes'], [220, 'Grandes']], S.csz || 160, v => { S.csz = v; saveS(); renderGrid(); })), h('h3', {}, 'Trier par'), ...[['u', 'Modification'], ['c', 'Création'], ['t', 'Nom'], ['k', 'Type'], ['m', 'Ordre personnalisé']].map(([k, l]) => ['', l, st('sort', k), S.sort === k ? 'on' : '']), h('h3', {}, 'Montrer'), ...['', 'Cahier', 'Document', 'PDF'].map(k => ['', k ? k + 's' : 'Tous les types', st('only', k), (S.only || '') === k ? 'on' : ''])].filter(Boolean));
 }
-function libMenu(a) { menu(a, [['settings', 'Réglages', () => settingsHub()], ['palette', 'Couleur de la barre du haut', () => barMenu(a)], '-', ['download', 'Sauvegarder toute la bibliothèque', () => exportSafe(() => backup(alive().map(x => x[0])))], ['upload', 'Restaurer une sauvegarde', () => pickFile('.json,application/json', f => restoreFile(f[0]))]]); }
+function libMenu(a) { menu(a, [['settings', 'Réglages', () => settingsHub()], ['palette', 'Couleur de la barre du haut', () => barMenu(a)], ...(caps.ai ? ['-', ['spark', 'Chercher par le sens…', askLib], ['folder', 'Proposer un rangement…', tidyLib]] : []), '-', ['download', 'Sauvegarder toute la bibliothèque', () => exportSafe(() => backup(alive().map(x => x[0])))], ['upload', 'Restaurer une sauvegarde', () => pickFile('.json,application/json', f => restoreFile(f[0]))]]); }
 
 // ---- contenu ----
 function docsIn(v = view0) {
@@ -61,13 +61,14 @@ function renderGrid() {
 
 // ---- recherche universelle : titres, étiquettes, texte, PDF, commentaires, écriture reconnue ----
 const IX = new Map();
-const recText = r => { const o = []; for (const x of r.o || []) if (x.html) o.push(new DOMParser().parseFromString(x.html.replace(/<\/(p|li|h\d|td|th|div)>/g, ' $&'), 'text/html').body.textContent); else if (x.k === 'cm') o.push(x.t); if (r.html) o.push(new DOMParser().parseFromString(r.html.replace(/<\/(p|li|h\d|td|th|div)>/g, ' $&'), 'text/html').body.textContent); if (r.tx) o.push(r.tx); if (r.oc) o.push(r.oc); return o.join(' ').replace(/\s+/g, ' '); };
+const recText = r => { const o = []; for (const x of r.o || []) if (x.html) o.push(new DOMParser().parseFromString(x.html.replace(/<\/(p|li|h\d|td|th|div)>/g, ' $&'), 'text/html').body.textContent); else if (x.k === 'cm') o.push(x.t); if (r.html) o.push(new DOMParser().parseFromString(r.html.replace(/<\/(p|li|h\d|td|th|div)>/g, ' $&'), 'text/html').body.textContent); if (r.tx) o.push(r.tx); if (r.oc) o.push(r.oc); for (const a of r.au || []) o.push(a.t, ...a.mk.map(m => m[1]), ...a.tr.map(t => t[1])); return o.join(' ').replace(/\s+/g, ' '); };
 async function pageText(k, id) { const d = DB.docs.get(k), u = d.v?.[id] || 0, c = IX.get(k + '/' + id); if (c && c.u === u) return c.t; const r = await get('rec', k + '/' + id), t = r ? recText(r) : ''; IX.set(k + '/' + id, { u, t }); return t; }
 async function searchAll() {
   const q = query.trim(), n = nz1(q); if (!q) { qRes = null; return renderGrid(); } const out = [], cutT = (t, i) => (i > 30 ? '…' : '') + t.slice(Math.max(0, i - 30), i + 80) + '…'; renderGrid();
   for (const [k, d] of alive()) {
     if (d.bin) continue; if (query.trim() !== q) return; let hit = nz1(d.title).includes(n) || (d.tg || []).some(t => nz1(t).includes(n)) ? { k, p: 0, t: 'Titre ou étiquette', s: 2 } : null; if (d.lock) { hit && out.push(hit); continue; }
     if (d.kind === 'doc') { const t = await pageText(k, 'body') || d.ex || '', i = nz1(t).indexOf(n); if (i >= 0) hit = { k, p: 0, t: cutT(t, i), s: hit ? 3 : 1 }; }
+    { const t = await pageText(k, 'aud'), i = t ? nz1(t).indexOf(n) : -1; if (i >= 0 && !hit) hit = { k, p: 0, t: 'Audio : ' + cutT(t, i), s: 1 }; }
     let more = 0; for (let j = 0; j < d.pages.length; j++) { const t = await pageText(k, d.pages[j].id), i = t ? nz1(t).indexOf(n) : -1; if (i < 0) continue; if (hit?.p || hit && !hit.pg && hit.s === 1) { more++; continue; } hit = { k, p: j, pg: 1, t: `Page ${j + 1} : ${cutT(t, i)}`, s: hit ? 3 : 1 }; }
     if (!hit && d.ex && nz1(d.ex).includes(n)) hit = { k, p: 0, t: cutT(d.ex, nz1(d.ex).indexOf(n)), s: 1 }; if (hit) { if (more) hit.t += ` (et ${more} autre${more > 1 ? 's' : ''} page${more > 1 ? 's' : ''})`; out.push(hit); }
   }

@@ -13,9 +13,9 @@ async function unlock(k) {
   const d = DB.docs.get(k); if (!d.lock || KEYS.has(k)) return true; for (let n = 0; ; n++) { const c = await askCode(`« ${d.title} » est protégé`, n ? 'Code incorrect, réessaie.' : 'Entre le code pour l’ouvrir.', 'Ouvrir'); if (c == null) return false; const key = await mkKey(c, u6(d.lock.s)); try { await unseal(key, d.lock.c); KEYS.set(k, key); return true; } catch { } }
 }
 async function lockDlg(k) {
-  const d = DB.docs.get(k), all = async () => { const o = []; for (const p of [...d.pages.map(x => x.id), 'body']) { const r = await getPage(k, p); if (r) o.push([p, r]); } return o; };
+  const d = DB.docs.get(k), all = async () => { const o = []; for (const p of pidsOf(d)) { const r = await getPage(k, p); if (r) o.push([p, r]); } return o; };
   if (d.lock) { if (!await unlock(k)) return; const l = await all(); delete d.lock; for (const [p, r] of l) await putPage(k, p, r); KEYS.delete(k); if (d.kind === 'doc') { const b = l.find(x => x[0] === 'body'); if (b) d.ex = recText(b[1]).slice(0, 20000); } await putMeta(k, d); renderLib(); return toast('Code retiré'); }
-  const c = await askCode('Protéger par un code', 'Le texte et l’écriture seront chiffrés sur cet appareil et en ligne. Le titre, les photos et les PDF importés ne le sont pas. Si tu oublies le code, personne ne pourra rouvrir ce document.', 'Protéger', true); if (!c) return;
+  const c = await askCode('Protéger par un code', 'Le texte et l’écriture seront chiffrés sur cet appareil et en ligne. Le titre, les photos, les sons et les PDF importés ne le sont pas. Si tu oublies le code, personne ne pourra rouvrir ce document.', 'Protéger', true); if (!c) return;
   if (E.k === k) await closeDoc(true); const s = crypto.getRandomValues(new Uint8Array(16)), key = await mkKey(c, s), l = await all(); d.lock = { s: b6(s), c: await seal(key, { ok: 1 }) }; KEYS.set(k, key); delete d.ex; delete d.th; for (const [p, r] of l) await putPage(k, p, r); await putMeta(k, d); await verDrop(k); for (const x of [...IX.keys()]) if (x.startsWith(k + '/')) IX.delete(x); KEYS.delete(k); if (!$('edt').hidden) { $('edt').hidden = true; $('lib').hidden = false; } renderLib(); toast('Document protégé');
 }
 
@@ -25,14 +25,14 @@ const verList = async k => await get('rec', vk(k)) || [];
 const snap = (k, name) => snapB = snapB.then(() => snap1(k, name)).catch(e => console.warn('version', e));
 async function snap1(k, name) {
   const d = DB.docs.get(k); if (!d || d.del || d.demo) return; const l = await verList(k), sig = JSON.stringify([d.pages.map(p => p.id), d.v || {}]), last = l.at(-1); if (last && last.sig === sig && !name) return; if (!name && last && Date.now() - last.t < 6e5) return;
-  const m = structuredClone(d); delete m.th; delete m.ex; const ids = [...d.pages.map(p => p.id), 'body'].filter(p => d.v?.[p]), v = {}; for (const p of ids) { const u = d.v[p], q = `${vk(k)}/${p}@${u}`; v[p] = u; if (!await get('rec', q)) { const r = await get('rec', k + '/' + p); if (r) await put('rec', q, r); else delete v[p]; } }
+  const m = structuredClone(d); delete m.th; delete m.ex; const ids = pidsOf(d).filter(p => d.v?.[p]), v = {}; for (const p of ids) { const u = d.v[p], q = `${vk(k)}/${p}@${u}`; v[p] = u; if (!await get('rec', q)) { const r = await get('rec', k + '/' + p); if (r) await put('rec', q, r); else delete v[p]; } }
   l.push({ t: Date.now(), n: name || '', sig, m, v, pg: d.pages.length }); const named = l.filter(x => x.n), auto = l.filter(x => !x.n), day = new Set(), keep = new Set([...named.slice(-20), ...auto.slice(-10), ...auto.slice(0, -10).filter(x => { const q = new Date(x.t).toDateString(); if (day.has(q)) return false; day.add(q); return true; }).slice(-20)]); await verWrite(k, l.filter(x => keep.has(x)), l);
 }
 async function verWrite(k, l, was) { const use = new Set(l.flatMap(x => Object.entries(x.v).map(([p, u]) => p + '@' + u))); for (const x of was) for (const [p, u] of Object.entries(x.v)) if (!use.has(p + '@' + u)) await rm('rec', `${vk(k)}/${p}@${u}`); await put('rec', vk(k), l); }
 async function verDrop(k) { const l = await verList(k); await verWrite(k, [], l); await rm('rec', vk(k)); }
 async function verRestore(k, x) {
   const op = E.k === k; if (op) await closeDoc(true); await snap(k, 'Avant restauration'); const d = DB.docs.get(k); let lost = 0;
-  for (const [p, u] of Object.entries(x.v)) { const r = await get('rec', `${vk(k)}/${p}@${u}`); if (r) { r.u = 0; await putPage(k, p, structuredClone(r)); } else lost++; }
+  for (const [p, u] of Object.entries(x.v)) { if (p === 'aud') continue; const r = await get('rec', `${vk(k)}/${p}@${u}`); if (r) { r.u = 0; await putPage(k, p, structuredClone(r)); } else lost++; }
   Object.assign(d, { pages: structuredClone(x.m.pages), m: Date.now() }); for (const q of ['set', 'paper', 'bg', 'fp', 'cov', 'lock', 'min', 'hs']) x.m[q] === undefined ? delete d[q] : d[q] = structuredClone(x.m[q]); d.as = { ...x.m.as, ...d.as }; for (const p of d.pages) if (!x.v[p.id] && d.v?.[p.id]) await putPage(k, p.id, { s: [], o: [] }); if (!d.lock) KEYS.delete(k); await putMeta(k, d); toast(lost ? `${lost} page(s) de cette version n’étaient pas sur cet appareil` : 'Version rétablie'); if (op) openDoc(k); else renderLib();
 }
 async function verCopy(k, x) { const n = 'n_' + uid(), c = structuredClone(x.m); c.title += ' (' + new Date(x.t).toLocaleDateString('fr-FR') + ')'; c.c = c.m = Date.now(); c.v = {}; DB.docs.set(n, c); if (KEYS.has(k)) KEYS.set(n, KEYS.get(k)); for (const [p, u] of Object.entries(x.v)) { const r = await get('rec', `${vk(k)}/${p}@${u}`); if (r) await putPage(n, p, structuredClone(r)); } await putMeta(n, c); renderLib(); openDoc(n); }
@@ -46,7 +46,7 @@ const mo = n => n < 1e5 ? Math.max(1, Math.round(n / 1000)) + ' ko' : (n / 1e6).
 async function sizes() {   // taille locale de chaque document, versions et fichiers sans propriétaire
   const R = { docs: new Map(), ver: 0, orph: [], os: 0, tot: 0 }; if (!idb) return R; const own = new Map(); for (const [k, d] of [...DB.docs, ...DB.elems]) for (const a in d.as || {}) own.set(a, k);
   const ks = await tx('rec', 'readonly', s => s.getAllKeys()); for (const k of ks) { const v = await get('rec', k), n = JSON.stringify(v ?? '').length; R.tot += n; if (k.startsWith('h_')) R.ver += n; else if (/^n_/.test(k)) { const d = k.split('/')[0]; R.docs.set(d, (R.docs.get(d) || 0) + n); } }
-  for (const k of await tx('blob', 'readonly', s => s.getAllKeys())) { const b = await get('blob', k), n = b?.size || 0; R.tot += n; const o = own.get(k); if (o) R.docs.set(o, (R.docs.get(o) || 0) + n); else { R.orph.push(k); R.os += n; } } return R;
+  for (const k of await tx('blob', 'readonly', s => s.getAllKeys())) { const b = await get('blob', k), n = b?.size || 0; R.tot += n; const o = own.get(k); if (o) R.docs.set(o, (R.docs.get(o) || 0) + n); else if (k.startsWith('a_')) { R.orph.push(k); R.os += n; } } return R;
 }
 async function storageView(g) {
   g.replaceChildren(h('p', {}, 'Calcul…')); const r = await sizes(), q = await navigator.storage?.estimate?.().catch(() => null), l = [...r.docs].filter(([k]) => tabOk(k) || DB.docs.get(k)?.bin).sort((a, b) => b[1] - a[1]), bin = alive().filter(([, d]) => d.bin), act = (t, s, f, on = true) => h('div', { class: 'ln' }, h('span', {}, t, h('small', {}, s)), h('button', { class: 'btn g', disabled: !on, onclick: async () => { await f(); storageView(g); } }, 'Libérer'));

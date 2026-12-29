@@ -11,7 +11,7 @@ async function openDoc(k, page = 0, quiet) {
   E.k = k; E.d = d; E.un = []; E.re = []; E.pages = []; world.replaceChildren(); E.gap = 24;
   $('lib').hidden = true; $('edt').hidden = false; try { localStorage.pcOpen = k; } catch { }
   E.size = d.kind === 'doc' ? d.set.size.slice() : [Math.max(...d.pages.map(p => p.sz[0])), 0];
-  E.vm = d.kind === 'doc' ? 'c' : d.vm || S.vm || 'c'; E.one = page; floatBar(); buildBars(); tabsBar(); navBtn(); measure();
+  E.vm = d.kind === 'doc' ? 'c' : d.vm || S.vm || 'c'; E.one = page; floatBar(); buildBars(); tabsBar(); navBtn(); applyHs(); auLoad(k); measure();
   if (d.kind === 'doc') {
     const m = d.set;
     const ed = h('div', { id: 'ed', class: 'rt', contenteditable: 'true', spellcheck: 'true', lang: 'fr', 'aria-label': 'Texte du document' });
@@ -25,11 +25,11 @@ async function openDoc(k, page = 0, quiet) {
   E.setPages = N => { const p = d.pages; let c = 0; while (p.length < N) { p.push({ id: uid() }); c = 1; } while (p.length > N && !p.at(-1).n) { p.pop(); c = 1; } if (c || E.pages.length !== p.length) { layout(); } };
   layout(); fitWidth(); if (d.kind === 'doc') paginate();
   if (page) goPage(page, 1); else sc.scrollTop = 0;
-  setTool(d.kind === 'doc' && !d.used ? 'text' : S.tool === 'text' && d.kind !== 'doc' ? 'pen' : S.tool); d.used = 1;
+  setTool(d.kind === 'doc' && !d.used ? 'text' : S.tool === 'text' && d.kind !== 'doc' ? 'pen' : S.tool); if (d.kind === 'doc' && !d.used) { const l = $('ed').lastElementChild, f = $('ed').firstElementChild; svR = document.createRange(); svR.selectNodeContents(f?.textContent ? f : l || $('ed')); svR.collapse(!f?.textContent); restore(); } d.used = 1;
   if (S.side && innerWidth > 700) toggleSide(true); update();
 }
 async function closeDoc(stay) {
-  if (!E.d) return; const k = E.k, d = E.d; blurText(); flushText(); await Promise.all(E.pages.map(p => savePage(p, true)));
+  if (!E.d) return; if (AU.r) await auStop(); if (!E.d) return; const k = E.k, d = E.d; AU.el.pause(); AU.l = []; AU.cur = AU.src = null; $('aupl').hidden = true; blurText(); flushText(); await Promise.all(E.pages.map(p => savePage(p, true)));
   if (!d.lock) try { d.th = await coverThumb(); } catch { } if (d.chg) { delete d.chg; d.m = Date.now(); await putMeta(k, d); } snap(k); if (!stay) KEYS.clear();
   clearSel(); E.pages.forEach(unmount); E.d = null; E.k = ''; E.pages = []; world.replaceChildren(); $('find').hidden = true; $('mpan').hidden = true; $('rib').hidden = true; $('side').hidden = true; svR = null; closePop();
   if (!stay) { $('edt').hidden = true; $('edt').classList.remove('full'); $('fullx').hidden = true; $('lib').hidden = false; pks = null; try { delete localStorage.pcOpen; } catch { } renderLib(); }
@@ -89,13 +89,13 @@ function update() {
   placeSel();
 }
 function load(P) {
-  return P.ld ||= getPage(E.k, P.id).then(r => { P.s = (r?.s || []).map(unpack); P.o = r?.o || []; P.tx = r?.tx; P.oc = r?.oc; P.ok = true; }).catch(e => { P.ld = null; throw e; });
+  return P.ld ||= getPage(E.k, P.id).then(r => { P.s = (r?.s || []).map(unpack); P.o = r?.o || []; P.tx = r?.tx; P.oc = r?.oc; P.ocn = r?.ocn; P.ok = true; }).catch(e => { P.ld = null; throw e; });
 }
 async function mount(P) {
   P.on = true; if (P.m.img && !P.el.querySelector('img')) { const u = await assetURL(P.m.img, E.d); if (P.on) P.el.prepend(h('img', { src: u, alt: '' })); }
-  const k = E.k; await load(P); if (P.on && E.k === k) { paintPage(P); drawObjs(P); }
+  const k = E.k; await load(P); if (P.on && E.k === k) { paintPage(P); drawObjs(P); auBadge(P); }
 }
-function unmount(P) { P.on = false; for (const c of ['ink', 'hlc']) if (P[c]) { P[c].width = P[c].height = 0; P[c].remove(); P[c] = null; } P.win = null; P.ov.querySelectorAll('.ob,.tp,.cmk,.cxs').forEach(x => x.remove()); P.el.querySelector('img')?.remove(); }
+function unmount(P) { P.on = false; for (const c of ['ink', 'hlc']) if (P[c]) { P[c].width = P[c].height = 0; P[c].remove(); P[c] = null; } P.win = null; P.ov.querySelectorAll('.ob,.tp,.cmk,.cxs,.aub,.aus').forEach(x => x.remove()); P.el.querySelector('img')?.remove(); }
 function wantWin(P) {
   const R = E.z * dpr(); if (P.w * P.h * R * R < 7e6) return { b: [0, 0, P.w, P.h], R };
   const v = view(), mx = v[2] * .3, my = v[3] * .3; const x0 = clamp(v[0] - P.x - mx, 0, P.w), y0 = clamp(v[1] - P.y - my, 0, P.h), x1 = clamp(v[0] - P.x + v[2] + mx, 0, P.w), y1 = clamp(v[1] - P.y + v[3] + my, 0, P.h);
@@ -150,6 +150,7 @@ function blurText() { if (edOf(document.activeElement)) document.activeElement.b
 // ---- texte : historique et enregistrement ----
 let txP = null, txT;
 function textDirty(id, el, P) {
+  if (AU.r) auLog(P || pageNow());
   if (txP && txP.id !== id) flushText();
   if (!txP) txP = { id, el, P, was: id === 'body' ? E.tx0 : objOf(P, id)?.html || '' };
   clearTimeout(txT); txT = setTimeout(flushText, 450);
@@ -167,7 +168,7 @@ function hist(x) { E.un.push(x); if (E.un.length > 200) E.un.shift(); E.re = [];
 function undoState() { const a = $('bun'), b = $('bre'); if (a) { a.disabled = !E.un.length; b.disabled = !E.re.length; } }
 function edit(P, s, o, bb) { if (o !== P.o) o = cxPrune(o); hist({ P: P.id, s0: P.s, o0: P.o, s1: s, o1: o }); setPage(P, s, o, bb); }
 function setPage(P, s, o, bb) {
-  if (s !== P.s) { if (bb === undefined) { const A = new Set(P.s), B = new Set(s); for (const x of P.s) if (!B.has(x)) bb = uni(bb, x.bb); for (const x of s) if (!A.has(x)) bb = uni(bb, x.bb); } P.s = s; repaint(P, bb); }
+  if (s !== P.s) { if (bb === undefined) { const A = new Set(P.s), B = new Set(s); for (const x of P.s) if (!B.has(x)) bb = uni(bb, x.bb); for (const x of s) if (!A.has(x)) bb = uni(bb, x.bb); } if (AU.r && bb && s.length > P.s.length) auLog(P, bb); P.s = s; repaint(P, bb); }
   if (o !== P.o) { P.o = o; if (P.on) drawObjs(P); } savePage(P);
 }
 async function step(from, to, k) {
@@ -179,7 +180,7 @@ async function step(from, to, k) {
 }
 const undo = () => step(E.un, E.re, 0), redo = () => step(E.re, E.un, 1);
 function savePage(P, now) {
-  if (!P.ok) return; const k = E.k; const go = async () => { if (E.act && !now) { P.svt = setTimeout(go, 500); return; } P.svt = 0; const d = DB.docs.get(k); if (!d || d.del) return; const n = P.s.length || P.o.length ? 1 : 0; if (d.kind === 'doc' && !!P.m.n !== !!n) { P.m.n = n; if (E.k === k) repaginate(); } d.chg = 1; await putPage(k, P.id, { s: P.s.map(pack), o: P.o, tx: P.tx, oc: P.oc }); };
+  if (!P.ok) return; const k = E.k; const go = async () => { if (E.act && !now) { P.svt = setTimeout(go, 500); return; } P.svt = 0; const d = DB.docs.get(k); if (!d || d.del) return; const n = P.s.length || P.o.length ? 1 : 0; if (d.kind === 'doc' && !!P.m.n !== !!n) { P.m.n = n; if (E.k === k) repaginate(); } d.chg = 1; await putPage(k, P.id, { s: P.s.map(pack), o: P.o, tx: P.tx, oc: P.oc, ocn: P.ocn }); };
   if (now) { if (P.svt) { clearTimeout(P.svt); return go(); } return; }
   clearTimeout(P.svt); P.svt = setTimeout(go, 350); thumbDirty(P);
 }
@@ -190,7 +191,7 @@ for (const ev of ['pagehide', 'visibilitychange']) addEventListener(ev, () => { 
 const drawing = () => E.tool !== 'text' && E.tool !== 'read';
 function hitPage(e) { const r = world.getBoundingClientRect(), x = (e.clientX - r.left) / E.z, y = (e.clientY - r.top) / E.z; const P = E.pages.find(p => !p.hid && y >= p.y - E.gap / 2 && y < p.y + p.h + E.gap / 2 && x >= p.x && x <= p.x + p.w); if (P) E.lp = P; return P || null; }
 sc.addEventListener('pointerdown', e => {
-  if (!E.d || e.target.closest('#sel,.h')) return; if (e.pointerType === 'pen') E.lastPen = performance.now();
+  if (!E.d || e.target.closest('#sel,.h,.aub')) return; if (e.pointerType === 'pen') E.lastPen = performance.now();
   if (!drawing()) return; const ok = e.pointerType === 'pen' || (e.pointerType === 'mouse' && e.button === 0) || (e.pointerType === 'touch' && S.finger && !E.pinch && performance.now() - E.lastPen > 500);
   if (!ok || E.act) return; const P = hitPage(e); if (!P || !P.ok || !P.win) return; e.preventDefault(); if (curPop) closePop(); clearSel(); wx.dk = tl.dk = dkOf(P); if (E.tool === 'hl') wet.style.mixBlendMode = tail.style.mixBlendMode = wx.dk ? '' : 'multiply';
   try { sc.setPointerCapture(e.pointerId); } catch { }
@@ -243,7 +244,7 @@ T.pen = T.hl = {
     if (cancel && a.p.length < 9) return; if (!a.snap && !(a.t === 'hl' && (S.hl.straight || S.hl.t === 'u')) && a.p.length > 3 && a.raw) { const l = a.p.length; if (Math.hypot(a.raw[0] - a.p[l - 3], a.raw[1] - a.p[l - 2]) > .3) a.p.push(a.raw[0], a.raw[1], a.p[l - 1]); }
     const s = a.fin || box({ ...a.s, p: Float32Array.from(a.p) }), P = a.P; if (!s.p.length) return; s.c = withAl(s.c, a.al);
     if (S.scribErase && a.t === 'pen' && !a.snap) { const hit = scribble(P, s); if (hit) { edit(P, P.s.filter(x => !hit.has(x)), P.o); return; } }
-    const o = P.o, was = P.s; P.s = [...was, s]; drawStroke(cv(P, isHL(s) ? 'hlc' : 'ink'), s); hist({ P: P.id, s0: was, o0: o, s1: P.s, o1: o }); savePage(P);
+    const o = P.o, was = P.s; P.s = [...was, s]; drawStroke(cv(P, isHL(s) ? 'hlc' : 'ink'), s); hist({ P: P.id, s0: was, o0: o, s1: P.s, o1: o }); if (AU.r) auLog(P, s.bb); savePage(P);
   }
 };
 function scribble(P, s) { const p = s.p; let tv = 0, last = 0, L = 0; const W = s.bb[2] - s.bb[0], H = s.bb[3] - s.bb[1], ax = W > H ? 0 : 1; for (let i = 6; i < p.length; i += 3) { const d = p[i + ax] - p[i + ax - 6]; L += Math.hypot(p[i] - p[i - 3], p[i + 1] - p[i - 2]); if (Math.abs(d) > .8) { const g = Math.sign(d); if (last && g !== last) tv++; last = g; } } if (tv < 5 || L < Math.max(W, H) * 4.5) return null; const r = new Set(P.s.filter(x => { if (x.lk || !hitBB(x.bb, s.bb)) return false; const ix = Math.min(x.bb[2], s.bb[2]) - Math.max(x.bb[0], s.bb[0]), iy = Math.min(x.bb[3], s.bb[3]) - Math.max(x.bb[1], s.bb[1]); return ix * iy > .45 * (x.bb[2] - x.bb[0]) * (x.bb[3] - x.bb[1]); })); return r.size ? r : null; }
@@ -399,7 +400,7 @@ function buildBars() {
   const d = E.d, r1 = $('r1'), r2 = $('r2'), sy = h('span', { id: 'sync' });
   r1.replaceChildren(btn('back', 'Bibliothèque', () => closeDoc()), btn('side', 'Pages et plan', () => toggleSide()), h('button', { id: 'ttl', title: 'Renommer', onclick: () => askText('Renommer', d.title, v => { if (v) { d.title = v; $('ttl').textContent = v; touchDoc(); } }) }, d.title), sy, h('div', { class: 'sp' }),
     h('button', { class: 'b', id: 'bun', 'aria-label': 'Annuler', title: 'Annuler', onclick: undo }, ic('undo')), h('button', { class: 'b', id: 'bre', 'aria-label': 'Rétablir', title: 'Rétablir', onclick: redo }, ic('redo')), h('i', { class: 'vr' }),
-    btn('eye', 'Mode lecture', () => setTool(E.tool === 'read' ? E.prev || 'pen' : 'read'), 'opt'), btn('search', 'Rechercher', () => toggleFind()), btn('addpage', 'Ajouter une page', e => addPageMenu(e.currentTarget), 'opt'), btn('full', 'Plein écran', () => fullOn(), 'opt'), btn('share', 'Exporter', e => exportMenu(e.currentTarget)), btn('more', 'Réglages', e => moreMenu(e.currentTarget)));
+    btn('eye', 'Mode lecture', () => setTool(E.tool === 'read' ? E.prev || 'pen' : 'read'), 'opt'), btn('search', 'Rechercher', () => toggleFind()), btn('addpage', 'Ajouter une page', e => addPageMenu(e.currentTarget), 'opt'), btn('full', 'Plein écran', () => fullOn(), 'opt'), btn('mic', 'Audio', () => auPanel()), btn('spark', 'Aide de Claude', () => assistDlg(), 'opt'), btn('share', 'Exporter', e => exportMenu(e.currentTarget)), btn('more', 'Réglages', e => moreMenu(e.currentTarget)));
   paintSync(sy);
   r2.replaceChildren(h('div', { class: 'hs', id: 'tools' }, TOOLS.map(([t, i, l]) => h('button', { class: 'b sm', 'data-t': t, 'aria-label': l, title: l, onclick: e => pickTool(t, e.currentTarget) }, ic(i)))), h('i', { class: 'vr' }), h('div', { class: 'hs', id: 'opts' }));
   undoState(); applyBar();
@@ -447,8 +448,8 @@ function buildRib() {
   const r = $('rib'); r.className = 'hs';
   const colorPop = (e, cmd, list, none) => popK(e.currentTarget, swatches(list, '', c => { closePop(); ex(cmd, c || (cmd === 'foreColor' ? '#111111' : 'transparent')); }, none));
   r.replaceChildren(
-    keep(h('button', { class: 'sel', id: 'rsty', style: 'min-width:96px', onclick: e => popK(e.currentTarget, STY.map(([k, l]) => { const m = mi('', l, () => setStyle(k)); m.firstChild.style.cssText = { ti: 'font-size:26px;font-weight:700', st: 'font-size:19px;opacity:.7', h1: 'font-size:23px;font-weight:700', h2: 'font-size:20px;font-weight:700', h3: 'font-size:18px;font-weight:700', blockquote: 'font-style:italic', pre: 'font-family:Menlo,monospace;font-size:15px' }[k] || ''; return m; })) }, 'Normal', ic('down'))),
-    keep(h('button', { class: 'sel', id: 'rfon', onclick: e => popK(e.currentTarget, FONTS.map(([l, f]) => { const m = mi('', l, () => ex('fontName', f)); m.style.fontFamily = f; return m; })) }, 'Police', ic('down'))),
+    keep(h('button', { class: 'sel', id: 'rsty', style: 'min-width:96px', onclick: e => popK(e.currentTarget, STY.map(([k, l]) => { const m = mi('', l, () => setStyle(k)); m.firstChild.style.cssText = { ti: 'font-size:26px;font-weight:700', st: 'font-size:19px;opacity:.7', h1: 'font-size:23px;font-weight:700', h2: 'font-size:20px;font-weight:700', h3: 'font-size:18px;font-weight:700', blockquote: 'font-style:italic', pre: 'font-family:Menlo,monospace;font-size:15px' }[k] || ''; return m; }), h('hr'), mi('sliders', 'Modifier les styles…', stylesDlg)) }, 'Normal', ic('down'))),
+    keep(h('button', { class: 'sel', id: 'rfon', onclick: e => fontMenu(e.currentTarget) }, 'Police', ic('down'))),
     keep(h('button', { class: 'sel', id: 'rsiz', onclick: e => popK(e.currentTarget, SZ.map(s => mi('', pt(s) + ' pt', () => setSize(s)))) }, '12', ic('down'))),
     rb('bold', 'Gras', () => ex('bold'), 'bold'), rb('italic', 'Italique', () => ex('italic'), 'italic'), rb('underline', 'Souligné', () => ex('underline'), 'underline'), rb('strike', 'Barré', () => ex('strikeThrough'), 'strikeThrough'),
     rb('color', 'Couleur du texte', e => colorPop(e, 'foreColor', PAL)), rb('mark', 'Surlignage', e => colorPop(e, 'hiliteColor', HLP, 'Aucun')), V(),
@@ -473,12 +474,12 @@ document.addEventListener('pointerup', () => { if (painter && E.tool === 'text')
 function caretView() { if (!matchMedia('(pointer:coarse)').matches || !curEd() || !getSelection().rangeCount || !edOf(document.activeElement)) return; const g = getSelection().getRangeAt(0); let r = g.getClientRects()[0]; if (!r) { const n = g.startContainer; r = (n.nodeType === 1 ? n : n.parentElement).getBoundingClientRect(); } const vh = window.visualViewport ? visualViewport.height + visualViewport.offsetTop : innerHeight, lim = stageR.top + (Math.min(vh, stageR.bottom) - stageR.top) * (vh < innerHeight - 120 ? .85 : .56); if (r.bottom > lim) sc.scrollTop += r.bottom - lim + 40; }
 function insertMenu(a) {
   const doc = E.d.kind === 'doc' && curEd()?.id !== undefined; popK(a, mi('image', 'Image', () => pickFile('image/*', f => insertImgText(f[0]))), mi('link', 'Lien', () => { const s = getSelection().toString(); const i = h('input', { class: 'in', id: 'lnk', type: 'url', placeholder: 'https://', 'aria-label': 'Adresse' }), t = h('input', { class: 'in', id: 'lnt', value: s, placeholder: 'Texte affiché', 'aria-label': 'Texte affiché', style: 'margin-bottom:10px' }); const r = svR; dialog('Insérer un lien', h('div', {}, t, i), [['Annuler', null, 'g'], ['Insérer', () => { let u = i.value.trim(); if (!u) return false; if (!/^\w+:/.test(u)) u = 'https://' + u; svR = r; const e = h('a', { href: u }, t.value || u); insertHTML(e.outerHTML + '&nbsp;'); }]]); }),
-    mi('hr', 'Ligne de séparation', () => insertBlock(h('hr'))), doc || curEd()?.classList.contains('fp') ? mi('brk', 'Saut de page', () => insertBlock(h('hr', { class: 'pb' }))) : null, mi('cal', 'Date du jour', () => ex('insertText', new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))),
+    h('h3', {}, 'Encadrés'), h('div', { class: 'chips' }, Object.keys(ENC).map(k => h('button', { onclick: () => { closePop(); insertEnc(k); } }, k))), h('h3', {}, 'Colonnes'), h('div', { class: 'chips' }, [2, 3].map(n => h('button', { onclick: () => { closePop(); insertCols(n); } }, n + ' colonnes'))), h('hr'), mi('hr', 'Ligne de séparation', () => insertBlock(h('hr'))), doc || curEd()?.classList.contains('fp') ? mi('brk', 'Saut de page', () => insertBlock(h('hr', { class: 'pb' }))) : null, mi('cal', 'Date du jour', () => ex('insertText', new Date().toLocaleDateString('fr-FR', { weekday: 'long', day: 'numeric', month: 'long', year: 'numeric' }))),
     doc ? mi('toc', 'Sommaire automatique', insertToc) : null, doc ? mi('note', 'Note numérotée', addNote) : null,
     mi('omega', 'Symbole', () => setTimeout(() => popK(a, h('div', { class: 'syms' }, [...'αβγδεθλμπρσφωΔΣΩ∞≈≠≤≥±×÷√∫∂∑→←↔⇒⇔∈∉⊂∪∩∀∃∅°€£«»…–—•✓✗½¼¾²³'].map(c => h('button', { onclick: () => ex('insertText', c) }, c)))), 0)));
 }
 function tableMenu(a) {
-  if (curEd() && cellNow()) return popK(a, mi('', 'Ligne au-dessous', () => tableOp('r+')), mi('', 'Ligne au-dessus', () => tableOp('r^')), mi('', 'Colonne à droite', () => tableOp('c+')), mi('', 'Ligne d’en-tête', () => tableOp('th')), h('hr'), h('h3', {}, 'Couleur de la case'), h('div', { class: 'sw' }, ['#', '#fff3b0', '#d9f2dc', '#d6e9ff', '#ffdbe3', '#e8defc', '#ececf0'].map(c => h('button', { 'aria-label': 'Fond ' + c, onclick: () => { closePop(); tableOp(c); } }, h('i', { style: { background: c === '#' ? '#fff' : c } }))), ), h('hr'), mi('trash', 'Supprimer la ligne', () => tableOp('r-'), 'red'), mi('trash', 'Supprimer la colonne', () => tableOp('c-'), 'red'), mi('trash', 'Supprimer le tableau', () => tableOp('t-'), 'red'));
+  if (curEd() && layTable(cellNow())) return boxMenu(a); if (curEd() && cellNow()) return popK(a, mi('', 'Ligne au-dessous', () => tableOp('r+')), mi('', 'Ligne au-dessus', () => tableOp('r^')), mi('', 'Colonne à droite', () => tableOp('c+')), mi('', 'Ligne d’en-tête', () => tableOp('th')), h('hr'), h('h3', {}, 'Couleur de la case'), h('div', { class: 'sw' }, ['#', '#fff3b0', '#d9f2dc', '#d6e9ff', '#ffdbe3', '#e8defc', '#ececf0'].map(c => h('button', { 'aria-label': 'Fond ' + c, onclick: () => { closePop(); tableOp(c); } }, h('i', { style: { background: c === '#' ? '#fff' : c } }))), ), h('hr'), mi('trash', 'Supprimer la ligne', () => tableOp('r-'), 'red'), mi('trash', 'Supprimer la colonne', () => tableOp('c-'), 'red'), mi('trash', 'Supprimer le tableau', () => tableOp('t-'), 'red'));
   const t = h('h3', {}, 'Choisis la taille'), g = h('div', { class: 'tgrid' }, Array.from({ length: 48 }, (_, i) => h('i', { 'data-i': i }))); let c = 0, r = 0; const hv = e => { const i = document.elementFromPoint(e.clientX, e.clientY)?.dataset?.i; if (i == null) return; c = i % 8 + 1; r = Math.floor(i / 8) + 1; t.textContent = `${r} × ${c}`;[...g.children].forEach((x, k) => x.classList.toggle('on', k % 8 < c && k / 8 < r)); };
   g.addEventListener('pointerdown', hv); g.addEventListener('pointermove', hv); g.addEventListener('pointerup', () => { if (!r) return; closePop(); insertBlock(h('table', {}, h('tbody', {}, Array.from({ length: r }, (_, i) => h('tr', {}, Array.from({ length: c }, () => h(i || r < 2 ? 'td' : 'th', {}, h('br')))))))); }); popK(a, t, g);
 }
@@ -494,6 +495,7 @@ function paperPick(o, fn) {
     const c = pap(o.p), up = q => { o.p = papStr({ ...c, ...q }); Object.assign(c, q); show(); fn?.(); }, LC = ['#b9cbe2', '#9a9fd6', '#0068d6', '#8e8e93', '#111111', '#e58aa0', '#7cc49a'];
     w.replaceChildren(look, h('div', { class: 'paps', style: 'margin-top:12px' }, PAPERS.map(([k, l]) => h('button', { class: c.k === k ? 'on' : '', onclick: () => { o.p = k; dr(); fn?.(); } }, h('i', { style: { backgroundImage: paperURL(k, 794, 1123, o.bg) } }), l))),
       h('h3', {}, 'Couleur du papier'), h('div', { class: 'sw' }, PCOL.map(([q, l]) => h('button', { class: o.bg === q ? 'on' : '', 'aria-label': 'Papier ' + l, onclick: () => { o.bg = q; dr(); fn?.(); } }, h('i', { style: { background: q } })))), h('label', { class: 'ln', style: 'padding:0 12px' }, 'Autre couleur de papier', h('input', { type: 'color', id: 'papbg', value: o.bg, onchange: e => { o.bg = e.target.value; dr(); fn?.(); } })),
+      range('Grain du papier', c.g || 0, 0, 3, .1, v => up({ g: v }), v => v ? v.toFixed(1).replace('.', ',') : 'Lisse'),
       c.k === 'blanc' ? null : h('div', {}, h('h3', {}, 'Personnaliser les lignes'),
         STEP[c.k] ? range('Espacement', +(c.s / 3.78).toFixed(1), c.k === 'points' || c.k === 'carreau' || c.k === 'iso' ? 3 : 5, 16, .5, v => up({ s: v * 3.78 }), v => v.toFixed(1).replace('.', ',') + ' mm') : null, range('Épaisseur des lignes', c.w, .5, 2.5, .25, v => up({ w: v }), v => '× ' + String(v).replace('.', ',')),
         /^(ligne|fin|seyes)$/.test(c.k) ? sw('Trait de marge', c.m, v => up({ m: v ? 1 : 0 }), 'pmarge') : null, h('div', { class: 'ln' }, 'Couleur des lignes'), swatches(LC, c.c, v => { up({ c: v }); dr(); }, 'Couleur d’origine'))); show();
