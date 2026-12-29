@@ -33,7 +33,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
     let page = Page(frame: .zero)
     private(set) var vues: [UInt32: VueDialogue] = [:]
     private(set) var fichier: URL?
-    private var dehors: URL?, plaint = false, repos = UIBackgroundTaskIdentifier.invalid, attendus: [() -> Void] = [], pret = false, copie = -1
+    private var dehors: URL?, rates = 0, retente = false, repos = UIBackgroundTaskIdentifier.invalid, attendus: [() -> Void] = [], pret = false, copie = -1
     private let file = DispatchQueue(label: "app.plume.moteur", qos: .userInitiated)
     var texte: Bool { feuille?.module?.hasSuffix("TextDocument") ?? false }
     var calc: Bool { feuille?.module?.hasSuffix("SpreadsheetDocument") ?? false }
@@ -108,7 +108,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         return u
     }
     private func installe(_ f: Feuille) {
-        f.ecran = self; feuille = f; ruban = PlumeRuban(doc: f); plaint = false; volet = false; boites = []; vues = [:]; vignettes = [:]
+        f.ecran = self; feuille = f; ruban = PlumeRuban(doc: f); rates = 0; volet = false; boites = []; vues = [:]; vignettes = [:]
         page.feuille = f; page.calc = calc; page.vide(); parties = Int(f.parties); partie = Int(f.partie)
         page.mesure(); page.ajuste(); ruban?.actualise(); relitVignettes()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { ListePolices.prepare() }
@@ -119,12 +119,16 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         // L'app peut passer à l'arrière-plan juste après : iPadOS nous laisse le temps de finir.
         if repos == .invalid { repos = UIApplication.shared.beginBackgroundTask { [self] in rendors() } }
         if let apres { attendus.append(apres); let n = attendus.count; DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [self] in if !attendus.isEmpty, attendus.count >= n, feuille === f { enregistreFini(!f.change) } } }
-        f.enregistre()
+        f.enregistre(!attendus.isEmpty)
     }
     private func rendors() { if repos != .invalid { UIApplication.shared.endBackgroundTask(repos); repos = .invalid } }
     private func enregistreFini(_ bien: Bool) {
         defer { rendors() }
-        if bien { plaint = false } else if !plaint || !attendus.isEmpty { plaint = true; Self.dis("Enregistrement impossible", "Le document reste ouvert. Touchez Partager pour en garder une copie.") }
+        rates = bien ? 0 : rates + 1
+        // Une formule ou une cellule en cours d'écriture retient l'enregistrement : on la valide, puis on réessaie une fois.
+        if !bien, !attendus.isEmpty, !retente, let f = feuille { retente = true; f.touche(1280, dans: 0); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { f.enregistre(true) }; return }
+        retente = false
+        if !bien, rates == 4 || !attendus.isEmpty { rates = 5; Self.dis("Enregistrement impossible", "Le document reste ouvert. Touchez Partager pour en garder une copie.") }
         if bien, let d = dehors, let c = fichier {
             let a = d.startAccessingSecurityScopedResource(); defer { if a { d.stopAccessingSecurityScopedResource() } }
             var e: NSError?; NSFileCoordinator().coordinate(writingItemAt: d, options: .forReplacing, error: &e) { u in do { try Data(contentsOf: c).write(to: u) } catch { Self.dis("Enregistrement impossible", error.localizedDescription) } }

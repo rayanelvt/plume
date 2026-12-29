@@ -106,6 +106,9 @@ final class Doigt: XCTestCase {
         for n in ["Police", "Taille", "Gras", "Italique", "Souligné", "Couleur du texte", "Surligneur", "Accueil", "Documents", "Rechercher"] { dit("   \(n) \(bouton(n).frame) touchable \(bouton(n).isHittable)") }
         let f = bouton("Gras").frame
         for d in [-30, -20, -10, 0, 10, 20] as [CGFloat] { dit("   à \(d) du milieu de Gras : " + gras(f.midX + d, f.midY)); photo("vise") }
+        for n in ["Style Titre 1", "Style Titre 2", "Style Normal"] { let b = bouton(n).frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: b.maxX - 6, dy: b.midY)).tap(); dors(1.2); let l = demande("lis StyleApply"); juge(l.contains(n.dropFirst(6)), "le bord droit de « \(n) »"); dit("   " + l.suffix(90)) }
+        bouton("Style Titre 1").press(forDuration: 1); juge(attends(5), "l'appui long sur un style"); photo("appui long"); ferme()
+        for (n, c) in [("Gras", "Bold"), ("Italique", "Italic"), ("Souligné", "Underline")] { let b = bouton(n).frame, avant = demande("lis \(c)").contains("\"coche\": 1"); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: b.maxX - 5, dy: b.midY)).tap(); dors(1.2); juge(demande("lis \(c)").contains("\"coche\": 1") != avant, "le bord droit de « \(n) »") }
         bouton("Gras").tap(); dors(1.2); dit("   par son nom : " + demande("lis Bold Italic Underline").suffix(230)); photo("nom")
     }
     /// Un vrai cours, tapé au clavier de l'iPad, puis fermé et rouvert.

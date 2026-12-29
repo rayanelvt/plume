@@ -183,7 +183,7 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
 - (void)colle:(NSData *)n type:(NSString *)t { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->paste(d, t.UTF8String, (const char *)n.bytes, n.length); }]; [self bientot]; }
 - (void)envoie:(NSString *)cmd { NSString *c = [cmd hasPrefix:@".uno:"] ? cmd : [@".uno:" stringByAppendingString:cmd]; surMoteur(^{ envoie(self->cadre, c); [self bientot]; }); }
 - (BOOL)change { try { uno::Reference<util::XModifiable> m(self.modele, uno::UNO_QUERY); return m.is() && m->isModified(); } catch (const uno::Exception &) { return YES; } }
-- (void)enregistre { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->postUnoCommand(d, ".uno:Save", "{\"DontTerminateEdit\":{\"type\":\"boolean\",\"value\":true}}", true); }]; }
+- (void)enregistre:(BOOL)termine { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->postUnoCommand(d, ".uno:Save", termine ? "{\"DontTerminateEdit\":{\"type\":\"boolean\",\"value\":false}}" : "{\"DontTerminateEdit\":{\"type\":\"boolean\",\"value\":true}}", true); }]; }
 - (BOOL)exporte:(NSURL *)u format:(NSString *)f { return doc && doc->pClass->saveAs(doc, u.absoluteString.UTF8String, f.UTF8String, nullptr); }
 - (NSString *)valeurs:(NSString *)c { char *s = doc ? doc->pClass->getCommandValues(doc, c.UTF8String) : nullptr; NSString *r = s ? [NSString stringWithUTF8String:s] : nil; free(s); return r; }
 // Ce que la barre et le panneau attendent (mac/Pont.h)

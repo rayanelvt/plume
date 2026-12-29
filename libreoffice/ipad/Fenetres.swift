@@ -148,8 +148,27 @@ struct VueMenu: View {
     }
     private struct Ligne: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.background(Color.primary.opacity(c.isPressed ? 0.09 : 0)) } }
 }
+/// Une ligne d'un menu d'appui long ; « - » : un trait.
+struct Ligne2 { let nom: String; let actif: Bool; let f: () -> Void; init(_ n: String, _ a: Bool = true, _ f: @escaping () -> Void) { nom = n; actif = a; self.f = f } }
+/// L'appui long, sans déranger les boutons voisins.
+private struct AppuiLong: ViewModifier {
+    private final class Geste: NSObject { let f: () -> Void; init(_ f: @escaping () -> Void) { self.f = f }; @objc func va() { f() } }
+    private final class Lieu { weak var vue: UIView? }
+    private struct Attache: UIViewRepresentable { let l: Lieu; func makeUIView(context: Context) -> UIView { let v = UIView(); v.isUserInteractionEnabled = false; l.vue = v; return v }; func updateUIView(_ v: UIView, context: Context) { l.vue = v } }
+    let lignes: [Ligne2]
+    @State private var l = Lieu()
+    func body(content: Content) -> some View {
+        content.background(Attache(l: l)).simultaneousGesture(LongPressGesture(minimumDuration: 0.45).onEnded { _ in
+            guard !lignes.isEmpty, let v = l.vue else { return }
+            let m = NSMenu(); for x in lignes { if x.nom == "-" { m.addItem(.separator()); continue }; let g = Geste(x.f), i = NSMenuItem(title: x.nom, action: #selector(Geste.va), keyEquivalent: ""); i.target = g; i.representedObject = g; i.isEnabled = x.actif; m.addItem(i) }
+            UIImpactFeedbackGenerator(style: .medium).impactOccurred(); m.montre(v.bounds, v)
+        })
+    }
+}
+extension View { func appuiLong(_ l: [Ligne2]) -> some View { modifier(AppuiLong(lignes: l)) } }
 @MainActor enum Menus {
     private static let garde = Garde()
+    static var ouvert: Bool { garde.ecran != nil }
     static func montre(_ m: NSMenu, _ r: CGRect, _ v: UIView) {
         guard !m.items.isEmpty else { return }
         weak var ici: Bulle?

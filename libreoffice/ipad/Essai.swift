@@ -90,7 +90,7 @@ import UIKit
             _ = s.feuille?.lis([c]); await dors(0.1); let dispo = s.feuille?.lis([c])[c]?["dispo"] as? Bool ?? false
             s.commande(".uno:" + c); await dors(0.7)
             var r = dispo ? "faite" : "grisée"
-            if !s.boites.isEmpty { r = "fenêtre " + s.boites.map { "\($0.genre) « \($0.titre) » \(Int($0.taille.width))x\(Int($0.taille.height))" }.joined(separator: " + "); for b in s.boites.reversed() { s.feuille?.ferme(b.id) }; await dors(0.5); if !s.boites.isEmpty { r += " NE SE FERME PAS" ; s.boites = [] } }
+            if !s.boites.isEmpty { r = "fenêtre " + s.boites.map { "\($0.genre) « \($0.titre) » \(Int($0.taille.width))x\(Int($0.taille.height))" }.joined(separator: " + "); for b in s.boites.reversed() { s.renvoie(b.id) }; await dors(0.5); if !s.boites.isEmpty { await dors(1.2) }; if !s.boites.isEmpty { r += " NE SE FERME PAS" ; s.boites = [] } }
             else if let v = dessus(), v.presentingViewController != nil { r = "native " + String(describing: type(of: v)) + " " + (v.title ?? ""); v.presentingViewController?.dismiss(animated: false); await dors(0.4) }
             else if s.volet { r = "panneau"; s.ruban?.bascule(); await dors(0.3) }
             if s.feuille == nil { NSLog("ESSAI TOUR %@ : le document s'est fermé", c); return }

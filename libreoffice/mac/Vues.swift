@@ -87,7 +87,11 @@ private struct Palette: View {
                     .buttonStyle(Souple())
                     .accessibilityLabel(t.nom)
                     .accessibilityAddTraits(ambiance.id == t.id ? .isSelected : [])
+                    #if os(macOS)
                     .contextMenu { if t.perso { Button("Supprimer ce thème", role: .destructive) { ambiance.oublie(t) } } }
+                    #else
+                    .appuiLong(t.perso ? [Ligne2("Supprimer ce thème") { ambiance.oublie(t) }] : [])
+                    #endif
                 }
             }
         }

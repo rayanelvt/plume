@@ -124,8 +124,8 @@ private struct Feuilles: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 4) {
                     ForEach(0..<max(1, s.parties), id: \.self) { i in
-                        Button { s.va(i) } label: { Text(s.feuille?.nomPartie(Int32(i)) ?? "").font(.system(size: 14, weight: i == s.partie ? .semibold : .regular)).padding(.horizontal, 14).frame(height: 30).background(Color.primary.opacity(i == s.partie ? 0.08 : 0), in: .capsule).contentShape(.capsule) }
-                            .buttonStyle(.plain).contextMenu { Button("Renommer…") { s.va(i); s.feuille?.lance("RenameTable", avec: [:]) }; Button("Supprimer", role: .destructive) { s.va(i); s.feuille?.lance("Remove", avec: [:]) } }
+                        Button { if !Menus.ouvert { s.va(i) } } label: { Text(s.feuille?.nomPartie(Int32(i)) ?? "").font(.system(size: 14, weight: i == s.partie ? .semibold : .regular)).padding(.horizontal, 14).frame(height: 30).background(Color.primary.opacity(i == s.partie ? 0.08 : 0), in: .capsule).contentShape(.capsule) }
+                            .buttonStyle(.plain).appuiLong([Ligne2("Renommer…") { s.va(i); s.feuille?.lance("RenameTable", avec: [:]) }, Ligne2("Couleur de l'onglet…") { s.va(i); s.feuille?.lance("SetTabBgColor", avec: [:]) }, Ligne2("Supprimer") { s.va(i); s.feuille?.lance("Remove", avec: [:]) }])
                     }
                 }
             }
@@ -187,7 +187,7 @@ private struct Vignettes: View {
         ScrollView {
             LazyVStack(spacing: 12) {
                 ForEach(0..<s.parties, id: \.self) { i in
-                    Button { s.va(i) } label: {
+                    Button { if !Menus.ouvert { s.va(i) } } label: {
                         HStack(alignment: .top, spacing: 6) {
                             Text("\(i + 1)").font(.system(size: 11)).foregroundStyle(.secondary).frame(width: 16)
                             Group { if let v = s.vignettes[i] { Image(uiImage: v).resizable().aspectRatio(contentMode: .fit) } else { Color.white.aspectRatio(16 / 9, contentMode: .fit) } }
@@ -195,7 +195,7 @@ private struct Vignettes: View {
                         }
                     }
                     .buttonStyle(.plain).accessibilityLabel("Diapositive \(i + 1)")
-                    .contextMenu { Button("Dupliquer") { s.va(i); s.feuille?.lance("DuplicatePage", avec: [:]) }; Button("Supprimer", role: .destructive) { s.va(i); s.feuille?.lance("DeletePage", avec: [:]) } }
+                    .appuiLong([Ligne2("Dupliquer") { s.va(i); s.feuille?.lance("DuplicatePage", avec: [:]) }, Ligne2("Supprimer", s.parties > 1) { s.va(i); s.feuille?.lance("DeletePage", avec: [:]) }])
                 }
                 Button { s.feuille?.lance("InsertPage", avec: [:]) } label: { Label("Ajouter", systemImage: "plus").font(.system(size: 13)).frame(maxWidth: .infinity).frame(height: 36).background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 8)) }.buttonStyle(.plain).padding(.leading, 22)
             }

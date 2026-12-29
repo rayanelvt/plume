@@ -133,7 +133,7 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
 
     #if !os(macOS)
     /// Ce qui n'a pas de sens sur un iPad (fenêtres, scanner, macros, bases de données, vieux panneaux) : pas de bouton qui ne ferait rien.
-    static let absents = Set("HangulHanjaConversion ChineseConversion ShowFmExplorer ChangeDatabaseField DiaMode OutlineMode EditGlossary Hyphenate AutoSaveDoc SaveBackground CustomAnimation AnimationObjects NewWindow CloseWin PrinterSetup PrintPreview SendViaBluetooth OpenRemote SaveAsRemote SaveAll SaveAsTemplate OpenTemplate VersionDialog Reload NewGlobalDoc NewHtmlDoc WebHtml SendOutlineToStarImpress SendOutlineToClipboard CreateAbstract SendAbstractToStarImpress Gallery ViewDataSourceBrowser MailMergeWizard AddressBookSource BibliographyComponent RunMacro MacroRecorder MacroManager BasicIDEAppear ScriptOrganizer MacroOrganizer?TabId:short=1 MacroSignature TwainSelect TwainTransfer MoreDictionaries ExtensionManager OptionsTreeDialog ConfigureDialog OpenXMLFilterSettings DevelopmentToolsDockingWindow ToolProtectionDocument Ruler ShowRuler VRuler HScroll VScroll ScrollBar StatusBarVisible InputLineVisible FullScreen Sidebar CommandPopup HelplinesMove ViewSidebarStyles CheckIn CheckOut CancelCheckOut Remote PresentationMinimizer LeftPaneImpress BottomPaneImpress ShadowCursor ExternalEdit ShareDocument AVMediaPlayer InsertAVMedia EditDoc OpenReadOnly UseWizards SwitchControlDesignMode Signature SignPDF AccessibilityCheckOnline SplitWindow BookView SinglePagePerRow MultiplePagesPerRow DraftView BrowseView PrintLayout ZoomPrevious ZoomNext ZoomPanning ZoomObjects ZoomPage ZoomPageWidth".split(separator: " ").map(String.init))
+    static let absents = Set("SolverDialog ChooseDesign SaveGraphic FontWork Label Edit CheckBox RadioButton ListBox ComboBox Pushbutton Imagebutton FormattedField DateField TimeField NumericField CurrencyField PatternField GroupBox ImageControl FileControl Grid NavigationBar SpinButton ControlProperties FormProperties TabDialog AddField AutoControlFocus HangulHanjaConversion ChineseConversion ShowFmExplorer ChangeDatabaseField DiaMode OutlineMode EditGlossary Hyphenate AutoSaveDoc SaveBackground CustomAnimation AnimationObjects NewWindow CloseWin PrinterSetup PrintPreview SendViaBluetooth OpenRemote SaveAsRemote SaveAll SaveAsTemplate OpenTemplate VersionDialog Reload NewGlobalDoc NewHtmlDoc WebHtml SendOutlineToStarImpress SendOutlineToClipboard CreateAbstract SendAbstractToStarImpress Gallery ViewDataSourceBrowser MailMergeWizard AddressBookSource BibliographyComponent RunMacro MacroRecorder MacroManager BasicIDEAppear ScriptOrganizer MacroOrganizer?TabId:short=1 MacroSignature TwainSelect TwainTransfer MoreDictionaries ExtensionManager OptionsTreeDialog ConfigureDialog OpenXMLFilterSettings DevelopmentToolsDockingWindow ToolProtectionDocument Ruler ShowRuler VRuler HScroll VScroll ScrollBar StatusBarVisible InputLineVisible FullScreen Sidebar CommandPopup HelplinesMove ViewSidebarStyles CheckIn CheckOut CancelCheckOut Remote PresentationMinimizer LeftPaneImpress BottomPaneImpress ShadowCursor ExternalEdit ShareDocument AVMediaPlayer InsertAVMedia EditDoc OpenReadOnly UseWizards SwitchControlDesignMode Signature SignPDF AccessibilityCheckOnline SplitWindow BookView SinglePagePerRow MultiplePagesPerRow DraftView BrowseView PrintLayout ZoomPrevious ZoomNext ZoomPanning ZoomObjects ZoomPage ZoomPageWidth".split(separator: " ").map(String.init))
     private static func trie(_ l: [[Outil]]) -> [[Outil]] {
         l.map { g in g.compactMap { o in
             if o.id == "SlideChangeWindow" { return Outil("@transition") }
@@ -242,7 +242,12 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
     /// Le nom sous lequel LibreOffice connaît le style.
     func vrai(_ s: Style) -> String { s.id == "Standard" ? (doc?.styles.first { $0["id"] as? String == "Standard" }?["nom"] as? String ?? s.nom) : s.nom }
     /// Ici LibreOffice attend le nom interne (« Heading 1 ») : avec le nom affiché (« Titre 1 »), il ne fait rien et ne dit rien.
-    func applique(_ s: Style) { fais("StyleApply", ["Style": s.id, "FamilyName": "ParagraphStyles"]) }
+    func applique(_ s: Style) {
+        #if !os(macOS)
+        if Menus.ouvert { return } // un appui long a ouvert le menu : lever le doigt ne choisit rien
+        #endif
+        fais("StyleApply", ["Style": s.id, "FamilyName": "ParagraphStyles"])
+    }
     /// Le style du texte choisi, quand ce texte s'en écarte.
     var ecart: Style? { situation["differe"] as? Bool == true ? styles.first { $0.id == courant } : nil }
     func maj(_ s: Style) { doc?.majStyle(s.id); relitStyles() }
@@ -730,10 +735,14 @@ private struct Accueil1: View {
             if i > 0 { Trait1() }
             HStack(spacing: 2) {
                 ForEach(g.1, id: \.nomCommande) { b in
+                    #if os(macOS)
                     outil(b).contextMenu {
                         Button("Retirer de la barre") { vie.accueil.removeAll { $0 == b.nomCommande } }
                         Button("Personnaliser la barre…") { vie.compose = true }
                     }
+                    #else
+                    outil(b) // un « contextMenu » élargit la zone touchée sur le bouton d'à côté ; la barre se règle dans « ••• »
+                    #endif
                 }
             }
         }
@@ -1156,7 +1165,15 @@ private struct GestesStyle: ViewModifier {
     @State private var quoi = Quoi.regle
     @State private var ouvert = false
     private func ouvre(_ q: Quoi) { quoi = q; DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { ouvert = true } }
-    func body(content: Content) -> some View {
+    #if !os(macOS)
+    private var lignes: [Ligne2] {
+        [Ligne2("Appliquer") { vie.applique(s) }, Ligne2("Mettre à jour selon la sélection") { vie.maj(s) }, Ligne2("Modifier…") { ouvre(.regle) }, Ligne2("-") {},
+         Ligne2("Nouveau style depuis la sélection…") { ouvre(.cree) }, Ligne2("Sélectionner tout le texte de ce style", s.utilise) { vie.doc?.choisisStyle(s.id) }]
+        + (s.perso ? [Ligne2("-") {}, Ligne2("Renommer…") { ouvre(.nomme) }, Ligne2("Supprimer") { vie.doc?.supprimeStyle(s.id); vie.relitStyles() }] : [])
+    }
+    #endif
+    @ViewBuilder private func menu(_ content: Content) -> some View {
+        #if os(macOS)
         content.contextMenu {
             Button("Appliquer") { vie.applique(s) }
             Button("Mettre à jour selon la sélection") { vie.maj(s) }
@@ -1170,7 +1187,12 @@ private struct GestesStyle: ViewModifier {
                 Button("Supprimer", role: .destructive) { vie.doc?.supprimeStyle(s.id); vie.relitStyles() }
             }
         }
-        .bulle($ouvert) {
+        #else
+        content.appuiLong(lignes)
+        #endif
+    }
+    func body(content: Content) -> some View {
+        menu(content).bulle($ouvert) {
             switch quoi {
             case .regle: Editeur(vie: vie, s: s) { ouvert = false }
             case .nomme: Nommer(titre: "Renommer le style", depart: s.nom, action: "Renommer") { vie.doc?.renommeStyle(s.id, en: $0); vie.relitStyles(); ouvert = false }

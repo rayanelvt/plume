@@ -38,7 +38,7 @@ static __weak id<Hote> hote; static int feutre = 0xFDE661; static BOOL enMain;
 - (NSString *)selection:(NSString *)t { return nil; }
 - (void)colle:(NSData *)d type:(NSString *)t {}
 - (void)envoie:(NSString *)c {}
-- (void)enregistre {}
+- (void)enregistre:(BOOL)t {}
 - (BOOL)change { return NO; }
 - (BOOL)exporte:(NSURL *)u format:(NSString *)f { return NO; }
 - (NSString *)valeurs:(NSString *)c { return nil; }

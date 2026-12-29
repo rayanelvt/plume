@@ -61,7 +61,7 @@ NS_SWIFT_NAME(Feuille) @interface Fenetre : NSObject <Doc>
 - (void)colle:(NSData *)d type:(NSString *)t NS_SWIFT_NAME(colle(_:type:));
 /// Une commande du moteur, sans passer par « prend ».
 - (void)envoie:(NSString *)cmd NS_SWIFT_NAME(envoie(_:));
-- (void)enregistre;
+- (void)enregistre:(BOOL)termine NS_SWIFT_NAME(enregistre(_:));
 /// Ce qui est à l'écran n'est pas encore dans le fichier.
 @property (readonly) BOOL change;
 - (BOOL)exporte:(NSURL *)u format:(NSString *)f NS_SWIFT_NAME(exporte(_:format:));
