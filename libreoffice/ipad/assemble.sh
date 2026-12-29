@@ -47,6 +47,16 @@ if [ -z "$vide" ]; then
   c=(-DDISABLE_DYNLOADING -DIOS -DUNX -DUNIX -DCPPU_ENV=gcc3 -DSAL_UNX -I"$M/config_host" -I"$M/include" "${u[@]}")
   xcrun --sdk $sdk clang++ -c -std=c++20 "${f[@]}" "${c[@]}" -o "$W/o/Moteur.o" ipad/Moteur.mm || rate=1
   xcrun --sdk $sdk clang -c -target $triple -isysroot "$S" -O1 -std=gnu2x "${c[@]}" -include stddef.h -o "$W/o/natif.o" -x c "$M/ios/native-code.h" || rate=1
+  # Sur iPad le moteur prépare l'affichage avant d'entrer dans son programme principal ; cette version de LibreOffice
+  # croit alors avoir fini et repart aussitôt, et l'ouverture attend sans fin. On refait cette seule pièce.
+  P=$W/pieces; mkdir -p "$P"; for x in inc/app.hxx source/app/sofficemain.cxx source/app/cmdlineargs.hxx source/app/cmdlinehelp.hxx; do curl -sSfL --retry 4 -o "$P/$(basename $x)" "https://raw.githubusercontent.com/LibreOffice/core/libreoffice-26.8.4.1-macfix1/desktop/$x"; done
+  python3 - "$P/sofficemain.cxx" <<'P'
+import sys
+s=open(sys.argv[1]).read(); a="return SVMain();"; assert s.count(a)==1
+s=s.replace(a,"return IsVCLInit() ? ImplSVMainRun() : SVMain();").replace("#include <vcl/svmain.hxx>","#include <vcl/svmain.hxx>\n#include <vcl/svapp.hxx>"); open(sys.argv[1],"w").write(s)
+P
+  xcrun --sdk $sdk clang++ -c -std=c++20 -target $triple -isysroot "$S" -O2 -DNDEBUG -DLIBO_INTERNAL_ONLY "${c[@]}" -I"$P" -o "$W/o/sofficemain.o" "$P/sofficemain.cxx" || rate=1
+  for x in "$L"/*_libsofficeapp.a; do ! ar t "$x" | grep -q '^sofficemain.o' || { ar d "$x" sofficemain.o; ranlib "$x"; }; done
 else xcrun --sdk $sdk clang++ -c -std=c++20 "${f[@]}" -o "$W/o/Moteur.o" ipad/MoteurVide.mm || rate=1; fi
 sources=(mac/Couleurs.swift mac/Vues.swift mac/Ruban.swift ipad/Compat.swift ipad/Saisie.swift ipad/Page.swift ipad/Seance.swift ipad/App.swift ipad/Essai.swift)
 xcrun --sdk $sdk swiftc -c -wmo -O -target $triple -sdk "$S" -parse-as-library -module-name Plume -import-objc-header ipad/Moteur.h -Xcc -Iipad ${ESSAI:+-D ESSAI} -o "$W/o/ecran.o" "${sources[@]}" || rate=1
