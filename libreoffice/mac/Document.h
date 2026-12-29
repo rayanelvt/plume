@@ -218,12 +218,29 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
         uno::Any v; auto e = etat(cadre, [@".uno:" stringByAppendingString:c], &v);
         NSMutableDictionary *d = [@{@"dispo": @(e.dispo), @"coche": @(e.coche)} mutableCopy];
         if (id o = versObjet(v)) d[@"valeur"] = o;
+#if !TARGET_OS_OSX
+        // Le moteur croit qu'une autre personne a fait ce qui passe par nos panneaux : on demande à la pile elle-même.
+        if (!e.dispo && ([c isEqual:@"Undo"] || [c isEqual:@"Redo"])) if (auto m = [self pile]; m.is()) d[@"dispo"] = @([c isEqual:@"Undo"] ? m->isUndoPossible() : m->isRedoPossible());
+#endif
         r[c] = d;
     }
     return r;
 }
+#if !TARGET_OS_OSX
+- (uno::Reference<document::XUndoManager>)pile { uno::Reference<document::XUndoManagerSupplier> s(self.modele, uno::UNO_QUERY); return s.is() ? s->getUndoManager() : uno::Reference<document::XUndoManager>(); }
+/// Annule ou rétablit, quel que soit le bouton qui a fait le changement.
+- (void)defait:(BOOL)refait {
+    surMoteur(^{
+        uno::Any v; OUString titre; auto e = etat(self->cadre, refait ? @".uno:Redo" : @".uno:Undo", &v);
+        if (e.dispo && (v >>= titre)) envoie(self->cadre, refait ? @".uno:Redo" : @".uno:Undo");
+        else if (auto m = [self pile]; m.is() && (refait ? m->isRedoPossible() : m->isUndoPossible())) try { if (refait) m->redo(); else m->undo(); } catch (const uno::Exception &x) { NSLog(@"Plume, annuler : %@", versNS(x.Message)); }
+        [self bientot];
+    });
+}
+#endif
 - (void)lance:(NSString *)cmd avec:(NSDictionary<NSString *, id> *)a {
 #if !TARGET_OS_OSX
+    if ([cmd isEqual:@"Undo"] || [cmd isEqual:@"Redo"]) return [self defait:[cmd isEqual:@"Redo"]];
     if ([self.ecran prend:cmd avec:a]) return;
 #endif
 #if TARGET_OS_OSX

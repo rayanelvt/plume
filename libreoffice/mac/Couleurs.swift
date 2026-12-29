@@ -60,7 +60,7 @@ struct RangeeRecentes: View {
                 HStack(spacing: 8) {
                     ForEach(l, id: \.self) { k in
                         Button { choisis(k) } label: {
-                            Circle().fill(couleurDe(k)).overlay(Circle().strokeBorder(.primary.opacity(0.13))).frame(width: 22, height: 22)
+                            Circle().fill(couleurDe(k)).overlay(Circle().strokeBorder(Color.primary.opacity(0.13))).frame(width: 22, height: 22)
                                 .overlay(Circle().strokeBorder(.tint, lineWidth: 2).padding(-3).opacity(choisie == k ? 1 : 0))
                         }
                         .buttonStyle(Souple()).help(String(format: "#%06X", k)).accessibilityLabel(String(format: "Couleur récente %06X", k))
@@ -100,7 +100,7 @@ struct Grille: View {
             }
         }
         .clipShape(.rect(cornerRadius: 9, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(.primary.opacity(0.1)))
+        .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
     }
 }
 
@@ -150,7 +150,7 @@ struct Libre: View {
                 .frame(height: 96).clipShape(.rect(cornerRadius: 9, style: .continuous)).accessibilityLabel("Intensité et clarté")
                 Arcenciel(valeur: Binding(get: { t }, set: { t = $0; code = String(format: "%06X", k) }))
                 HStack(spacing: 8) {
-                    Circle().fill(couleurDe(k)).overlay(Circle().strokeBorder(.primary.opacity(0.13))).frame(width: doigt(24), height: doigt(24))
+                    Circle().fill(couleurDe(k)).overlay(Circle().strokeBorder(Color.primary.opacity(0.13))).frame(width: doigt(24), height: doigt(24))
                     TextField("Code", text: $code).textFieldStyle(.roundedBorder).font(.system(size: pt(12)).monospaced()).frame(width: 82)
                         .onSubmit { let c = code.filter(\.isHexDigit); if c.count == 6, let n = Int(c, radix: 16) { prends(n); choisis(n) } }
                     Spacer()

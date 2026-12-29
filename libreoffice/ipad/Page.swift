@@ -75,6 +75,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     }
     private var window0: CGFloat { window?.screen.scale ?? 2 }
     private func borne(_ p: CGPoint) -> CGPoint { let i = defile.contentInset; return CGPoint(x: max(-i.left, min(p.x, max(-i.left, defile.contentSize.width + i.right - defile.bounds.width))), y: max(-i.top, min(p.y, max(-i.top, defile.contentSize.height + i.bottom - defile.bounds.height)))) }
+    private var large: CGFloat = 0
     private var suit = true // la page suit la largeur tant que la personne n'a pas choisi son zoom
     func ajuste(haut: Bool = true) { // la page tient dans la largeur
         defer { suit = true }
@@ -88,6 +89,8 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     func mesure() {
         guard let feuille else { return }
         taille = feuille.taille; pages = feuille.pages.map(\.cgRectValue)
+        let l = pages.map(\.width).max() ?? taille.width, change = !calc && suit && large > 0 && abs(l - large) > 1; large = l
+        if change { DispatchQueue.main.async { [weak self] in self?.ajuste(haut: false) } } // un autre format, une autre orientation : la page reste entière
         let t = CGSize(width: taille.width * e + 2 * marge, height: taille.height * e + 2 * marge)
         fond.transform = .identity; fond.frame = CGRect(x: max(0, (defile.bounds.width - t.width) / 2), y: calc ? 0 : max(0, (defile.bounds.height - defile.contentInset.bottom - t.height) / 2), width: t.width, height: t.height)
         defile.contentSize = CGSize(width: max(t.width, defile.bounds.width), height: max(t.height, 1))

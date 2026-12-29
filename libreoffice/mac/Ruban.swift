@@ -300,10 +300,10 @@ private struct Touche: ButtonStyle {
         @Environment(\.isEnabled) private var actif
         var body: some View {
             c.label
-                .foregroundStyle(active ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(actif ? 0.82 : 0.28)))
+                .foregroundStyle(active ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(actif ? 0.82 : 0.28)))
                 .padding(.horizontal, serre ? 0 : 8)
                 .frame(minWidth: doigt(28), minHeight: doigt(28))
-                .background(.primary.opacity(!actif ? 0 : c.isPressed ? 0.12 : active ? 0.07 : dessus ? 0.05 : 0), in: .rect(cornerRadius: 8, style: .continuous))
+                .background(Color.primary.opacity(!actif ? 0 : c.isPressed ? 0.12 : active ? 0.07 : dessus ? 0.05 : 0), in: .rect(cornerRadius: 8, style: .continuous))
                 .contentShape(.rect(cornerRadius: 8))
                 .onHover { dessus = $0 }
                 .animation(.easeOut(duration: c.isPressed ? 0 : 0.16), value: c.isPressed)
@@ -320,7 +320,7 @@ private struct Picto: View {
     }
 }
 private struct Chevron: View { var body: some View { Image(systemName: "chevron.down").font(.system(size: pt(7.5), weight: .semibold)).foregroundStyle(.secondary) } }
-private struct Trait1: View { var body: some View { Rectangle().fill(.primary.opacity(0.09)).frame(width: 1, height: 18).padding(.horizontal, 5) } }
+private struct Trait1: View { var body: some View { Rectangle().fill(Color.primary.opacity(0.09)).frame(width: 1, height: 18).padding(.horizontal, 5) } }
 
 /// Un outil, avec son nom écrit quand il y a la place.
 private struct Bouton: View {
@@ -462,7 +462,7 @@ private struct Quadrille: View {
                 ForEach(1...8, id: \.self) { y in
                     GridRow {
                         ForEach(1...10, id: \.self) { x in
-                            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(x <= c && y <= l ? AnyShapeStyle(.tint.opacity(0.35)) : AnyShapeStyle(.primary.opacity(0.07))).frame(width: doigt(18), height: doigt(18))
+                            RoundedRectangle(cornerRadius: 4, style: .continuous).fill(x <= c && y <= l ? AnyShapeStyle(.tint.opacity(0.35)) : AnyShapeStyle(Color.primary.opacity(0.07))).frame(width: doigt(18), height: doigt(18))
                         }
                     }
                 }
@@ -495,14 +495,14 @@ private struct Bordures: View {
             Text(para ? "Bordures du paragraphe" : "Bordures").font(.system(size: pt(13), weight: .semibold))
             LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: 4), spacing: 6) {
                 ForEach(Self.choix.filter { !para || !["tout", "interieur"].contains($0.0) }, id: \.0) { q, i, n in
-                    Button { pose(q) } label: { VStack(spacing: 4) { Image(systemName: i).font(.system(size: pt(17), weight: .light)).frame(height: pt(22)); Text(n).font(.system(size: pt(10.5))) }.frame(maxWidth: .infinity).frame(height: doigt(42)).background(.primary.opacity(0.04), in: .rect(cornerRadius: 9, style: .continuous)).contentShape(.rect) }.buttonStyle(Souple()).accessibilityLabel("Bordure : \(n)")
+                    Button { pose(q) } label: { VStack(spacing: 4) { Image(systemName: i).font(.system(size: pt(17), weight: .light)).frame(height: pt(22)); Text(n).font(.system(size: pt(10.5))) }.frame(maxWidth: .infinity).frame(height: doigt(42)).background(Color.primary.opacity(0.04), in: .rect(cornerRadius: 9, style: .continuous)).contentShape(.rect) }.buttonStyle(Souple()).accessibilityLabel("Bordure : \(n)")
                 }
             }
             Picker("Trait", selection: $trait) { Text("Plein").tag(0); Text("Points").tag(1); Text("Tirets").tag(2); Text("Double").tag(3) }.pickerStyle(.segmented).labelsHidden()
             Pas("Épaisseur", epaisseur, 0.5, 0.5...6, "pt") { epaisseur = $0 }
             HStack {
                 Text("Couleur").font(.system(size: pt(12))); Spacer()
-                Button { encre.toggle() } label: { RoundedRectangle(cornerRadius: 6).fill(couleurDe(couleur)).overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(.primary.opacity(0.15))).frame(width: 44, height: doigt(20)).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("Couleur des bordures")
+                Button { encre.toggle() } label: { RoundedRectangle(cornerRadius: 6).fill(couleurDe(couleur)).overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(Color.primary.opacity(0.15))).frame(width: 44, height: doigt(20)).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("Couleur des bordures")
                     .couleurs($encre, "Couleur des bordures", couleur) { couleur = max(0, $0) }
             }
             if !vie.texte || !para { Text("S'applique aux cellules choisies\(vie.texte ? ", sinon à tout le tableau" : "").").font(.system(size: pt(11))).foregroundStyle(.secondary) }
@@ -601,7 +601,7 @@ private struct BoutonPolice: View {
 }
 private struct Champ: ButtonStyle { // un champ calme : pas de cadre, un fond à peine teinté
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.padding(.horizontal, 8).frame(height: doigt(26)).background(.primary.opacity(configuration.isPressed ? 0.11 : 0.05), in: .rect(cornerRadius: 7, style: .continuous)).contentShape(.rect(cornerRadius: 7))
+        configuration.label.padding(.horizontal, 8).frame(height: doigt(26)).background(Color.primary.opacity(configuration.isPressed ? 0.11 : 0.05), in: .rect(cornerRadius: 7, style: .continuous)).contentShape(.rect(cornerRadius: 7))
     }
 }
 private struct BoutonTaille: View {
@@ -675,9 +675,9 @@ private struct Onglets: View {
             ForEach(vie.noms, id: \.self) { n in
                 let la = vie.onglet == n
                 Button { withAnimation(.spring(duration: 0.26, bounce: 0.12)) { vie.onglet = n } } label: {
-                    Text(n).font(.system(size: pt(12), weight: la ? .semibold : .regular)).foregroundStyle(n == vie.contextuel ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(la ? 0.95 : 0.6)))
+                    Text(n).font(.system(size: pt(12), weight: la ? .semibold : .regular)).foregroundStyle(n == vie.contextuel ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(la ? 0.95 : 0.6)))
                         .padding(.horizontal, marge).frame(height: doigt(24))
-                        .background { if la { Capsule().fill(.primary.opacity(0.08)).matchedGeometryEffect(id: "la", in: espace) } }
+                        .background { if la { Capsule().fill(Color.primary.opacity(0.08)).matchedGeometryEffect(id: "la", in: espace) } }
                         .contentShape(.capsule)
                 }
                 .buttonStyle(.plain).accessibilityAddTraits(la ? .isSelected : [])
@@ -712,7 +712,7 @@ private struct Rangee: View {
             if vie.onglet == "Accueil" { Suite(vie: vie).padding(.trailing, 12) }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
-        .overlay(alignment: .bottom) { Rectangle().fill(.primary.opacity(0.07)).frame(height: 1) }
+        .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1) }
     }
 }
 /// L'accueil : les outils que la personne a gardés, puis les styles du document.
@@ -789,7 +789,7 @@ private struct RangeeStyles: View {
                 ScrollView(.horizontal) { Galerie(vie: vie).padding(.horizontal, 14) }.scrollIndicators(.never).frame(height: 50)
                     .onChange(of: vie.courant) { withAnimation { r.scrollTo(vie.courant) } }
             }
-            .overlay(alignment: .bottom) { Rectangle().fill(.primary.opacity(0.07)).frame(height: 1) }
+            .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1) }
         }
     }
 }
@@ -806,7 +806,7 @@ private struct BoutonStyles: View { // toujours visible, même dans une fenêtre
 private struct Puce: ButtonStyle {
     let la: Bool
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.background(.primary.opacity(configuration.isPressed ? 0.12 : 0.04), in: .rect(cornerRadius: 8, style: .continuous))
+        configuration.label.background(Color.primary.opacity(configuration.isPressed ? 0.12 : 0.04), in: .rect(cornerRadius: 8, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(.tint, lineWidth: 1.5).opacity(la ? 0.75 : 0)).contentShape(.rect(cornerRadius: 8))
     }
 }
@@ -917,7 +917,7 @@ private struct Atelier: View {
             }
             .foregroundStyle(la ? AnyShapeStyle(.primary) : AnyShapeStyle(.secondary))
             .padding(.horizontal, 5).padding(.top, 10).padding(.bottom, 5).frame(maxWidth: .infinity)
-            .background(.primary.opacity(la ? 0.09 : 0.03), in: .rect(cornerRadius: 12))
+            .background(Color.primary.opacity(la ? 0.09 : 0.03), in: .rect(cornerRadius: 12))
             .overlay(alignment: .topTrailing) { if la { Image(systemName: "checkmark").font(.system(size: pt(8), weight: .bold)).foregroundStyle(.tint).padding(7) } }
             .contentShape(.rect(cornerRadius: 12))
         }
@@ -939,7 +939,7 @@ private struct Volet: View {
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
         .background(Color(nsColor: PlumeFond()))
-        .overlay(alignment: .leading) { Rectangle().fill(.primary.opacity(0.07)).frame(width: 1) }
+        .overlay(alignment: .leading) { Rectangle().fill(Color.primary.opacity(0.07)).frame(width: 1) }
     }
     private var ordinaire: some View {
         VStack(spacing: 0) {
@@ -947,13 +947,13 @@ private struct Volet: View {
                 HStack(spacing: 2) {
                     ForEach(["Texte", "Page", "Plan"], id: \.self) { n in
                         Button { vie.pageVolet = n } label: {
-                            Text(n).font(.system(size: pt(12), weight: page == n ? .semibold : .regular)).foregroundStyle(.primary.opacity(page == n ? 0.95 : 0.6)).frame(maxWidth: .infinity).frame(height: doigt(24))
+                            Text(n).font(.system(size: pt(12), weight: page == n ? .semibold : .regular)).foregroundStyle(Color.primary.opacity(page == n ? 0.95 : 0.6)).frame(maxWidth: .infinity).frame(height: doigt(24))
                                 .background(.background.opacity(page == n ? 1 : 0), in: .rect(cornerRadius: 7, style: .continuous)).contentShape(.rect)
                         }
                         .buttonStyle(.plain).accessibilityAddTraits(page == n ? .isSelected : [])
                     }
                 }
-                .padding(2).background(.primary.opacity(0.06), in: .rect(cornerRadius: 9, style: .continuous)).padding(14)
+                .padding(2).background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 9, style: .continuous)).padding(14)
             }
             ScrollView {
                 VStack(alignment: .leading, spacing: 20) {
@@ -962,7 +962,7 @@ private struct Volet: View {
                         ForEach(vie.plan.volet, id: \.0) { t, l in
                             Section1(t) {
                                 if l.first?.id == "@police" { police } else {
-                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: l.count == 6 ? 6 : l.count > 6 ? 4 : 5), spacing: 6) { ForEach(l) { Bouton(vie: vie, o: $0, ecrit: false).frame(maxWidth: .infinity).background(.primary.opacity(0.035), in: .rect(cornerRadius: 8)) } }
+                                    LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 6), count: l.count == 6 ? 6 : l.count > 6 ? 4 : 5), spacing: 6) { ForEach(l) { Bouton(vie: vie, o: $0, ecrit: false).frame(maxWidth: .infinity).background(Color.primary.opacity(0.035), in: .rect(cornerRadius: 8)) } }
                                 }
                             }
                         }
@@ -1047,7 +1047,7 @@ private func enEntier(_ c: String) -> String {
 private struct Rang: ButtonStyle {
     let la: Bool
     func makeBody(configuration: Configuration) -> some View {
-        configuration.label.padding(.horizontal, 10).background(.primary.opacity(configuration.isPressed ? 0.11 : la ? 0.07 : 0), in: .rect(cornerRadius: 8, style: .continuous))
+        configuration.label.padding(.horizontal, 10).background(Color.primary.opacity(configuration.isPressed ? 0.11 : la ? 0.07 : 0), in: .rect(cornerRadius: 8, style: .continuous))
             .overlay(alignment: .trailing) { if la { Image(systemName: "checkmark").font(.system(size: pt(10), weight: .semibold)).foregroundStyle(.tint).padding(.trailing, 10) } }.contentShape(.rect)
     }
 }
@@ -1069,7 +1069,7 @@ private struct Pas: View {
                 Text(v.formatted(.number.precision(.fractionLength(0...(unite == "pt" ? 1 : 2))).locale(francais)) + (unite.isEmpty ? "" : " " + unite)).font(.system(size: pt(12))).monospacedDigit().frame(minWidth: 52)
                 Button { va(1) } label: { Image(systemName: "plus").font(.system(size: pt(10), weight: .medium)).frame(width: doigt(24), height: doigt(24)).contentShape(.rect) }.accessibilityLabel("Plus : \(nom)")
             }
-            .buttonStyle(.plain).background(.primary.opacity(0.05), in: .rect(cornerRadius: 7, style: .continuous))
+            .buttonStyle(.plain).background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 7, style: .continuous))
         }
     }
 }
@@ -1141,7 +1141,7 @@ private struct Gestes: View {
         }
         .padding(4)
         .background(ambiance.theme.fond, in: .rect(cornerRadius: 12, style: .continuous))
-        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.primary.opacity(0.09)))
+        .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(Color.primary.opacity(0.09)))
         .shadow(color: .black.opacity(0.14), radius: 9, y: 3).padding(14).fixedSize()
     }
 }
@@ -1220,7 +1220,7 @@ private struct Editeur: View {
         VStack(alignment: .leading, spacing: 12) {
             Text(s.nom).font(.custom(nomPolice, size: min(26, max(12, n("CharHeight"))))).fontWeight(gras ? .bold : .regular).italic(ital).underline(soul)
                 .foregroundStyle(k < 0 ? AnyShapeStyle(.primary) : AnyShapeStyle(couleurDe(k))).lineLimit(1).frame(maxWidth: .infinity).frame(height: 56)
-                .background(.primary.opacity(0.04), in: .rect(cornerRadius: 10, style: .continuous))
+                .background(Color.primary.opacity(0.04), in: .rect(cornerRadius: 10, style: .continuous))
             Button { police.toggle() } label: { HStack { Text(nomPolice).font(.system(size: pt(12))).lineLimit(1); Spacer(); Chevron() } }.buttonStyle(Champ()).accessibilityLabel("Police du style")
                 .polices($police, vie, nomPolice) { pose(["CharFontName": $0]) }
             HStack(spacing: 2) {
@@ -1259,7 +1259,7 @@ private struct Sommaire: View {
         VStack(alignment: .leading, spacing: 1) {
             if l.isEmpty { Text("Donnez le style « Titre 1 » à un paragraphe : il apparaîtra ici, et un clic vous y mènera.").font(.system(size: pt(12))).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true) }
             ForEach(l, id: \.0) { i, n, t in
-                Button { vie.doc?.vaAuTitre(i) } label: { Text(t).font(.system(size: pt(n == 1 ? 13 : 12), weight: n == 1 ? .semibold : .regular)).foregroundStyle(.primary.opacity(n < 3 ? 0.9 : 0.6)).lineLimit(1).padding(.leading, Double(n - 1) * 12).frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(Touche(serre: false))
+                Button { vie.doc?.vaAuTitre(i) } label: { Text(t).font(.system(size: pt(n == 1 ? 13 : 12), weight: n == 1 ? .semibold : .regular)).foregroundStyle(Color.primary.opacity(n < 3 ? 0.9 : 0.6)).lineLimit(1).padding(.leading, Double(n - 1) * 12).frame(maxWidth: .infinity, alignment: .leading) }.buttonStyle(Touche(serre: false))
             }
         }
         .onAppear(perform: relit).onReceive(vie.$etats.debounce(for: .seconds(1), scheduler: RunLoop.main)) { _ in relit() }
@@ -1280,7 +1280,7 @@ private struct Recherche: View {
                 TextField(t.outil ? "Tableau, marges, couleur…" : "Chercher", text: $vie.trouve.quoi).textFieldStyle(.plain).font(.system(size: pt(14))).focused($la).onSubmit { if t.outil { if let o = outils.first { lance(o[0]) } } else { va(0) } }
                 if !t.outil && compte >= 0 && !t.quoi.isEmpty { Text(compte == 0 ? "Aucun" : "\(compte)").font(.system(size: pt(11))).monospacedDigit().foregroundStyle(.secondary) }
             }
-            .padding(.horizontal, 10).frame(height: doigt(32)).background(.primary.opacity(0.06), in: .rect(cornerRadius: 9, style: .continuous))
+            .padding(.horizontal, 10).frame(height: doigt(32)).background(Color.primary.opacity(0.06), in: .rect(cornerRadius: 9, style: .continuous))
             if t.outil { liste } else { document }
         }
         .padding(16).frame(width: pt(330))
@@ -1410,7 +1410,7 @@ private struct Donnees: View {
             for i in v.indices where v[i].count < c.count { v[i] += Array(repeating: "", count: c.count - v[i].count) }
         }
     }
-    private func case1(_ t: Binding<String>, gras: Bool) -> some View { TextField("", text: t).textFieldStyle(.plain).font(.system(size: pt(12), weight: gras ? .medium : .regular)).multilineTextAlignment(gras ? .leading : .trailing).padding(.horizontal, 7).frame(minWidth: 74).frame(height: doigt(26)).background(.primary.opacity(gras ? 0.07 : 0.035), in: .rect(cornerRadius: 6)) }
+    private func case1(_ t: Binding<String>, gras: Bool) -> some View { TextField("", text: t).textFieldStyle(.plain).font(.system(size: pt(12), weight: gras ? .medium : .regular)).multilineTextAlignment(gras ? .leading : .trailing).padding(.horizontal, 7).frame(minWidth: 74).frame(height: doigt(26)).background(Color.primary.opacity(gras ? 0.07 : 0.035), in: .rect(cornerRadius: 6)) }
 }
 /// Le panneau quand une forme, une image ou un diagramme est choisi.
 private struct Objet: View {
@@ -1520,7 +1520,7 @@ private struct Puits: View {
     @State private var ouvert = false
     var body: some View {
         Button { ouvert.toggle() } label: {
-            HStack(spacing: 6) { RoundedRectangle(cornerRadius: 5).fill(k < 0 ? AnyShapeStyle(.clear) : AnyShapeStyle(couleurDe(k))).overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(.primary.opacity(0.15))).overlay { if k < 0 { Image(systemName: "slash.circle").font(.system(size: pt(10))).foregroundStyle(.secondary) } }.frame(width: 34, height: 18); Chevron() }
+            HStack(spacing: 6) { RoundedRectangle(cornerRadius: 5).fill(k < 0 ? AnyShapeStyle(.clear) : AnyShapeStyle(couleurDe(k))).overlay(RoundedRectangle(cornerRadius: 5).strokeBorder(Color.primary.opacity(0.15))).overlay { if k < 0 { Image(systemName: "slash.circle").font(.system(size: pt(10))).foregroundStyle(.secondary) } }.frame(width: 34, height: 18); Chevron() }
         }
         .buttonStyle(Champ()).accessibilityLabel("Couleur : \(titre)").couleurs($ouvert, titre, k, sans: "Aucune", choisis)
     }
@@ -1587,7 +1587,7 @@ private struct Habits: View {
                 VStack(spacing: 0) { Rectangle().fill(couleurDe(h.k[2])); Rectangle().fill(.white); Rectangle().fill(couleurDe(h.k[3])) }.frame(height: 15).clipShape(.rect(cornerRadius: 2)).overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(couleurDe(h.k[4]), lineWidth: 0.5))
             }
             .padding(9).frame(maxWidth: .infinity, alignment: .leading).frame(height: 88).background(.white, in: .rect(cornerRadius: 9, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(mis == h.nom ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.1)), lineWidth: mis == h.nom ? 2 : 1))
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(mis == h.nom ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.1)), lineWidth: mis == h.nom ? 2 : 1))
             Text(h.nom).font(.system(size: pt(11))).foregroundStyle(mis == h.nom ? .primary : .secondary)
         }
     }

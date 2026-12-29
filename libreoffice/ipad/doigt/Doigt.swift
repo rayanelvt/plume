@@ -79,6 +79,8 @@ final class Doigt: XCTestCase {
         for s in ["Titre 2", "Bloc de citation", "Titre principal"] { let b = bouton("Style " + s); if b.waitForExistence(timeout: 4) { approche(b); touche(b); dors(1.2); let r = demande("lis StyleApply"); juge(r.contains(s), "la puce « \(s) » change le style"); dit("   " + r.suffix(160)) } else { juge(false, "puce « \(s) » introuvable") } }
         photo("styles")
         if ouvre("Bordures", "Accueil") { touche(bouton("Bordure : Contour")); dors(1); ferme(); photo("bordure paragraphe") }
+        // Annuler défait aussi ce que font nos panneaux.
+        let b = bouton("Annuler"); juge(b.exists && b.isEnabled, "Annuler est disponible après nos panneaux"); if b.exists { touche(b); dors(1.2); photo("annule") }; if bouton("Rétablir").exists { juge(bouton("Rétablir").isEnabled, "Rétablir est disponible"); touche(bouton("Rétablir")); dors(1) }
         onglet("Page")
         choisis("Orientation", "Page", "Paysage", "\"page.IsLandscape\" = 1"); choisis("Orientation", "Page", "Portrait", "\"page.IsLandscape\" = 0")
         choisis("Marges", "Page", "Étroites, 1,3 cm", "\"page.LeftMargin\" = 127"); choisis("Format", "Page", "A5", "\"page.Width\" = 148"); choisis("Format", "Page", "A4", "\"page.Width\" = 210"); choisis("Colonnes", "Page", "Deux", "\"page.colonnes\" = 2"); choisis("Colonnes", "Page", "Une", "\"page.colonnes\" = 1")

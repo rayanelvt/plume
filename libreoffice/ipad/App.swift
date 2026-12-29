@@ -34,7 +34,7 @@ private struct Rond: View {
     let symbole, nom: String; let f: () -> Void
     @Environment(\.isEnabled) private var actif
     init(_ s: String, _ n: String, _ f: @escaping () -> Void) { symbole = s; nom = n; self.f = f }
-    var body: some View { Button(action: f) { Image(systemName: symbole).font(.system(size: 17)).foregroundStyle(.primary.opacity(actif ? 0.8 : 0.25)).frame(width: 40, height: 40).contentShape(.rect) }.buttonStyle(Souple()).hoverEffect().accessibilityLabel(nom) }
+    var body: some View { Button(action: f) { Image(systemName: symbole).font(.system(size: 17)).foregroundStyle(Color.primary.opacity(actif ? 0.8 : 0.25)).frame(width: 40, height: 40).contentShape(.rect) }.buttonStyle(Souple()).hoverEffect().accessibilityLabel(nom) }
 }
 
 /// La même fenêtre que sur Mac : titre et onglets, rangée d'outils, page, panneau à droite, pied.
@@ -112,7 +112,7 @@ private struct Formule: View {
             TextField("Valeur ou formule", text: $texte).textFieldStyle(.plain).font(.system(size: 15)).focused($la).autocorrectionDisabled().textInputAutocapitalization(.never)
                 .onSubmit { s.feuille?.lance("EnterString", avec: ["StringName": texte]); s.page.becomeFirstResponder(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.1) { s.feuille?.touche(1024, dans: 0) } }
         }
-        .padding(.horizontal, 16).frame(height: 38).background(t.fond).overlay(alignment: .bottom) { Rectangle().fill(.primary.opacity(0.07)).frame(height: 1) }
+        .padding(.horizontal, 16).frame(height: 38).background(t.fond).overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1) }
         .onChange(of: s.formule, initial: true) { if !la { texte = s.formule } }
     }
 }
@@ -124,14 +124,14 @@ private struct Feuilles: View {
             ScrollView(.horizontal) {
                 HStack(spacing: 4) {
                     ForEach(0..<max(1, s.parties), id: \.self) { i in
-                        Button { s.va(i) } label: { Text(s.feuille?.nomPartie(Int32(i)) ?? "").font(.system(size: 14, weight: i == s.partie ? .semibold : .regular)).padding(.horizontal, 14).frame(height: 30).background(.primary.opacity(i == s.partie ? 0.08 : 0), in: .capsule).contentShape(.capsule) }
+                        Button { s.va(i) } label: { Text(s.feuille?.nomPartie(Int32(i)) ?? "").font(.system(size: 14, weight: i == s.partie ? .semibold : .regular)).padding(.horizontal, 14).frame(height: 30).background(Color.primary.opacity(i == s.partie ? 0.08 : 0), in: .capsule).contentShape(.capsule) }
                             .buttonStyle(.plain).contextMenu { Button("Renommer…") { s.va(i); s.feuille?.lance("RenameTable", avec: [:]) }; Button("Supprimer", role: .destructive) { s.va(i); s.feuille?.lance("Remove", avec: [:]) } }
                     }
                 }
             }
             .scrollIndicators(.never)
         }
-        .padding(.horizontal, 8).frame(height: 40).background(t.fond).overlay(alignment: .top) { Rectangle().fill(.primary.opacity(0.07)).frame(height: 1) }
+        .padding(.horizontal, 8).frame(height: 40).background(t.fond).overlay(alignment: .top) { Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1) }
     }
 }
 /// Les lettres et les numéros du tableur : le moteur donne les tailles, l'iPad les tient en place pendant le défilement.
@@ -156,7 +156,7 @@ private struct Entetes<C: View>: View {
                 if b - a > 5 {
                     let n = haut ? Self.lettre(i) : "\(i + 1)"
                     c.draw(Text(n).font(.system(size: 12)).foregroundStyle(.secondary), at: haut ? CGPoint(x: (a + b) / 2, y: z.height / 2) : CGPoint(x: z.width / 2, y: (a + b) / 2))
-                    c.fill(Path(haut ? CGRect(x: b, y: 5, width: 0.5, height: z.height - 10) : CGRect(x: 8, y: b, width: z.width - 16, height: 0.5)), with: .color(.primary.opacity(0.15)))
+                    c.fill(Path(haut ? CGRect(x: b, y: 5, width: 0.5, height: z.height - 10) : CGRect(x: 8, y: b, width: z.width - 16, height: 0.5)), with: .color(Color.primary.opacity(0.15)))
                 }
                 i += 1
             }
@@ -191,17 +191,17 @@ private struct Vignettes: View {
                         HStack(alignment: .top, spacing: 6) {
                             Text("\(i + 1)").font(.system(size: 11)).foregroundStyle(.secondary).frame(width: 16)
                             Group { if let v = s.vignettes[i] { Image(uiImage: v).resizable().aspectRatio(contentMode: .fit) } else { Color.white.aspectRatio(16 / 9, contentMode: .fit) } }
-                                .background(.white).clipShape(.rect(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(i == s.partie ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.1)), lineWidth: i == s.partie ? 2 : 1))
+                                .background(.white).clipShape(.rect(cornerRadius: 6)).overlay(RoundedRectangle(cornerRadius: 6).strokeBorder(i == s.partie ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.1)), lineWidth: i == s.partie ? 2 : 1))
                         }
                     }
                     .buttonStyle(.plain).accessibilityLabel("Diapositive \(i + 1)")
                     .contextMenu { Button("Dupliquer") { s.va(i); s.feuille?.lance("DuplicatePage", avec: [:]) }; Button("Supprimer", role: .destructive) { s.va(i); s.feuille?.lance("DeletePage", avec: [:]) } }
                 }
-                Button { s.feuille?.lance("InsertPage", avec: [:]) } label: { Label("Ajouter", systemImage: "plus").font(.system(size: 13)).frame(maxWidth: .infinity).frame(height: 36).background(.primary.opacity(0.05), in: .rect(cornerRadius: 8)) }.buttonStyle(.plain).padding(.leading, 22)
+                Button { s.feuille?.lance("InsertPage", avec: [:]) } label: { Label("Ajouter", systemImage: "plus").font(.system(size: 13)).frame(maxWidth: .infinity).frame(height: 36).background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 8)) }.buttonStyle(.plain).padding(.leading, 22)
             }
             .padding(12)
         }
-        .frame(width: 176).background(t.fond).overlay(alignment: .trailing) { Rectangle().fill(.primary.opacity(0.07)).frame(width: 1) }
+        .frame(width: 176).background(t.fond).overlay(alignment: .trailing) { Rectangle().fill(Color.primary.opacity(0.07)).frame(width: 1) }
     }
 }
 private struct Diaporama: View {
@@ -251,7 +251,7 @@ private struct Fiche: View {
         VStack(spacing: 0) {
             HStack {
                 Text(b.titre).font(.system(size: 16, weight: .semibold)).lineLimit(1); Spacer()
-                Button { s.feuille?.ferme(b.id) } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary).frame(width: 34, height: 34).background(.primary.opacity(0.06), in: .circle) }.buttonStyle(.plain).accessibilityLabel("Fermer")
+                Button { s.feuille?.ferme(b.id) } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary).frame(width: 34, height: 34).background(Color.primary.opacity(0.06), in: .circle) }.buttonStyle(.plain).accessibilityLabel("Fermer")
             }
             .padding(.leading, 20).padding(.trailing, 14).frame(width: max(280, large), height: 56)
             if let v = s.vues[b.id] { VueBoite(v: v).frame(width: large, height: haut).overlay(alignment: .topLeading) { ForEach(s.boites.filter { !$0.haute && $0.vue && $0.parent == b.id }) { liste($0) } } }

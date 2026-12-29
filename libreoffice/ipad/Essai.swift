@@ -37,7 +37,7 @@ import UIKit
             case "palette": s.palette.toggle(); await dors(1)
             case "zoom": s.zoome(n[0]); await dors(1)
             case "lis": NSLog("ESSAI lis %@", "\(s.feuille?.lis(a.split(separator: " ").map(String.init)) ?? [:])".replacingOccurrences(of: "\n", with: " "))
-            case "situation": NSLog("ESSAI situation %@", "\(s.feuille?.situation ?? [:])".replacingOccurrences(of: "\n", with: " "))
+            case "situation": NSLog("ESSAI situation %@", "\((s.feuille?.situation ?? [:]) as NSDictionary)".replacingOccurrences(of: "\n", with: " "))
             case "choix": NSLog("ESSAI choix « %@ »", s.feuille?.selection("text/plain;charset=utf-8") ?? "")
             case "boites": NSLog("ESSAI boites %@", s.boites.map { "\($0.id) \($0.genre) \($0.titre) \($0.taille)" }.joined(separator: " | "))
             case "fermeboite": for b in s.boites { s.feuille?.ferme(b.id) }; await dors(1)
@@ -84,7 +84,7 @@ import UIKit
             else if s.volet { r = "panneau"; s.ruban?.bascule(); await dors(0.3) }
             if s.feuille == nil { NSLog("ESSAI TOUR %@ : le document s'est fermé", c); return }
             NSLog("ESSAI TOUR %@ : %@", c, r)
-            var n = 0; while s.annuler && n < 6 { s.feuille?.envoie("Undo"); n += 1; await dors(0.12); s.relit() }
+            var n = 0; while s.annuler && n < 6 { s.feuille?.lance("Undo", avec: [:]); n += 1; await dors(0.12); s.relit() }
         }
         NSLog("ESSAI TOUR FINI")
     }

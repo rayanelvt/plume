@@ -5,9 +5,10 @@ import UIKit
 // Une seule façon de faire, celle du système, pour que rien ne reste fermé.
 
 /// Montre un écran dès que le précédent a fini de partir.
-@MainActor func presente(_ v: UIViewController, essais: Int = 60) {
+@MainActor func presente(_ v: UIViewController, essais: Int = 60, encore: @escaping () -> Bool = { true }) {
+    guard encore() else { return }
     guard let h = dessus(), h.viewIfLoaded?.window != nil, h.transitionCoordinator == nil, h.presentedViewController == nil else {
-        if essais > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { presente(v, essais: essais - 1) } }
+        if essais > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { presente(v, essais: essais - 1, encore: encore) } }
         return
     }
     if let p = v.popoverPresentationController, p.sourceView?.window == nil || p.sourceView == nil { p.sourceView = h.view; p.sourceRect = CGRect(x: h.view.bounds.midX, y: 120, width: 1, height: 1) }
@@ -40,6 +41,9 @@ final class RoueCouleur: UINavigationController, Passagere, UIColorPickerViewCon
 final class ListePolices: UIFontPickerViewController, Passagere, UIFontPickerViewControllerDelegate {
     var partie: () -> Void = {}
     private var choisis: (String) -> Void = { _ in }
+    /// Réveille la liste d'Apple d'avance : la première ouverture est lente.
+    private static var reveil: ListePolices?
+    static func prepare() { if reveil == nil { reveil = nouvelle("") { _ in }; reveil?.loadViewIfNeeded() } }
     static func nouvelle(_ actuelle: String, _ f: @escaping (String) -> Void) -> ListePolices {
         let r = UIFontPickerViewController.Configuration(); r.includeFaces = false; r.displayUsingSystemFont = false
         let v = ListePolices(configuration: r); v.choisis = f; v.delegate = v; v.preferredContentSize = CGSize(width: 340, height: 560)
@@ -65,7 +69,7 @@ final class ListePolices: UIFontPickerViewController, Passagere, UIFontPickerVie
         ecran = v; v.modalPresentationStyle = .popover
         v.partie = { [weak self] in guard let self else { return }; ecran = nil; ferme(); if clavier, dessus()?.presentingViewController == nil { Seance.seule.page.becomeFirstResponder() } }
         if let c = v.popoverPresentationController { c.delegate = self; c.sourceView = a; c.sourceRect = r ?? a?.bounds ?? .zero; c.permittedArrowDirections = [.up, .down]; c.backgroundColor = UIColor(Ambiance.seule.theme.fond) }
-        presente(v)
+        presente(v) { [weak self] in self?.ecran === v }
     }
     func renvoie() { if let e = ecran { ecran = nil; e.presentingViewController?.dismiss(animated: true) } }
 }
@@ -142,7 +146,7 @@ struct VueMenu: View {
         let l = (pile.last?.1 ?? racine).items, m = l.map { ($0.title as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 16)]).width + ($0.submenu == nil ? 0 : 22) }.max() ?? 0
         return min(460, max(240, m + 44 + (l.contains { $0.state == .on } ? 27 : 0) + (l.contains { $0.image != nil } ? 35 : 0)))
     }
-    private struct Ligne: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.background(.primary.opacity(c.isPressed ? 0.09 : 0)) } }
+    private struct Ligne: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.background(Color.primary.opacity(c.isPressed ? 0.09 : 0)) } }
 }
 @MainActor enum Menus {
     private static let garde = Garde()
@@ -195,7 +199,7 @@ struct FicheSymboles: View {
                     VStack(alignment: .leading, spacing: 6) {
                         Text(n).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
                         LazyVGrid(columns: Array(repeating: GridItem(.fixed(40), spacing: 2), count: 8), spacing: 2) {
-                            ForEach(Array(l.split(separator: " ").map(String.init).enumerated()), id: \.offset) { _, c in Button { ecris(c) } label: { Text(c).font(.system(size: 20)).frame(width: 40, height: 40).background(.primary.opacity(0.04), in: .rect(cornerRadius: 8)).contentShape(.rect) }.buttonStyle(.plain) }
+                            ForEach(Array(l.split(separator: " ").map(String.init).enumerated()), id: \.offset) { _, c in Button { ecris(c) } label: { Text(c).font(.system(size: 20)).frame(width: 40, height: 40).background(Color.primary.opacity(0.04), in: .rect(cornerRadius: 8)).contentShape(.rect) }.buttonStyle(.plain) }
                         }
                     }
                 }

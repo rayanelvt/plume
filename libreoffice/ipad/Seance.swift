@@ -111,6 +111,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         f.ecran = self; feuille = f; ruban = PlumeRuban(doc: f); modifie = false; volet = false; boites = []; vues = [:]; vignettes = [:]
         page.feuille = f; page.calc = calc; page.vide(); parties = Int(f.parties); partie = Int(f.partie)
         page.mesure(); page.ajuste(); ruban?.actualise(); relitVignettes()
+        DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { ListePolices.prepare() }
     }
     func enregistre(_ apres: (() -> Void)? = nil) {
         guard let f = feuille else { apres?(); return }
