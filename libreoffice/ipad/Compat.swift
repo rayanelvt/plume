@@ -58,10 +58,9 @@ extension ToggleStyle where Self == Case { static var checkbox: Case { Case() } 
     private static var actif: NSColorSampler?
     private var suite: ((UIColor?) -> Void)?
     func show(_ f: @escaping (UIColor?) -> Void) {
-        guard let h = dessus() else { return }
         suite = f; Self.actif = self
         let v = UIColorPickerViewController(); v.supportsAlpha = false; v.delegate = self
-        h.present(v, animated: true)
+        presente(v)
     }
     func colorPickerViewControllerDidFinish(_ v: UIColorPickerViewController) { suite?(v.selectedColor); Self.actif = nil }
 }
@@ -76,13 +75,13 @@ extension ToggleStyle where Self == Case { static var checkbox: Case { Case() } 
 
 // MARK: Menus
 
-/// Un menu du Mac, montré par le menu natif de l'iPad.
+/// Un menu du Mac ; Fenetres.swift le montre.
 @MainActor class NSMenuItem: NSObject {
     enum Etat { case on, off }
     let title: String, action: Selector?
     weak var target: AnyObject?
     var representedObject: Any?, isEnabled = true, state = Etat.off, image: UIImage?, submenu: NSMenu?
-    fileprivate var trait = false
+    fileprivate(set) var trait = false
     init(title: String, action: Selector?, keyEquivalent: String) { self.title = title; self.action = action }
     static func separator() -> NSMenuItem { let x = NSMenuItem(title: "", action: nil, keyEquivalent: ""); x.trait = true; return x }
 }
@@ -93,26 +92,6 @@ extension ToggleStyle where Self == Case { static var checkbox: Case { Case() } 
     init(title: String) { self.title = title }
     override convenience init() { self.init(title: "") }
     func addItem(_ x: NSMenuItem) { items.append(x) }
-    fileprivate var uikit: [UIMenuElement] {
-        var groupes: [[UIMenuElement]] = [[]]
-        for x in items {
-            if x.trait { groupes.append([]); continue }
-            if let s = x.submenu { groupes[groupes.count - 1].append(UIMenu(title: x.title, children: s.uikit)); continue }
-            let a = UIAction(title: x.title, image: x.image, attributes: x.isEnabled ? [] : .disabled, state: x.state == .on ? .on : .off) { _ in if let s = x.action { _ = x.target?.perform(s) } }
-            groupes[groupes.count - 1].append(a)
-        }
-        groupes.removeAll(where: \.isEmpty)
-        return groupes.count < 2 ? groupes.first ?? [] : groupes.map { UIMenu(title: "", options: .displayInline, children: $0) }
-    }
     func popUp(positioning: NSMenuItem?, at p: CGPoint, in v: UIView) { montre(CGRect(x: 0, y: 0, width: max(1, v.bounds.width), height: max(1, v.bounds.height)), v) }
-    func montre(_ r: CGRect, _ v: UIView) {
-        let b = UIButton(type: .custom); b.frame = r; b.showsMenuAsPrimaryAction = true
-        b.menu = UIMenu(title: title, children: uikit); b.preferredMenuElementOrder = .fixed
-        // La vue d'ancrage ne répond pas au toucher : le bouton se pose dans la fenêtre, au même endroit.
-        guard let f = v.window else { return }
-        b.frame = v.convert(r, to: f); f.addSubview(b)
-        b.performPrimaryAction()
-        DispatchQueue.main.asyncAfter(deadline: .now() + 60) { b.removeFromSuperview() }
-        b.isUserInteractionEnabled = false
-    }
+    func montre(_ r: CGRect, _ v: UIView) { Menus.montre(self, r, v) }
 }

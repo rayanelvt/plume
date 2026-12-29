@@ -1,45 +1,133 @@
 import XCTest
 
-/// Un vrai doigt sur l'iPad simulé : chaque bouton qui doit ouvrir quelque chose est touché, puis photographié.
-/// Le simulateur voit les fichiers du Mac : les photos et les signaux passent par là.
+/// Un vrai doigt sur l'iPad simulé : chaque bouton est touché, photographié, et son effet est relu dans le document.
+/// Le simulateur voit les fichiers du Mac : les photos, les questions et les réponses passent par là.
 final class Doigt: XCTestCase {
     let app = XCUIApplication(bundleIdentifier: "app.plume.ipad"), env = ProcessInfo.processInfo.environment
     var docs: String { env["DOCS"]! }
-    var n = 0
-    override func setUp() { continueAfterFailure = true }
+    static var n = 0
+    override func setUp() { continueAfterFailure = true; XCUIDevice.shared.orientation = .landscapeLeft }
 
     func dit(_ s: String) { let f = env["BILAN"]!; if !FileManager.default.fileExists(atPath: f) { FileManager.default.createFile(atPath: f, contents: nil) }; let h = FileHandle(forWritingAtPath: f)!; h.seekToEndOfFile(); h.write((s + "\n").data(using: .utf8)!); try? h.close() }
-    func photo(_ nom: String) { n += 1; let c = nom.folding(options: .diacriticInsensitive, locale: nil).lowercased().map { $0.isLetter && $0.isASCII || $0.isNumber ? $0 : "_" }; try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: env["PHOTOS"]! + String(format: "/d%02d_", n) + String(c) + ".png")) }
+    func juge(_ bien: Bool, _ s: String) { dit((bien ? "FIDÈLE" : "ÉCHEC") + " iPad au doigt : " + s) }
+    func photo(_ nom: String) { Self.n += 1; let c = nom.folding(options: .diacriticInsensitive, locale: nil).lowercased().map { $0.isLetter && $0.isASCII || $0.isNumber ? $0 : "_" }; try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: env["PHOTOS"]! + String(format: "/d%03d_", Self.n) + String(c) + ".png")) }
     func dors(_ s: Double) { Thread.sleep(forTimeInterval: s) }
-    func lance(_ gestes: String) { app.launchEnvironment["PLUME_ESSAI"] = gestes; app.launch() }
-    func fini(_ s: String) { FileManager.default.createFile(atPath: docs + "/" + s, contents: nil) }
-    var bouton: XCUIElementQuery { app.buttons }
+    func journal() -> String { String(decoding: (try? Data(contentsOf: URL(fileURLWithPath: docs + "/.journal"))) ?? Data(), as: UTF8.self) }
+    /// Pose une question au moteur et rend ce que le journal a gagné.
+    @discardableResult func demande(_ q: String) -> String {
+        let avant = journal().count, f = docs + "/.ordre"; try? q.write(toFile: f, atomically: true, encoding: .utf8)
+        for _ in 0..<120 { dors(0.1); if !FileManager.default.fileExists(atPath: f) { break } }
+        return String(journal().dropFirst(avant))
+    }
+    var situation: String { demande("situation") }
+    func lance(_ doc: String, _ attend: String) -> Bool {
+        app.launchEnvironment["PLUME_ESSAI"] = "ouvre \(doc)"; app.launch()
+        let ok = bouton(attend).waitForExistence(timeout: 90); if !ok { juge(false, "\(doc) ne s'ouvre pas"); photo("rien") }; dors(3); return ok
+    }
+    func bouton(_ nom: String) -> XCUIElement { app.buttons.matching(NSPredicate(format: "label == %@", nom)).firstMatch }
 
+    var boite: XCUIElement { app.buttons.matching(identifier: "boite").firstMatch }
     /// Quelque chose est-il ouvert par-dessus la page ?
-    var ouvert: Bool { app.otherElements["PopoverDismissRegion"].exists || app.popovers.count > 0 || app.alerts.count > 0 || app.collectionViews.count > 0 }
+    var fenetre: Bool { app.otherElements["PopoverDismissRegion"].exists || app.popovers.count > 0 || app.alerts.count > 0 }
+    var ouvert: Bool { fenetre || boite.exists }
     func ferme() {
-        for _ in 0..<3 where ouvert {
-            if app.alerts.count > 0 { app.alerts.buttons.element(boundBy: app.alerts.buttons.count - 1).tap() }
-            else { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.985)).tap() }
-            dors(0.7)
+        for _ in 0..<4 {
+            if app.alerts.count > 0 { app.alerts.firstMatch.buttons.element(boundBy: 0).tap() }
+            else if boite.exists { boite.tap() }
+            else if fenetre { app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.985)).tap() }
+            else { return }
+            dors(0.6)
+        }
+        if ouvert { juge(false, "une fenêtre ne se referme pas"); photo("coince") }
+    }
+    func touche(_ b: XCUIElement) { if b.isHittable { b.tap() } else { b.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.5)).tap() } }
+    /// Amène un outil dans la partie visible de la barre.
+    func approche(_ b: XCUIElement) {
+        let l = app.frame.width
+        for _ in 0..<8 where b.exists && (b.frame.midX > l - 150 || b.frame.midX < 20) {
+            let y = b.frame.midY, d = b.frame.midX > 20
+            let a = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: d ? l * 0.7 : l * 0.3, dy: y)), z = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: d ? l * 0.25 : l * 0.75, dy: y))
+            a.press(forDuration: 0.02, thenDragTo: z); dors(0.4)
         }
     }
     @discardableResult func ouvre(_ nom: String, _ ou: String) -> Bool {
-        let b = bouton.matching(NSPredicate(format: "label == %@", nom)).firstMatch
-        guard b.waitForExistence(timeout: 4) else { dit("ÉCHEC iPad au doigt : \(ou), \(nom) introuvable"); return false }
-        if !b.isHittable { b.swipeLeft() }
-        b.tap(); dors(1)
-        let la = ouvert; dit((la ? "FIDÈLE" : "ÉCHEC") + " iPad au doigt : \(ou), « \(nom) » s'ouvre"); photo(ou + " " + nom); return la
+        let b = bouton(nom); guard b.waitForExistence(timeout: 4) else { juge(false, "\(ou), \(nom) introuvable"); return false }
+        approche(b); touche(b); dors(0.9)
+        let la = ouvert; juge(la, "\(ou), « \(nom) » s'ouvre"); photo(ou + " " + nom); return la
     }
-    func onglet(_ n: String) { let b = bouton.matching(NSPredicate(format: "label == %@", n)).firstMatch; if b.waitForExistence(timeout: 4) { b.tap() } else { dit("ÉCHEC iPad au doigt : onglet \(n)") }; dors(0.8) }
+    func onglet(_ n: String) { let b = bouton(n); if b.waitForExistence(timeout: 4) { touche(b) } else { juge(false, "onglet \(n)") }; dors(0.7) }
+    /// Ouvre un menu, choisit une ligne, relit l'effet.
+    func choisis(_ nom: String, _ ou: String, _ ligne: String, _ attendu: String, _ q: String = "situation") {
+        guard ouvre(nom, ou) else { return }
+        let b = bouton(ligne); guard b.waitForExistence(timeout: 3) else { juge(false, "\(nom), « \(ligne) » introuvable"); ferme(); return }
+        touche(b); dors(1.4); let r = demande(q); let ok = r.contains(attendu); juge(ok, "« \(nom) → \(ligne) » agit"); if !ok { dit("   attendu \(attendu) dans \(r.suffix(900))") }; ferme(); photo("apres " + nom)
+    }
 
+    /// Le parcours d'un cours : écrire, styles, police, taille, couleurs, bordures, tableau, page.
     func testTexte() {
-        lance("ouvre \(docs)/Jardin.fodt;; tape 2308 2308 2")
-        guard bouton["Surligneur"].waitForExistence(timeout: 90) else { dit("ÉCHEC iPad au doigt : le document ne s'ouvre pas"); photo("rien"); return }
-        dors(4)
-        for b in ["Police", "Taille", "Couleur du texte", "Surligneur", "Interligne", "Styles", "Plus d'outils"] { ouvre(b, "Accueil"); ferme() }
-        onglet("Page"); for b in ["Thème", "Marges", "Orientation", "Format", "Colonnes"] { ouvre(b, "Page"); ferme() }
-        onglet("Insertion"); for b in ["Tableau", "Forme", "Diagramme", "En-tête, pied"] { ouvre(b, "Insertion"); ferme() }
+        guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
+        demande("tape 2308 2308 2"); photo("mot choisi")
+        choisis("Taille", "Accueil", "24", "24", "lis FontHeight")
+        choisis("Interligne", "Accueil", "Double", "interligne = 2;")
+        for b in ["Styles", "Plus d'outils", "Bordures", "Tableau"] { ouvre(b, "Accueil"); ferme() }
+        // La police et la couleur : les écrans d'Apple
+        if ouvre("Police", "Accueil") { let c = app.staticTexts["Georgia"].firstMatch; if c.waitForExistence(timeout: 6) { touche(c) } else { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: bouton("Police").exists ? bouton("Police").frame.midX : 90, dy: 420)).tap() }; dors(1.2); let r = demande("lis CharFontName"); juge(!r.contains("Liberation"), "la police choisie s'applique"); dit("   " + r.suffix(200)); ferme(); photo("police mise") }
+        if ouvre("Couleur du texte", "Accueil") { let b = bouton("Couleur du texte").frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: max(150, b.midX), dy: b.maxY + 330)).tap(); dors(1.2); let r = demande("lis Color"); dit("   " + r.suffix(200)); photo("couleur choisie"); ferme(); photo("couleur mise") }
+        if ouvre("Surligneur", "Accueil") { let b = bouton("Rose"); if b.waitForExistence(timeout: 3) { touche(b) }; dors(1); ferme(); photo("surligne"); dit("   " + demande("lis CharBackColor").suffix(200)) }
+        for s in ["Titre 2", "Citation", "Titre"] { let b = bouton("Style " + s); if b.waitForExistence(timeout: 4) { approche(b); touche(b); dors(1.2); let r = demande("lis StyleApply"); juge(r.contains(s), "la puce « \(s) » change le style"); dit("   " + r.suffix(160)) } else { juge(false, "puce « \(s) » introuvable") } }
+        photo("styles")
+        if ouvre("Bordures", "Accueil") { touche(bouton("Bordure : Contour")); dors(1); ferme(); photo("bordure paragraphe") }
+        onglet("Page")
+        choisis("Orientation", "Page", "Paysage", "\"page.IsLandscape\" = 1"); choisis("Orientation", "Page", "Portrait", "\"page.IsLandscape\" = 0")
+        choisis("Marges", "Page", "Étroites, 1,3 cm", "\"page.LeftMargin\" = 127"); choisis("Format", "Page", "A5", "\"page.Width\" = 148"); choisis("Format", "Page", "A4", "\"page.Width\" = 210"); choisis("Colonnes", "Page", "Deux", "\"page.colonnes\" = 2"); choisis("Colonnes", "Page", "Une", "\"page.colonnes\" = 1")
+        ouvre("Thème", "Page"); ferme()
+        onglet("Insertion")
+        choisis("En-tête, pied", "Insertion", "Pied de page", "\"page.FooterIsOn\" = 1")
+        for b in ["Forme", "Diagramme", "Lien", "Commentaire"] { ouvre(b, "Insertion"); ferme() }
+        demande("touche 1029"); if ouvre("Tableau", "Insertion") { touche(bouton("Insérer 3 × 3")); dors(1.5); juge(situation.contains("genre = tableau"), "le tableau s'insère"); ferme() }
+        onglet("Tableau"); photo("onglet tableau")
+        if ouvre("Bordures", "Tableau") { touche(bouton("Tirets")); touche(bouton("Bordure : Toutes")); dors(1); photo("bordures tableau"); ferme() }
+        demande("exporte docx")
         for b in ["Apparence", "Rechercher", "Partager"] { ouvre(b, "Haut"); ferme() }
+        touche(bouton("Panneau de réglages")); dors(0.8); photo("panneau"); touche(bouton("Panneau de réglages"))
     }
+
+    /// Chaque bouton de chaque onglet : il ouvre, il agit, ou on le note.
+    func visite(_ doc: String, _ repere: String, _ onglets: [String]) {
+        guard lance(doc, repere) else { return }
+        for o in onglets {
+            onglet(o); photo("onglet " + o)
+            var noms: [String] = []; for b in app.buttons.matching(identifier: "outil").allElementsBoundByIndex where !noms.contains(b.label) { noms.append(b.label) }
+            for nom in noms where !["Nouveau", "Ouvrir…", "Imprimer", "Lancer", "Depuis cette diapo", "Enregistrer"].contains(nom) {
+                let b = app.buttons.matching(NSPredicate(format: "identifier == 'outil' AND label == %@", nom)).firstMatch
+                guard b.exists else { continue }
+                if !b.isEnabled { dit("   \(o), « \(nom) » : grisé"); continue }
+                approche(b); touche(b); dors(0.9)
+                if app.state != .runningForeground { juge(false, "\(o), « \(nom) » : PLANTAGE"); guard lance(doc, repere) else { return }; onglet(o); continue }
+                dit("   \(o), « \(nom) » : \(boite.exists ? "fenêtre du moteur" : fenetre ? "s'ouvre" : "agit")"); if ouvert { photo(o + " " + nom) }; ferme()
+                if !bouton(o).exists { photo("perdu " + nom); juge(false, "\(o), « \(nom) » : l'écran est perdu"); guard lance(doc, repere) else { return }; onglet(o) }
+            }
+        }
+    }
+    func testVisiteTexte() { visite("\(docs)/Jardin.fodt", "Surligneur", ["Accueil", "Insertion", "Page", "Références", "Révision", "Affichage", "Outils", "Fichier"]) }
+    func testVisiteTableur() { visite("private:factory/scalc", "Bordures", ["Accueil", "Insertion", "Formules", "Données", "Page", "Feuilles", "Révision", "Affichage", "Outils"]) }
+    func testVisiteDiapos() { visite("private:factory/simpress", "Couleur du texte", ["Accueil", "Insertion", "Diapositive", "Animations", "Affichage", "Outils"]) }
+
+    /// Toutes les commandes des menus, par le moteur ; un arrêt brutal est noté et on reprend juste après.
+    func tour(_ doc: String, _ repere: String) {
+        var i = 0
+        for _ in 0..<12 {
+            guard lance(doc, repere) else { return }
+            try? "tour \(i)".write(toFile: docs + "/.ordre", atomically: true, encoding: .utf8); var fini = false, vu = 0, calme = 0
+            while !fini { dors(2); let j = journal(); if j.contains("TOUR FINI") || j.contains("s'est fermé") { fini = true; break }; if j.count == vu { calme += 1 } else { calme = 0; vu = j.count }; if app.state != .runningForeground || calme > 12 { break } }
+            let j = journal(), l = j.components(separatedBy: "\n").filter { $0.contains("ESSAI TOUR") }.map { $0.components(separatedBy: "ESSAI TOUR ").last ?? "" }
+            for x in l where x.contains(" : ") { dit("   menu \(x)") }
+            if j.contains("TOUR FINI") { dit("   menus de \(repere) : fini"); return }
+            guard let d = l.last(where: { !$0.contains(" : ") }), let k = Int(d.split(separator: "/").first ?? "") else { juge(false, "tour impossible : " + j.suffix(300)); return }
+            juge(false, "menu \(d) : \(app.state != .runningForeground ? "PLANTAGE" : fini ? "ferme le document" : "BLOCAGE")"); photo("menu arret"); i = k + 1; app.terminate()
+        }
+    }
+    func testTourTexte() { tour("\(docs)/Jardin.fodt", "Surligneur") }
+    func testTourTableur() { tour("private:factory/scalc", "Bordures") }
+    func testTourDiapos() { tour("private:factory/simpress", "Couleur du texte") }
 }

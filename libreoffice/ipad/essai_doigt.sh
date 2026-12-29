@@ -1,6 +1,11 @@
 # Suite de essai.sh : un vrai doigt touche les boutons (doigt/Doigt.swift).
 cp ../Tests/exemple.fodt "$C/Documents/Jardin.fodt"; P=$PWD/captures/doigt; rm -rf "$P" /tmp/doigt.txt; mkdir -p "$P"
 which xcodegen > /dev/null || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen > /dev/null
-(cd ipad/doigt && xcodegen -q && TEST_RUNNER_DOCS="$C/Documents" TEST_RUNNER_PHOTOS="$P" TEST_RUNNER_BILAN=/tmp/doigt.txt xcodebuild test -project Doigt.xcodeproj -scheme Doigt -destination "id=$D" -derivedDataPath /tmp/doigt ${SEUL:+-only-testing:Doigt/Doigt/$SEUL} > /tmp/xcb.txt 2>&1) || { echo "xcodebuild :"; grep -a "error:\|failed\|Restarting\|crash" /tmp/xcb.txt | cut -c1-300 | head -30; }
+(cd ipad/doigt && xcodegen -q && TEST_RUNNER_DOCS="$C/Documents" TEST_RUNNER_PHOTOS="$P" TEST_RUNNER_BILAN=/tmp/doigt.txt xcodebuild test -project Doigt.xcodeproj -scheme Doigt -destination "id=$D" -derivedDataPath /tmp/doigt -only-testing:Doigt/Doigt/${SEUL:-testTexte} > /tmp/xcb.txt 2>&1) || { echo "xcodebuild :"; grep -a "error:\|failed\|Restarting\|crash" /tmp/xcb.txt | cut -c1-300 | head -30; }
 [ -s /tmp/doigt.txt ] && cat /tmp/doigt.txt || { echo "ÉCHEC iPad au doigt : rien n'a été touché"; tail -30 /tmp/xcb.txt | cut -c1-300; }
 for p in "$P"/*.png; do n=$(basename "$p" .png); sips -s format jpeg -s formatOptions 70 -Z 1100 "$p" --out "$P/$n.jpg" > /dev/null; echo "@@DEBUT $n"; base64 -i "$P/$n.jpg" | fold -w 4000; echo "@@FIN $n"; done
+if [ -f "$C/Documents/export.docx" ]; then
+  unzip -p "$C/Documents/export.docx" word/document.xml > /tmp/doc.xml
+  j() { [ "$(grep -o "$2" /tmp/doc.xml | wc -l)" -ge "$3" ] && echo "FIDÈLE iPad au doigt : dans le fichier Word, $1" || echo "ÉCHEC iPad au doigt : dans le fichier Word, $1"; }
+  j "le tableau" "<w:tbl>" 1; j "ses bordures en tirets" 'w:val="dash' 4; j "la bordure du paragraphe" "<w:pBdr>" 1; j "la taille 24" '<w:sz w:val="48"/>' 1; j "la couleur" '<w:color w:val="' 1; j "le surlignage" '<w:shd\|<w:highlight' 1
+fi

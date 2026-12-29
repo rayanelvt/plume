@@ -10,6 +10,7 @@ concurrency:
   group: ipad-${{ github.sha }}
 jobs:
   ipad:
+    if: ${{ !contains(github.event.head_commit.message, '[doigt]') }}
     runs-on: macos-26
     timeout-minutes: 60
     env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}' }
@@ -29,3 +30,18 @@ jobs:
           cd libreoffice/build/ipad-appareil && mkdir Payload && mv app/Plume.app Payload/ && zip -qry Plume.ipa Payload && ls -lh Plume.ipa
           gh release view ipad > /dev/null 2>&1 || gh release create ipad --prerelease --title "Plume pour iPad (version d'essai)" --notes "À installer avec un identifiant Apple."
           gh release upload ipad Plume.ipa --clobber
+  doigt:
+    if: contains(github.event.head_commit.message, '[doigt]')
+    runs-on: macos-26
+    timeout-minutes: 60
+    env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', SEUL: '${{ matrix.seul }}' }
+    strategy: { fail-fast: false, matrix: { seul: [testTexte, testVisiteTexte, testVisiteTableur, testVisiteDiapos, testTourTexte, testTourTableur, testTourDiapos] } }
+    steps:
+      - uses: actions/checkout@v4
+      - name: Le moteur est-il prêt ?
+        id: q
+        run: gh release view moteur-ipad > /dev/null 2>&1 && echo "mode=" >> $GITHUB_OUTPUT || echo "mode=vide" >> $GITHUB_OUTPUT
+      - name: Assembler pour le simulateur
+        run: ESSAI=1 bash libreoffice/ipad/assemble.sh simulateur ${{ steps.q.outputs.mode }}
+      - name: Essayer et photographier
+        run: bash libreoffice/ipad/essai.sh ${{ steps.q.outputs.mode || 'moteur' }}

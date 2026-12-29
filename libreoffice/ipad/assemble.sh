@@ -15,7 +15,7 @@ if [ -z "$vide" ]; then
   R=$M/ios/resources; cp -R "$R"/. "$A/"; mv "$A"/icudt*.dat "$A/ICU.dat"; rm -f "$A/welcome.odt"
   # Tout ce que le moteur complet a en plus (dictionnaires, assistants…)
   rsync -a --ignore-existing "$M/instdir/share/" "$A/share/"
-  part=$A/share
+  part=$A/share; python3 ipad/allure.py "$A/share/theme_definitions/ios"
 else
   # Les ressources de l'interface viennent de la version Mac déjà fabriquée.
   [ -d build/mac-plume ] || { gh release download essai --pattern Plume.dmg --dir build --clobber; hdiutil attach -quiet -nobrowse -mountpoint /tmp/pl build/Plume.dmg; mkdir -p build/mac-plume; cp -R /tmp/pl/Plume.app/Contents/Resources/plume build/mac-plume/; hdiutil detach -quiet /tmp/pl; rm build/Plume.dmg; }
@@ -71,7 +71,7 @@ P
   xcrun --sdk $sdk clang++ -x objective-c++ -c -std=c++20 -target $triple -isysroot "$S" -O2 -DNDEBUG -DLIBO_INTERNAL_ONLY -DVCL_DLLIMPLEMENTATION "${c[@]}" -I"$W/vcl/vcl/inc" -I"$W/hb/src" -I"$B/include" -o "$W/o/salbmp.o" "$W/vcl/vcl/quartz/salbmp.cxx" || rate=1
   # Ces pièces passent avant les bibliothèques : l'éditeur de liens n'y prend alors plus les anciennes.
 else xcrun --sdk $sdk clang++ -c -std=c++20 "${f[@]}" -o "$W/o/Moteur.o" ipad/MoteurVide.mm || rate=1; fi
-sources=(mac/Couleurs.swift mac/Vues.swift mac/Ruban.swift ipad/Compat.swift ipad/Saisie.swift ipad/Page.swift ipad/Seance.swift ipad/App.swift ipad/Essai.swift)
+sources=(mac/Couleurs.swift mac/Vues.swift mac/Ruban.swift ipad/Compat.swift ipad/Fenetres.swift ipad/Saisie.swift ipad/Page.swift ipad/Seance.swift ipad/App.swift ipad/Essai.swift)
 xcrun --sdk $sdk swiftc -c -wmo -O -target $triple -sdk "$S" -parse-as-library -module-name Plume -import-objc-header ipad/Moteur.h -Xcc -Iipad ${ESSAI:+-D ESSAI} -o "$W/o/ecran.o" "${sources[@]}" || rate=1
 [ $rate = 0 ]
 # libfreebl.a ne contient que des relais vers les .o voisins : avec les deux, tout serait en double.

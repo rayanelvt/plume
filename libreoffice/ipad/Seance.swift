@@ -162,11 +162,26 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         case "NewDoc": ferme()
         case "SearchDialog", "vnd.sun.star.findbar:FocusToFindbar": cherche()
         case "FullScreen": page.ajuste() // l'app occupe déjà tout l'écran
-        case "PlumeAdapte": page.ajuste(); relit()
+        case "PlumeAdapte", "ZoomPage", "ZoomPageWidth", "ZoomOptimal": page.ajuste(); relit()
+        // Nos réglages d'abord ; « ! » demande la fenêtre complète du moteur.
+        case _ where c.hasSuffix("!"): feuille?.envoie(String(c.dropLast()))
+        case "ParagraphDialog", "FontDialog", "DesignerDialog", "Sidebar" where texte: ruban?.montreVolet("Texte")
+        case "PageDialog" where texte: ruban?.montreVolet("Page")
+        case "Navigator" where texte: ruban?.montreVolet("Plan")
+        case "Sidebar", "DesignerDialog", "Navigator": ruban?.montreVolet("Texte")
+        case "HyperlinkDialog", "EditHyperlink": if let f = feuille { Fiches.lien(f) }
+        case "InsertMultiIndex" where texte: feuille?.sommaire()
+        case "InsertSymbol": if let f = feuille { Fiches.symboles(f) }
+        case "WordCountDialog": Self.dis("Statistiques", [f("StateWordCount"), f("StatePageNumber")].filter { !$0.isEmpty }.joined(separator: "\n"))
+        case "InsertAnnotation": Self.demande("Commentaire", "") { [self] t in if let t, !t.isEmpty { feuille?.lance("InsertAnnotation", avec: ["Text": t]) } }
+        case "InsertBookmark": Self.demande("Nom du repère", "Repère") { [self] t in if let t, !t.isEmpty { feuille?.lance("InsertBookmark", avec: ["Bookmark": t]) } }
+        case "Watermark": Self.demande("Texte du filigrane (vide pour l'enlever)", "Brouillon") { [self] t in if let t { feuille?.lance("Watermark", avec: ["Text": t, "Font": "Helvetica Neue", "Angle:short": 45, "Transparency:short": 50, "Color:long": 0xB0B0B8]) } }
+        case "Zoom": Self.demande("Zoom, en %", "100") { [self] t in if let z = Double((t ?? "").filter(\.isNumber)), z > 19 { zoome(min(400, z)) } }
         default: return false
         }
         return true
     }
+    private func f(_ c: String) -> String { feuille?.lis([c])[c]?["valeur"] as? String ?? "" }
     func exporte(_ ext: String, _ f: @escaping (URL) -> Void) {
         guard let d = feuille else { return }
         let u = FileManager.default.temporaryDirectory.appending(path: titre.isEmpty ? "Document" : titre).appendingPathExtension(ext)
@@ -268,12 +283,12 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
 
     // MARK: Questions
 
-    static func dis(_ t: String, _ m: String) { let a = UIAlertController(title: t, message: m, preferredStyle: .alert); a.addAction(UIAlertAction(title: "OK", style: .default)); dessus()?.present(a, animated: true) }
+    static func dis(_ t: String, _ m: String) { let a = UIAlertController(title: t, message: m, preferredStyle: .alert); a.addAction(UIAlertAction(title: "OK", style: .default)); presente(a) }
     static func demande(_ t: String, _ d: String, secret: Bool = false, _ f: @escaping (String?) -> Void) {
         let a = UIAlertController(title: t, message: nil, preferredStyle: .alert)
         a.addTextField { $0.isSecureTextEntry = secret; if secret { $0.placeholder = d } else { $0.text = d } }
         a.addAction(UIAlertAction(title: "Annuler", style: .cancel) { _ in f(nil) }); a.addAction(UIAlertAction(title: "OK", style: .default) { _ in f(a.textFields?.first?.text) })
-        guard let h = dessus() else { return f(nil) }; h.present(a, animated: true)
+        presente(a)
     }
 }
 
@@ -283,12 +298,12 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
     private let suite: (URL) -> Void
     private init(_ f: @escaping (URL) -> Void) { suite = f }
     static func ouvre(_ f: @escaping (URL) -> Void) { fichiers(["odt", "ods", "odp", "odg", "ott", "ots", "otp", "docx", "doc", "xlsx", "xls", "pptx", "ppt", "rtf", "txt", "csv", "pdf"].compactMap { UTType(filenameExtension: $0) }, false, f) }
-    private static func fichiers(_ t: [UTType], _ copie: Bool, _ f: @escaping (URL) -> Void) { let p = Partage(f), v = UIDocumentPickerViewController(forOpeningContentTypes: t, asCopy: copie); actif = p; v.delegate = p; dessus()?.present(v, animated: true) }
+    private static func fichiers(_ t: [UTType], _ copie: Bool, _ f: @escaping (URL) -> Void) { let p = Partage(f), v = UIDocumentPickerViewController(forOpeningContentTypes: t, asCopy: copie); actif = p; v.delegate = p; presente(v) }
     static func image(_ f: @escaping (URL) -> Void) {
         let a = UIAlertController(title: "Insérer une image", message: nil, preferredStyle: .alert)
-        a.addAction(UIAlertAction(title: "Photos", style: .default) { _ in let p = Partage(f), v = UIImagePickerController(); actif = p; v.delegate = p; dessus()?.present(v, animated: true) })
+        a.addAction(UIAlertAction(title: "Photos", style: .default) { _ in let p = Partage(f), v = UIImagePickerController(); actif = p; v.delegate = p; presente(v) })
         a.addAction(UIAlertAction(title: "Fichiers", style: .default) { _ in fichiers([.image], true, f) }); a.addAction(UIAlertAction(title: "Annuler", style: .cancel))
-        dessus()?.present(a, animated: true)
+        presente(a)
     }
     func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt l: [URL]) { if let u = l.first { suite(u) }; Self.actif = nil }
     func imagePickerController(_ v: UIImagePickerController, didFinishPickingMediaWithInfo i: [UIImagePickerController.InfoKey: Any]) {
@@ -297,12 +312,12 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
     }
     static func montre(_ u: URL) {
         let v = UIActivityViewController(activityItems: [u], applicationActivities: nil), h = dessus()
-        v.popoverPresentationController?.sourceView = h?.view; v.popoverPresentationController?.sourceRect = CGRect(x: (h?.view.bounds.maxX ?? 200) - 90, y: 60, width: 1, height: 1); h?.present(v, animated: true)
+        v.popoverPresentationController?.sourceView = h?.view; v.popoverPresentationController?.sourceRect = CGRect(x: (h?.view.bounds.maxX ?? 200) - 90, y: 60, width: 1, height: 1); presente(v)
     }
     static func formats(_ s: Seance) {
         let l = s.calc ? [("Excel", "xlsx"), ("PDF", "pdf"), ("OpenDocument", "ods"), ("CSV", "csv")] : s.diapos ? [("PowerPoint", "pptx"), ("PDF", "pdf"), ("OpenDocument", "odp")] : s.texte ? [("Word", "docx"), ("PDF", "pdf"), ("OpenDocument", "odt"), ("Texte enrichi", "rtf"), ("Texte simple", "txt")] : [("PDF", "pdf"), ("Image", "png"), ("OpenDocument", "odg")]
         let a = UIAlertController(title: "Partager une copie", message: nil, preferredStyle: .alert)
         for (n, e) in l { a.addAction(UIAlertAction(title: n, style: .default) { _ in s.partage(e) }) }
-        a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); dessus()?.present(a, animated: true)
+        a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); presente(a)
     }
 }

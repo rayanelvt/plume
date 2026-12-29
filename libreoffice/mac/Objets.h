@@ -33,6 +33,10 @@
 #include <com/sun/star/table/XTableRows.hpp>
 #include <com/sun/star/text/TextContentAnchorType.hpp>
 #include <com/sun/star/text/XTextTable.hpp>
+#include <com/sun/star/text/XTextTableCursor.hpp>
+#include <com/sun/star/text/XDocumentIndex.hpp>
+#include <com/sun/star/text/XDocumentIndexesSupplier.hpp>
+#include <com/sun/star/table/BorderLineStyle.hpp>
 #include <com/sun/star/text/XTextTablesSupplier.hpp>
 
 using Prop = uno::Reference<beans::XPropertySet>;
@@ -116,6 +120,59 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
 - (void)opaque:(const uno::Reference<chart::XChartDocument> &)c {
     if ([self.module hasSuffix:@"PresentationDocument"] || [self.module hasSuffix:@"DrawingDocument"]) return;
     auto a = c->getArea(); met(a, "FillColor", uno::Any(sal_Int32(0xFFFFFF))); met(a, "FillStyle", uno::Any(drawing::FillStyle_SOLID));
+}
+/// Un tableau (les cellules choisies, sinon tout), des cellules du tableur, ou un paragraphe.
+- (void)bordures:(NSDictionary<NSString *, id> *)b {
+    NSString *q = b[@"quoi"] ?: @"tout"; int trait = [b[@"trait"] intValue]; double e = [b[@"epaisseur"] doubleValue] * 35.278;
+    table::BorderLine2 l; if (![q isEqual:@"aucune"]) {
+        l.Color = [b[@"couleur"] intValue]; l.LineWidth = sal_uInt32(lround(e)); l.OuterLineWidth = sal_Int16(lround(e));
+        l.LineStyle = trait == 1 ? table::BorderLineStyle::DOTTED : trait == 2 ? table::BorderLineStyle::DASHED : trait == 3 ? table::BorderLineStyle::DOUBLE : table::BorderLineStyle::SOLID;
+        if (trait == 3) { l.LineWidth = sal_uInt32(std::max(75.0, e * 3)); l.OuterLineWidth = l.InnerLineWidth = l.LineDistance = sal_Int16(l.LineWidth / 3); }
+    }
+    bool tout = [q isEqual:@"tout"] || [q isEqual:@"aucune"], tour = tout || [q isEqual:@"contour"], dedans = tout || [q isEqual:@"interieur"];
+    bool h = tour || [q isEqual:@"haut"], v = tour || [q isEqual:@"bas"], g = tour || [q isEqual:@"gauche"], d = tour || [q isEqual:@"droite"];
+    table::TableBorder2 t; t.TopLine = t.BottomLine = t.LeftLine = t.RightLine = t.HorizontalLine = t.VerticalLine = l;
+    t.IsTopLineValid = h; t.IsBottomLineValid = v; t.IsLeftLineValid = g; t.IsRightLineValid = d; t.IsHorizontalLineValid = t.IsVerticalLineValid = dedans; t.IsDistanceValid = false;
+    surMoteur(^{
+        try {
+            if ([self.module hasSuffix:@"SpreadsheetDocument"]) { if (!met(prop(self.choisi), "TableBorder2", uno::Any(t))) NSBeep(); }
+            else if (auto c = self.curseur; c.is()) {
+                uno::Reference<text::XTextTable> x; prends(c, "TextTable") >>= x;
+                if (x.is()) {
+                    uno::Reference<text::XTextTableCursor> k(self.choisi, uno::UNO_QUERY); uno::Reference<table::XCellRange> z(x, uno::UNO_QUERY); Prop o;
+                    auto n = x->getCellNames(); OUString nom = k.is() ? k->getRangeName() : n.getLength() ? OUString(n[0] + OUString(":") + n[n.getLength() - 1]) : OUString();
+                    try { if (z.is() && !nom.isEmpty()) o.set(z->getCellRangeByName(nom), uno::UNO_QUERY); } catch (const uno::Exception &) {}
+                    if (!met(o, "TableBorder2", uno::Any(t)) && !met(prop(x), "TableBorder2", uno::Any(t))) NSBeep();
+                } else ensemble(self.modele, @"Bordures", ^{
+                    bool vide = [q isEqual:@"aucune"];
+                    auto un = [&](bool oui, const char *n, const char *w) { if (oui) { met(c, n, uno::Any(l)); met(c, w, uno::Any(sal_Int32(vide ? 0 : 150))); } };
+                    un(h, "TopBorder", "TopBorderDistance"); un(v, "BottomBorder", "BottomBorderDistance"); un(g, "LeftBorder", "LeftBorderDistance"); un(d, "RightBorder", "RightBorderDistance");
+                });
+            } else { // le tableau d'une diapositive
+                uno::Sequence<uno::Any> o{uno::Any(l), uno::Any(l), uno::Any(l), uno::Any(l), uno::Any(sal_Int32(0)), uno::Any(sal_Int32(0)), uno::Any(sal_Int32(0)), uno::Any(sal_Int32(0)), uno::Any(sal_Int32(0))};
+                sal_Int16 f = sal_Int16((h ? 1 : 0) | (v ? 2 : 0) | (g ? 4 : 0) | (d ? 8 : 0) | (dedans ? 48 : 0));
+                uno::Sequence<uno::Any> i{uno::Any(l), uno::Any(l), uno::Any(sal_Int16(1)), uno::Any(f), uno::Any(sal_Int32(0))};
+                uno::Sequence<beans::PropertyValue> p(2); p.getArray()[0].Name = OUString("OuterBorder"); p.getArray()[0].Value <<= o; p.getArray()[1].Name = OUString("InnerBorder"); p.getArray()[1].Value <<= i;
+                uno::Reference<frame::XDispatchProvider> q2(self->cadre, uno::UNO_QUERY); util::URL u = vraie(@".uno:SetBorderStyle"); auto x = q2.is() ? q2->queryDispatch(u, OUString("_self"), 0) : uno::Reference<frame::XDispatch>();
+                if (x.is()) x->dispatch(u, p); else NSBeep();
+            }
+        } catch (const uno::Exception &e) { NSLog(@"Plume, bordures : %@", versNS(e.Message)); NSBeep(); }
+        [self bientot];
+    });
+}
+/// La table des matières, là où l'on écrit, sans passer par une fenêtre. S'il y en a déjà une, elle se met à jour.
+- (void)sommaire {
+    surMoteur(^{
+        auto c = self.curseur; uno::Reference<text::XTextRange> r(c, uno::UNO_QUERY); auto m = self.modele; uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY); if (!r.is() || !u.is()) return NSBeep();
+        ensemble(m, @"Table des matières", ^{
+            uno::Reference<text::XDocumentIndexesSupplier> s(m, uno::UNO_QUERY); auto l = s.is() ? s->getDocumentIndexes() : uno::Reference<container::XIndexAccess>();
+            if (l.is()) for (sal_Int32 i = 0; i < l->getCount(); i++) { uno::Reference<text::XDocumentIndex> x; l->getByIndex(i) >>= x; if (x.is() && x->getServiceName().equalsAscii("com.sun.star.text.ContentIndex")) { x->update(); return; } }
+            uno::Reference<text::XDocumentIndex> x(u->createInstance(OUString("com.sun.star.text.ContentIndex")), uno::UNO_QUERY); auto p = prop(x);
+            met(p, "Title", uno::Any(OUString(versUno(@"Table des matières")))); met(p, "CreateFromOutline", uno::Any(true)); met(p, "Level", uno::Any(sal_Int16(10)));
+            r->getText()->insertTextContent(r->getStart(), uno::Reference<text::XTextContent>(x, uno::UNO_QUERY), false); x->update();
+        });
+        [self bientot];
+    });
 }
 - (void)insereDiagramme:(NSString *)genre {
     try {

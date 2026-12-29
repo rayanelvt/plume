@@ -5,7 +5,14 @@ import UIKit
     private static var fait = false
     static func va() async {
         guard !fait, let t = ProcessInfo.processInfo.environment["PLUME_ESSAI"] else { return }
-        fait = true; freopen(NSHomeDirectory() + "/Documents/.journal", "w", stderr); setvbuf(stderr, nil, _IONBF, 0); let s = Seance.seule
+        fait = true; freopen(NSHomeDirectory() + "/Documents/.journal", "w", stderr); setvbuf(stderr, nil, _IONBF, 0)
+        await joue(t); NSLog("ESSAI FINI")
+        // Le robot (doigt/Doigt.swift) pose ses questions dans un fichier ; la réponse va au journal.
+        let o = NSHomeDirectory() + "/Documents/.ordre"
+        while true { try? await Task.sleep(for: .seconds(0.15)); if let q = try? String(contentsOfFile: o, encoding: .utf8), !q.isEmpty { await joue(q); try? FileManager.default.removeItem(atPath: o) } }
+    }
+    private static func joue(_ t: String) async {
+        let s = Seance.seule
         func dors(_ x: Double) async { try? await Task.sleep(for: .seconds(x)) }
         for l in t.components(separatedBy: ";;") {
             let p = l.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ", maxSplits: 1).map(String.init); guard let c = p.first else { continue }
@@ -41,10 +48,36 @@ import UIKit
             case "tourne": let u = Seance.dossier.appending(path: ".tourne"); FileManager.default.createFile(atPath: u.path, contents: nil); for _ in 0..<60 { await dors(0.25); if !FileManager.default.fileExists(atPath: u.path) { break } }; await dors(3); NSLog("ESSAI écran %@", NSCoder.string(for: s.page.window?.bounds.size ?? .zero))
             case "attends": await dors(n[0])
             case "photo": await dors(0.5); FileManager.default.createFile(atPath: Seance.dossier.appending(path: "." + a + ".photo").path, contents: nil); for _ in 0..<400 { await dors(0.25); if !FileManager.default.fileExists(atPath: Seance.dossier.appending(path: "." + a + ".photo").path) { break } }
+            case "tour": await tour(a, dors)
             default: NSLog("ESSAI inconnu %@", c)
             }
         }
-        NSLog("ESSAI FINI")
+    }
+    /// Toutes les commandes des menus, une par une : ce qui s'ouvre est noté puis refermé, ce qui change est annulé.
+    private static func tour(_ a: String, _ dors: (Double) async -> Void) async {
+        let s = Seance.seule, passe = Set(["CloseDoc", "NewDoc", "AddDirect", "Open", "Presentation", "PresentationCurrentSlide", "SelectAll", "Print", "Repeat", "RehearseTimings"])
+        guard let u = Bundle.main.resourceURL?.appendingPathComponent("plume/ruban.json"), let d = try? Data(contentsOf: u), let j = try? JSONSerialization.jsonObject(with: d) as? [String: Any], let m = s.feuille?.module, let x = j[m.replacingOccurrences(of: "com.sun.star.", with: "")] else { NSLog("ESSAI tour impossible"); return }
+        var l: [String] = []
+        func prends(_ x: Any) {
+            if let t = x as? String { let p = t.split(separator: "|", omittingEmptySubsequences: false).map(String.init); if p[0].hasPrefix("*") { l += p[2].split(separator: ",").map(String.init).filter { $0 != "-" && !$0.hasPrefix(">") } } else if p.count > 1, !p[0].hasPrefix("@"), !p[0].hasPrefix("!") { l.append(p[0]) } }
+            else if let t = x as? [Any] { t.forEach(prends) } else if let t = x as? [String: Any] { t.keys.sorted().forEach { prends(t[$0]!) } }
+        }
+        prends(x)
+        var vus = Set<String>(); l = l.filter { vus.insert($0).inserted && !passe.contains($0) }
+        let depart = Int(a) ?? 0
+        for (i, c) in l.enumerated() where i >= depart {
+            NSLog("ESSAI TOUR %d/%d %@", i, l.count, c)
+            let dispo = s.feuille?.lis([c])[c]?["dispo"] as? Bool ?? false
+            s.commande(".uno:" + c); await dors(0.7)
+            var r = dispo ? "faite" : "grisée"
+            if !s.boites.isEmpty { r = "fenêtre " + s.boites.map { "\($0.genre) « \($0.titre) » \(Int($0.taille.width))x\(Int($0.taille.height))" }.joined(separator: " + "); for b in s.boites.reversed() { s.feuille?.ferme(b.id) }; await dors(0.5); if !s.boites.isEmpty { r += " NE SE FERME PAS" ; s.boites = [] } }
+            else if let v = dessus(), v.presentingViewController != nil { r = "native " + String(describing: type(of: v)) + " " + (v.title ?? ""); v.presentingViewController?.dismiss(animated: false); await dors(0.4) }
+            else if s.volet { r = "panneau"; s.ruban?.bascule(); await dors(0.3) }
+            if s.feuille == nil { NSLog("ESSAI TOUR %@ : le document s'est fermé", c); return }
+            NSLog("ESSAI TOUR %@ : %@", c, r)
+            var n = 0; while s.annuler && n < 6 { s.feuille?.envoie("Undo"); n += 1; await dors(0.12); s.relit() }
+        }
+        NSLog("ESSAI TOUR FINI")
     }
 }
 #endif

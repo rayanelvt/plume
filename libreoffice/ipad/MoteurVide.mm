@@ -64,6 +64,8 @@ static __weak id<Hote> hote; static int feutre = 0xFDE661; static BOOL enMain;
 - (NSArray *)planDuTexte { return @[]; }
 - (void)vaAuTitre:(NSInteger)i {}
 - (void)fermeBulle {}
+- (void)bordures:(NSDictionary *)b {}
+- (void)sommaire {}
 - (void)insereDiagramme:(NSString *)g {}
 - (NSDictionary *)diagrammeChoisi { return @{}; }
 - (void)regleDiagramme:(NSDictionary *)a {}

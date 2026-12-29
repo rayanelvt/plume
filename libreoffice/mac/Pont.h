@@ -35,6 +35,9 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)vaAuTitre:(NSInteger)i NS_SWIFT_NAME(vaAuTitre(_:));
 - (void)fermeBulle;
 /// Un diagramme : genre, titre, légende, valeurs, grille, empile, relief, lisse, couleurs, lignes, colonnes, donnees.
+/// quoi (tout, contour, interieur, aucune, haut, bas, gauche, droite), trait, epaisseur en points, couleur.
+- (void)bordures:(NSDictionary<NSString *, id> *)b NS_SWIFT_NAME(bordures(_:));
+- (void)sommaire;
 - (void)insereDiagramme:(NSString *)genre NS_SWIFT_NAME(insereDiagramme(_:));
 @property (readonly) NSDictionary<NSString *, id> *diagrammeChoisi;
 - (void)regleDiagramme:(NSDictionary<NSString *, id> *)a NS_SWIFT_NAME(regleDiagramme(_:));

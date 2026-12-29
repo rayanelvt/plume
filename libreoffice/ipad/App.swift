@@ -28,7 +28,7 @@ private struct Racine: View {
 }
 private struct Apparence: View {
     @ObservedObject var s: Seance
-    var body: some View { Rond("paintpalette", "Apparence") { s.palette.toggle() }.popover(isPresented: $s.palette) { PlumeVues.palette.frame(maxHeight: 620) } }
+    var body: some View { Rond("paintpalette", "Apparence") { s.palette.toggle() }.fenetre($s.palette) { PlumeVues.palette.frame(width: 372, height: 600) } }
 }
 private struct Rond: View {
     let symbole, nom: String; let f: () -> Void
@@ -56,7 +56,7 @@ private struct Bureau: View {
                             Rond("arrow.uturn.backward", "Annuler") { s.feuille?.lance("Undo", avec: [:]) }.disabled(!s.annuler)
                             Rond("arrow.uturn.forward", "Rétablir") { s.feuille?.lance("Redo", avec: [:]) }.disabled(!s.retablir)
                             if s.diapos { Rond("play", "Lancer le diaporama") { _ = s.prend("PresentationCurrentSlide", avec: [:]) } }
-                            Rond("magnifyingglass", "Rechercher") { s.recherche.toggle() }.popover(isPresented: $s.recherche) { p.recherche }
+                            Rond("magnifyingglass", "Rechercher") { s.recherche.toggle() }.fenetre($s.recherche) { p.recherche }
                             Apparence(s: s)
                             Rond("square.and.arrow.up", "Partager") { Partage.formats(s) }
                             Rond("sidebar.right", "Panneau de réglages") { r.bascule() }
@@ -64,6 +64,7 @@ private struct Bureau: View {
                         .padding(.horizontal, 10).frame(height: 50)
                         if large <= 1050 { onglets(p.onglets).frame(height: 44) } // en vertical, les onglets ont leur propre rangée
                         p.ruban.frame(height: doigt(40))
+                        p.styles
                     }
                     .background { ZStack { t.fond; if t.id != "clair" { LinearGradient(colors: [t.a, t.b, t.c].map { $0.opacity(0.35) }, startPoint: .leading, endPoint: .trailing); LinearGradient(colors: [t.fond.opacity(0), t.fond], startPoint: .top, endPoint: .bottom) } }.ignoresSafeArea(edges: .top) }
                     if s.calc { Formule(s: s, t: t) }
@@ -235,7 +236,7 @@ private struct Boites: View {
                             .overlay(alignment: .topLeading) { ForEach(s.boites.filter { $0.genre != "dialog" && $0.vue && $0.parent == b.id }) { c in if let w = s.vues[c.id] { VueBoite(v: w).frame(width: c.taille.width * k, height: c.taille.height * k).shadow(color: .black.opacity(0.18), radius: 8, y: 3).offset(x: c.lieu.x * k, y: c.lieu.y * k) } } }
                     }
                 }
-                .background(.white, in: .rect(cornerRadius: 18, style: .continuous)).clipShape(.rect(cornerRadius: 18, style: .continuous)).environment(\.colorScheme, .light)
+                .accessibilityIdentifier("boite").background(.white, in: .rect(cornerRadius: 18, style: .continuous)).clipShape(.rect(cornerRadius: 18, style: .continuous)).environment(\.colorScheme, .light)
                 .shadow(color: .black.opacity(0.22), radius: 26, y: 10).position(x: g.size.width / 2, y: g.size.height / 2)
             }
             ForEach(s.boites.filter { x in x.genre != "dialog" && x.vue && !s.boites.contains { $0.id == x.parent } }) { c in if let w = s.vues[c.id] { let p = s.page.surEcran(CGRect(x: c.lieu.x * 15, y: c.lieu.y * 15, width: 1, height: 1)); VueBoite(v: w).frame(width: c.taille.width, height: c.taille.height).shadow(radius: 8).offset(x: p.minX, y: p.minY + 100) } }

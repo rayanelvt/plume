@@ -1,0 +1,207 @@
+import SwiftUI
+import UIKit
+
+// Tout ce qui s'ouvre par-dessus la page : petites fenêtres accrochées à un bouton, menus, couleurs et polices de l'iPad.
+// Une seule façon de faire, celle du système, pour que rien ne reste fermé.
+
+/// Montre un écran dès que le précédent a fini de partir.
+@MainActor func presente(_ v: UIViewController, essais: Int = 60) {
+    guard let h = dessus(), h.viewIfLoaded?.window != nil, h.transitionCoordinator == nil, h.presentedViewController == nil else {
+        if essais > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { presente(v, essais: essais - 1) } }
+        return
+    }
+    if let p = v.popoverPresentationController, p.sourceView?.window == nil || p.sourceView == nil { p.sourceView = h.view; p.sourceRect = CGRect(x: h.view.bounds.midX, y: 120, width: 1, height: 1) }
+    h.present(v, animated: true)
+}
+
+/// Prévient quand elle s'en va, d'où que vienne l'ordre, et rend le clavier à la page.
+@MainActor protocol Passagere: UIViewController { var partie: () -> Void { get set } }
+final class Bulle: UIHostingController<AnyView>, Passagere {
+    var partie: () -> Void = {}
+    override func viewDidDisappear(_ a: Bool) { super.viewDidDisappear(a); if isBeingDismissed || presentingViewController == nil { partie() } }
+}
+final class RoueCouleur: UINavigationController, Passagere, UIColorPickerViewControllerDelegate {
+    var partie: () -> Void = {}
+    private var choisis: (Int) -> Void = { _ in }, dernier = -2
+    static func nouvelle(_ titre: String, _ depart: Int?, _ sans: String, _ f: @escaping (Int) -> Void) -> RoueCouleur {
+        let c = UIColorPickerViewController(); c.supportsAlpha = false; c.title = titre
+        if let depart, depart >= 0 { c.selectedColor = UIColor(red: CGFloat(depart >> 16 & 255) / 255, green: CGFloat(depart >> 8 & 255) / 255, blue: CGFloat(depart & 255) / 255, alpha: 1) }
+        let n = RoueCouleur(rootViewController: c); n.choisis = f; c.delegate = n; n.preferredContentSize = CGSize(width: 380, height: 640)
+        c.navigationItem.leftBarButtonItem = UIBarButtonItem(title: sans, primaryAction: UIAction(title: sans) { [weak n] _ in f(-1); n?.presentingViewController?.dismiss(animated: true) })
+        c.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak n] _ in n?.presentingViewController?.dismiss(animated: true) })
+        return n
+    }
+    func colorPickerViewController(_ v: UIColorPickerViewController, didSelect c: UIColor, continuously: Bool) {
+        if continuously { return }
+        let k = Melange.code(c); if k != dernier { dernier = k; Recentes.ajoute(k, "texte"); choisis(k) }
+    }
+    override func viewDidDisappear(_ a: Bool) { super.viewDidDisappear(a); if isBeingDismissed { partie() } }
+}
+final class ListePolices: UIFontPickerViewController, Passagere, UIFontPickerViewControllerDelegate {
+    var partie: () -> Void = {}
+    private var choisis: (String) -> Void = { _ in }
+    static func nouvelle(_ actuelle: String, _ f: @escaping (String) -> Void) -> ListePolices {
+        let r = UIFontPickerViewController.Configuration(); r.includeFaces = false; r.displayUsingSystemFont = false
+        let v = ListePolices(configuration: r); v.choisis = f; v.delegate = v; v.preferredContentSize = CGSize(width: 340, height: 560)
+        if !actuelle.isEmpty { v.selectedFontDescriptor = UIFontDescriptor(fontAttributes: [.family: actuelle]) }
+        return v
+    }
+    func fontPickerViewControllerDidPickFont(_ v: UIFontPickerViewController) {
+        guard let d = v.selectedFontDescriptor else { return }
+        choisis(d.object(forKey: .family) as? String ?? UIFont(descriptor: d, size: 12).familyName); presentingViewController?.dismiss(animated: true)
+    }
+    func fontPickerViewControllerDidCancel(_ v: UIFontPickerViewController) { presentingViewController?.dismiss(animated: true) }
+    override func viewDidDisappear(_ a: Bool) { super.viewDidDisappear(a); if isBeingDismissed { partie() } }
+}
+
+@MainActor final class Garde: NSObject, UIPopoverPresentationControllerDelegate {
+    weak var ecran: UIViewController?
+    var vient = false, voulu = false
+    var ferme: () -> Void = {}
+    private var clavier = false
+    func adaptivePresentationStyle(for c: UIPresentationController, traitCollection t: UITraitCollection) -> UIModalPresentationStyle { .none }
+    func montre(_ v: any Passagere, sous a: UIView?, _ r: CGRect? = nil) {
+        let p = Seance.seule.page; clavier = p.isFirstResponder; if clavier { p.resignFirstResponder() } // sans quoi le clavier l'écrase
+        ecran = v; v.modalPresentationStyle = .popover
+        v.partie = { [weak self] in guard let self else { return }; ecran = nil; ferme(); if clavier, dessus()?.presentingViewController == nil { Seance.seule.page.becomeFirstResponder() } }
+        if let c = v.popoverPresentationController { c.delegate = self; c.sourceView = a; c.sourceRect = r ?? a?.bounds ?? .zero; c.permittedArrowDirections = [.up, .down] }
+        presente(v)
+    }
+    func renvoie() { if let e = ecran { ecran = nil; e.presentingViewController?.dismiss(animated: true) } }
+}
+/// L'attache invisible, à la taille du bouton.
+private struct Accroche: UIViewRepresentable {
+    @Binding var la: Bool
+    let fabrique: () -> any Passagere
+    var rafraichit: (UIViewController) -> Void = { _ in }
+    func makeCoordinator() -> Garde { Garde() }
+    func makeUIView(context: Context) -> UIView { let v = UIView(); v.isUserInteractionEnabled = false; v.backgroundColor = .clear; return v }
+    func updateUIView(_ v: UIView, context: Context) {
+        let g = context.coordinator, b = $la; g.voulu = la; g.ferme = { if b.wrappedValue { b.wrappedValue = false } }
+        if la {
+            if let e = g.ecran { rafraichit(e) }
+            else if !g.vient { g.vient = true; let f = fabrique; DispatchQueue.main.async { g.vient = false; if g.voulu && g.ecran == nil { g.montre(f(), sous: v) } } }
+        } else { g.renvoie() }
+    }
+    static func dismantleUIView(_ v: UIView, coordinator g: Garde) { g.voulu = false; g.renvoie() }
+}
+extension View {
+    /// Une petite fenêtre faite de nos vues.
+    func fenetre<C: View>(_ la: Binding<Bool>, @ViewBuilder _ c: @escaping () -> C) -> some View {
+        background(Accroche(la: la, fabrique: { let b = Bulle(rootView: AnyView(c())); b.sizingOptions = .preferredContentSize; return b }, rafraichit: { ($0 as? Bulle)?.rootView = AnyView(c()) }))
+    }
+    func roue(_ la: Binding<Bool>, _ titre: String, _ depart: Int?, _ sans: String, _ f: @escaping (Int) -> Void) -> some View { background(Accroche(la: la, fabrique: { RoueCouleur.nouvelle(titre, depart, sans, f) })) }
+    func listePolices(_ la: Binding<Bool>, _ actuelle: String, _ f: @escaping (String) -> Void) -> some View { background(Accroche(la: la, fabrique: { ListePolices.nouvelle(actuelle, f) })) }
+}
+
+// MARK: Menus
+
+/// Un menu : de grandes lignes calmes, une coche, un sous-menu qui glisse à sa place.
+struct VueMenu: View {
+    let racine: NSMenu
+    let choisis: (NSMenuItem) -> Void
+    @State private var pile: [(String, NSMenu)] = []
+    @ObservedObject private var ambiance = Ambiance.seule
+    var body: some View {
+        let l = (pile.last?.1 ?? racine).items, images = l.contains { $0.image != nil }, coches = l.contains { $0.state == .on }
+        let h = CGFloat(l.filter { !$0.trait }.count) * 44 + CGFloat(l.filter(\.trait).count) * 9 + 12
+        VStack(spacing: 0) {
+            if let p = pile.last {
+                Button { withAnimation(.easeOut(duration: 0.16)) { _ = pile.removeLast() } } label: {
+                    HStack(spacing: 8) { Image(systemName: "chevron.left").font(.system(size: 14, weight: .semibold)); Text(p.0).font(.system(size: 16, weight: .semibold)); Spacer(minLength: 0) }.padding(.horizontal, 16).frame(height: 48).contentShape(.rect)
+                }
+                .buttonStyle(.plain).foregroundStyle(.tint).accessibilityLabel("Retour")
+                Divider()
+            }
+            ScrollView {
+                VStack(spacing: 0) {
+                    ForEach(Array(l.enumerated()), id: \.offset) { _, x in
+                        if x.trait { Divider().padding(.vertical, 4) }
+                        else {
+                            Button { if let s = x.submenu { withAnimation(.easeOut(duration: 0.16)) { pile.append((x.title, s)) } } else { choisis(x) } } label: {
+                                HStack(spacing: 11) {
+                                    if coches { Image(systemName: "checkmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(.tint).opacity(x.state == .on ? 1 : 0).frame(width: 16) }
+                                    if images { Group { if let i = x.image { Image(uiImage: i).renderingMode(.template) } }.frame(width: 24) }
+                                    Text(x.title).font(.system(size: 16)).lineLimit(1).minimumScaleFactor(0.8); Spacer(minLength: 8)
+                                    if x.submenu != nil { Image(systemName: "chevron.right").font(.system(size: 12, weight: .semibold)).foregroundStyle(.tertiary) }
+                                }
+                                .padding(.horizontal, 16).frame(height: 44).contentShape(.rect)
+                            }
+                            .buttonStyle(Ligne()).disabled(!x.isEnabled).opacity(x.isEnabled ? 1 : 0.35).accessibilityAddTraits(x.state == .on ? .isSelected : [])
+                        }
+                    }
+                }
+                .padding(.vertical, 6)
+            }
+            .scrollBounceBehavior(.basedOnSize).frame(height: min(h, 500)).id(pile.count)
+        }
+        .frame(width: 300).tint(ambiance.theme.accent)
+    }
+    private struct Ligne: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.background(.primary.opacity(c.isPressed ? 0.09 : 0)) } }
+}
+@MainActor enum Menus {
+    private static let garde = Garde()
+    static func montre(_ m: NSMenu, _ r: CGRect, _ v: UIView) {
+        guard !m.items.isEmpty else { return }
+        weak var ici: Bulle?
+        let b = Bulle(rootView: AnyView(VueMenu(racine: m) { x in
+            let f = { if let s = x.action { _ = x.target?.perform(s) } }
+            if let p = ici?.presentingViewController { p.dismiss(animated: true, completion: f) } else { f() }
+        }))
+        ici = b; b.sizingOptions = .preferredContentSize; garde.montre(b, sous: v, r)
+    }
+}
+
+// MARK: Lien, symboles
+
+struct FicheLien: View {
+    let feuille: Feuille; let ferme: () -> Void
+    @State var texte: String
+    @State private var adresse = ""
+    @FocusState private var la: Bool
+    private func pose() {
+        var u = adresse.trimmingCharacters(in: .whitespaces); guard !u.isEmpty else { return }
+        if !u.contains(":") && !u.hasPrefix("#") { u = u.contains("@") ? "mailto:" + u : "https://" + u }
+        feuille.lance("SetHyperlink", avec: ["Hyperlink.Text": texte.isEmpty ? u : texte, "Hyperlink.URL": u, "Hyperlink.Target": "", "Hyperlink.Name": "", "Hyperlink.Type:long": 1]); ferme()
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 14) {
+            Text("Lien").font(.system(size: 19, weight: .semibold))
+            TextField("Texte affiché", text: $texte).textFieldStyle(.roundedBorder)
+            TextField("Adresse du site ou courriel", text: $adresse).textFieldStyle(.roundedBorder).keyboardType(.URL).textInputAutocapitalization(.never).autocorrectionDisabled().focused($la).onSubmit(pose)
+            HStack { Button("Annuler", action: ferme); Spacer(); Button("Ajouter", action: pose).buttonStyle(.borderedProminent).disabled(adresse.trimmingCharacters(in: .whitespaces).isEmpty) }
+        }
+        .font(.system(size: 16)).padding(24).frame(width: 420).onAppear { la = true }
+    }
+}
+struct FicheSymboles: View {
+    let ecris: (String) -> Void
+    private static let familles: [(String, String)] = [
+        ("Maths", "± × ÷ ≈ ≠ ≤ ≥ ∞ √ ∛ ∑ ∏ ∫ ∂ ∆ ∇ ° ‰ ¼ ½ ¾ ⅓ ⅔ ∈ ∉ ⊂ ⊆ ∪ ∩ ∅ ∀ ∃ ¬ ∧ ∨ ⇒ ⇔ ⟂ ∥ ∠ ² ³ ⁴ ⁿ ₀ ₁ ₂ ₃ ℝ ℕ ℤ ℚ ℂ"),
+        ("Grec", "α β γ δ ε ζ η θ ι κ λ μ ν ξ π ρ σ τ φ χ ψ ω Γ Δ Θ Λ Ξ Π Σ Φ Ψ Ω"),
+        ("Flèches", "→ ← ↑ ↓ ↔ ↕ ⇒ ⇐ ⇔ ↗ ↘ ↙ ↖ ⟶ ⟵ ⟷ ↦ ↪ ↩ ➜"),
+        ("Ponctuation", "« » “ ” ‘ ’ … – — • · § ¶ † ‡ ¿ ¡ © ® ™ № ª º"),
+        ("Lettres", "À Â Æ Ç É È Ê Ë Î Ï Ô Œ Ù Û Ü Ÿ æ œ ß ñ Ñ å Å ø Ø"),
+        ("Signes", "€ £ ¥ $ ¢ ✓ ✗ ★ ☆ ● ○ ■ □ ▲ △ ▼ ▽ ◆ ◇ ♥ ♦ ♣ ♠ ☀ ☁ ☂ ☎ ✉ ✎ ⚠ ♪ ♫")]
+    var body: some View {
+        ScrollView {
+            VStack(alignment: .leading, spacing: 14) {
+                ForEach(Self.familles, id: \.0) { n, l in
+                    VStack(alignment: .leading, spacing: 6) {
+                        Text(n).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary)
+                        LazyVGrid(columns: Array(repeating: GridItem(.fixed(40), spacing: 2), count: 8), spacing: 2) {
+                            ForEach(Array(l.split(separator: " ").map(String.init).enumerated()), id: \.offset) { _, c in Button { ecris(c) } label: { Text(c).font(.system(size: 20)).frame(width: 40, height: 40).background(.primary.opacity(0.04), in: .rect(cornerRadius: 8)).contentShape(.rect) }.buttonStyle(.plain) }
+                        }
+                    }
+                }
+            }
+            .padding(18)
+        }
+        .frame(width: 372, height: 460)
+    }
+}
+@MainActor enum Fiches {
+    private static let garde = Garde()
+    static func lien(_ f: Feuille) { weak var ici: Bulle?; let b = Bulle(rootView: AnyView(FicheLien(feuille: f, ferme: { ici?.presentingViewController?.dismiss(animated: true) }, texte: f.selection("text/plain;charset=utf-8") ?? ""))); ici = b; b.sizingOptions = .preferredContentSize; garde.montre(b, sous: nil) }
+    static func symboles(_ f: Feuille) { let b = Bulle(rootView: AnyView(FicheSymboles { f.ecris($0, fini: true, dans: 0) })); b.sizingOptions = .preferredContentSize; garde.montre(b, sous: nil) }
+}
