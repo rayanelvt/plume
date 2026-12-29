@@ -28,10 +28,14 @@ final class Bulle: UIHostingController<AnyView>, Passagere {
 final class RoueCouleur: UINavigationController, Passagere, UIColorPickerViewControllerDelegate {
     var partie: () -> Void = {}
     private var choisis: (Int) -> Void = { _ in }, dernier = -2
+    // Le nuancier d'Apple annonce d'abord une largeur démesurée : la nôtre ne bouge pas.
+    private static let mesure = CGSize(width: 380, height: 640)
+    override var preferredContentSize: CGSize { get { Self.mesure } set { super.preferredContentSize = Self.mesure } }
+    override func preferredContentSizeDidChange(forChildContentContainer c: any UIContentContainer) {}
     static func nouvelle(_ titre: String, _ depart: Int?, _ sans: String, _ f: @escaping (Int) -> Void) -> RoueCouleur {
         let c = UIColorPickerViewController(); c.supportsAlpha = false; c.navigationItem.title = titre // « title » s'écrirait une deuxième fois dans le nuancier
         if let depart, depart >= 0 { c.selectedColor = UIColor(red: CGFloat(depart >> 16 & 255) / 255, green: CGFloat(depart >> 8 & 255) / 255, blue: CGFloat(depart & 255) / 255, alpha: 1) }
-        let n = RoueCouleur(rootViewController: c); n.choisis = f; c.delegate = n; n.preferredContentSize = CGSize(width: 380, height: 640)
+        let n = RoueCouleur(rootViewController: c); n.choisis = f; c.delegate = n; n.preferredContentSize = mesure
         c.navigationItem.leftBarButtonItem = UIBarButtonItem(title: sans, primaryAction: UIAction(title: sans) { [weak n] _ in f(-1); n?.presentingViewController?.dismiss(animated: true) })
         c.navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .done, primaryAction: UIAction { [weak n] _ in n?.presentingViewController?.dismiss(animated: true) })
         return n
