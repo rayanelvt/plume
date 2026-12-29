@@ -101,6 +101,15 @@ final class Doigt: XCTestCase {
     /// Le doigt tombe-t-il sur ce qu'on voit ? On compare la place annoncée des boutons et la photo.
     func testVise() {
         guard lance("private:factory/swriter", "Surligneur") else { return }
+        func bord(_ n: String) { let b = bouton(n).frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: b.maxX - 5, dy: b.midY)).tap(); dors(1.2) }
+        bord("Rechercher"); photo("bord rechercher"); ferme(); bord("Accueil"); photo("bord accueil"); bord("Insertion"); photo("bord insertion"); touche(bouton("Accueil")); dors(1)
+        demande("sonde"); photo("sonde")
+        for r in ["fixe", "glisse"] { for q in 0..<6 {
+            var l = ""
+            for d in [3, 12, 19, 26, 35] as [CGFloat] { let f = bouton("\(r)\(q) 2").frame, avant = journal().count; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + d, dy: f.midY)).tap(); dors(0.5); let t = String(journal().dropFirst(avant)).components(separatedBy: "SONDE ").dropFirst().map { $0.prefix(9).split(separator: "\n").first ?? "" }.joined(separator: "+"); l += " \(Int(d))→\(t)" }
+            dit("   sonde \(r)\(q) :" + l)
+        } }
+        app.terminate(); guard lance("private:factory/swriter", "Surligneur") else { return }
         func gras(_ x: CGFloat, _ y: CGFloat) -> String { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).tap(); dors(1.2); let r = demande("lis Bold Italic Underline").replacingOccurrences(of: "\n", with: " "); return String(r.suffix(230)) }
         dit("   écran \(app.frame)"); photo("avant")
         for n in ["Police", "Taille", "Gras", "Italique", "Souligné", "Couleur du texte", "Surligneur", "Accueil", "Documents", "Rechercher"] { dit("   \(n) \(bouton(n).frame) touchable \(bouton(n).isHittable)") }
