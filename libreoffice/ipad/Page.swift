@@ -205,11 +205,11 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         dernier = (quand, p, proche ? dernier.2 % 3 + 1 : 1)
         // Le clavier qui arrive peut déplacer la page entre deux touchers : le second vise le même endroit que le premier.
         if !proche { vise = document(g.location(in: fond)) }
-        let d = vise, n = !calc && !objet.isNull && !proche && objet.contains(d) && (!curseurVisible || feuille?.cadreChoisi == true) ? 2 : Int32(dernier.2) // toucher un cadre déjà choisi : on y écrit
+        let d = vise, n = !calc && !objet.isNull && !proche && objet.contains(d) && !curseurVisible ? 2 : Int32(dernier.2) // toucher un cadre déjà choisi : on y écrit
         touchee(); if clavier { becomeFirstResponder() }
         let m: Int32 = g.modifierFlags.contains(.shift) ? 0x1000 : g.modifierFlags.contains(.command) ? 0x2000 : 0
+        if !objet.isNull, objet.contains(d), m == 0, feuille?.cadreChoisi == true { feuille?.ouvreCadre(); return } // une diapo : le second toucher ouvre le texte
         feuille?.souris(0, a: d, fois: n, bouton: 1, touches: m); feuille?.souris(1, a: d, fois: n, bouton: 1, touches: m)
-        if n == 2, feuille?.module?.hasSuffix("PresentationDocument") == true { feuille?.ouvreCadre() }
         if n > 1 { fini() }
     }
     private func fini() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [self] in if Pont.enMain { _ = Pont.surligne(Pont.feutre) } else { selectionFinie(selection.first.map(surEcran)) } } }

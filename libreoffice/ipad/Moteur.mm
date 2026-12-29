@@ -47,7 +47,7 @@ static NSString *(^motDePasse)(void);
     LibreOfficeKitDocument *doc;
     dispatch_queue_t file;
     void *moi;
-    BOOL attend;
+    BOOL attend, cadreOuvert;
 }
 @end
 @interface Fenetre (Document)
@@ -152,7 +152,10 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
 }
 // Les gestes
 - (void)fais:(void (^)(LibreOfficeKitDocument *))f { dispatch_async(file, ^{ if (self->doc) f(self->doc); }); }
-- (void)souris:(int)g a:(CGPoint)p fois:(int)n bouton:(int)b touches:(int)m { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->postMouseEvent(d, g, p.x, p.y, n, b, m); }]; if (g == 1) [self bientot]; }
+- (void)souris:(int)g a:(CGPoint)p fois:(int)n bouton:(int)b touches:(int)m { [self fais:^(LibreOfficeKitDocument *d) {
+        // On a fini d'écrire dans un cadre : l'outil texte laisse la place à la sélection, sinon ce toucher ne choisirait rien.
+        if (!g && self->cadreOuvert && !self.dansCadre) { self->cadreOuvert = NO; d->pClass->postUnoCommand(d, ".uno:SelectObject", nullptr, false); usleep(80000); }
+        d->pClass->postMouseEvent(d, g, p.x, p.y, n, b, m); }]; if (g == 1) [self bientot]; }
 - (void)choisis:(int)g a:(CGPoint)p { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->setTextSelection(d, g, p.x, p.y); }]; }
 - (void)tire:(int)g a:(CGPoint)p { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->setGraphicSelection(d, g, p.x, p.y); }]; }
 - (BOOL)cadreChoisi {
@@ -164,17 +167,27 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
         uno::Reference<text::XText> t; l->getByIndex(0) >>= t; return t.is();
     } catch (const uno::Exception &) { return NO; }
 }
-/// Sur le fil du moteur. « Text » se sert du cadre choisi ; le double clic, lui, cherche une souris que l'iPad n'a pas.
+/// Le curseur est dans le texte d'un cadre de la diapo.
+- (BOOL)dansCadre {
+    try { auto m = self.modele; uno::Reference<text::XTextRange> t(m.is() ? m->getCurrentSelection() : uno::Reference<uno::XInterface>(), uno::UNO_QUERY); return t.is(); } catch (const uno::Exception &) { return NO; }
+}
+/// Sur le fil du moteur. « Text » se sert du cadre choisi ; un double clic, lui, cherche une souris que l'iPad n'a pas, et perd le cadre.
 - (void)entre:(LibreOfficeKitDocument *)d {
-    for (int n = 0; n < 2 && self.cadreChoisi; n++) {
-        d->pClass->postUnoCommand(d, ".uno:Text", nullptr, false);
-        for (int i = 0; i < 50 && self.cadreChoisi; i++) usleep(10000);
-    }
+    d->pClass->postUnoCommand(d, ".uno:Text", nullptr, false); cadreOuvert = YES;
+    for (int i = 0; i < 150 && !self.dansCadre; i++) usleep(10000);
     usleep(60000);
 }
 - (void)ouvreCadre {
-    [self fais:^(LibreOfficeKitDocument *d) { usleep(120000); if (self.cadreChoisi) [self entre:d]; }];
+    [self fais:^(LibreOfficeKitDocument *d) { if (self.cadreChoisi) [self entre:d]; }];
     [self bientot];
+}
+- (NSArray<NSString *> *)textes {
+    NSMutableArray *r = [NSMutableArray new];
+    try {
+        uno::Reference<drawing::XDrawView> v(cadre->getController(), uno::UNO_QUERY); uno::Reference<drawing::XShapes> l(v.is() ? v->getCurrentPage() : uno::Reference<drawing::XDrawPage>(), uno::UNO_QUERY);
+        if (l.is()) for (sal_Int32 i = 0; i < l->getCount(); i++) { uno::Reference<text::XText> t; l->getByIndex(i) >>= t; if (t.is()) [r addObject:versNS(t->getString())]; }
+    } catch (const uno::Exception &) {}
+    return r;
 }
 - (void)ecris:(NSString *)t fini:(BOOL)f dans:(unsigned)w {
     [self fais:^(LibreOfficeKitDocument *d) {

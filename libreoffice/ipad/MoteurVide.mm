@@ -34,6 +34,7 @@ static __weak id<Hote> hote; static int feutre = 0xFDE661; static BOOL enMain;
 - (void)touche:(int)c dans:(unsigned)w {}
 - (BOOL)cadreChoisi { return NO; }
 - (void)ouvreCadre {}
+- (NSArray<NSString *> *)textes { return @[]; }
 - (UIImage *)imageDe:(unsigned)w taille:(CGSize)t echelle:(double)e { return nil; }
 - (void)souris:(int)g dans:(unsigned)w a:(CGPoint)p fois:(int)n {}
 - (void)ferme:(unsigned)w {}

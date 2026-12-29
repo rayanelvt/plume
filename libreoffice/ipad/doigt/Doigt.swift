@@ -105,7 +105,7 @@ final class Doigt: XCTestCase {
         func coche(_ c: String) -> Bool { demande("lis \(c)").contains("\"coche\": 1") }
         func pique(_ f: CGRect, _ x: CGFloat) { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + x, dy: f.midY)).tap(); dors(0.9) }
         for (n, _) in paires { let f = bouton(n).frame; for x in [3, f.width / 2, f.width - 3] {
-            let a = paires.map { coche($0.1) }; pique(f, x); let b = paires.map { coche($0.1) }, r = zip(paires, zip(a, b)).filter { $0.1.0 != $0.1.1 }.map(\.0.0)
+            let a = paires.map { coche($0.1) }; pique(f, x); var b = paires.map { coche($0.1) }; for _ in 0..<4 where a == b { dors(0.7); b = paires.map { coche($0.1) } }; let r = zip(paires, zip(a, b)).filter { $0.1.0 != $0.1.1 }.map(\.0.0)
             juge(r == [n], "toucher « \(n) » à \(Int(x)) sur \(Int(f.width))"); if r != [n] { dit("   a changé : \(r)") }
         } }
         for (n, c) in [("Centrer", "CenterPara"), ("Aligner à droite", "EndPara"), ("Justifier", "JustifyPara"), ("Aligner à gauche", "StartPara")] { let f = bouton(n).frame; for x in [f.width - 3, f.width / 2] { pique(f, x); juge(coche(c), "toucher « \(n) » à \(Int(x))") } }
@@ -121,7 +121,7 @@ final class Doigt: XCTestCase {
         let d = large(); touche(bouton("Diapositive")); touche(bouton("Format")); dors(1); photo("format diapo"); touche(bouton("Standard, 4:3")); dors(2); juge(d == "16:9" && large() == "4:3", "le format des diapos se change (\(d) puis \(large()))"); photo("diapo 4 3")
         demande("cmd Undo"); dors(2); touche(bouton("Accueil")); dors(1)
         let titre = app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.32))
-        func lu(_ t: String, _ n: String) { dors(1.5); demande("cmd SelectAll"); let r = demande("choix"); juge(r.contains(t), n); if !r.contains(t) { dit("   lu : " + r.suffix(200)) }; photo(n); demande("touche 1281"); demande("touche 1281"); dors(0.5) }
+        func lu(_ t: String, _ n: String) { var r = ""; for _ in 0..<6 { dors(0.8); r = demande("textes"); if r.contains(t) { break } }; juge(r.contains(t), n); if !r.contains(t) { dit("   lu : " + r.suffix(200)) }; photo(n); demande("touche 1281"); demande("touche 1281"); dors(0.5) }
         titre.doubleTap(); dors(1.5); app.typeText("Mon exposé"); lu("Mon exposé", "le titre de la diapo se tape")
         demande("cmd InsertPage"); dors(2); titre.tap(); dors(1.5); photo("touche une fois"); dit("   après un toucher : " + demande("situation").suffix(300)); app.typeText("Été 1789"); lu("Été 1789", "un cadre touché une fois se remplit en tapant")
         demande("cmd InsertPage"); dors(2); titre.tap(); dors(2); titre.tap(); dors(1.5); photo("touche deux fois"); app.typeText("Trois ordres"); lu("Trois ordres", "toucher un cadre déjà choisi ouvre son texte")

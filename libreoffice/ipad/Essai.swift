@@ -38,6 +38,7 @@ import UIKit
             case "zoom": s.zoome(n[0]); await dors(1)
             case "lis": NSLog("ESSAI lis %@", "\(s.feuille?.lis(a.split(separator: " ").map(String.init)) ?? [:])".replacingOccurrences(of: "\n", with: " "))
             case "situation": NSLog("ESSAI situation %@", "\((s.feuille?.situation ?? [:]) as NSDictionary)".replacingOccurrences(of: "\n", with: " "))
+            case "textes": NSLog("ESSAI textes %@", (s.feuille?.textes ?? []).joined(separator: " | "))
             case "choix": NSLog("ESSAI choix « %@ »", s.feuille?.selection("text/plain;charset=utf-8") ?? "")
             case "boites": NSLog("ESSAI boites %@", s.boites.map { "\($0.id) \($0.genre) \($0.titre) \($0.taille)" }.joined(separator: " | "))
             case "fermeboite": for b in s.boites { s.feuille?.ferme(b.id) }; await dors(1)
@@ -90,7 +91,7 @@ import UIKit
             _ = s.feuille?.lis([c]); await dors(0.1); let dispo = s.feuille?.lis([c])[c]?["dispo"] as? Bool ?? false
             s.commande(".uno:" + c); await dors(0.7)
             var r = dispo ? "faite" : "grisée"
-            if !s.boites.isEmpty { r = "fenêtre " + s.boites.map { "\($0.genre) « \($0.titre) » \(Int($0.taille.width))x\(Int($0.taille.height))" }.joined(separator: " + "); for b in s.boites.reversed() { s.renvoie(b.id) }; await dors(0.5); if !s.boites.isEmpty { await dors(1.2) }; if !s.boites.isEmpty { r += " NE SE FERME PAS" ; s.boites = [] } }
+            if !s.boites.isEmpty { r = "fenêtre " + s.boites.map { "\($0.genre) « \($0.titre) » \(Int($0.taille.width))x\(Int($0.taille.height))" }.joined(separator: " + "); for b in s.boites.reversed() { s.renvoie(b.id) }; for _ in 0..<8 where !s.boites.isEmpty { await dors(0.3) }; if !s.boites.isEmpty { await dors(1.2) }; if !s.boites.isEmpty { r += " NE SE FERME PAS" ; s.boites = [] } }
             else if let v = dessus(), v.presentingViewController != nil { r = "native " + String(describing: type(of: v)) + " " + (v.title ?? ""); v.presentingViewController?.dismiss(animated: false); await dors(0.4) }
             else if s.volet { r = "panneau"; s.ruban?.bascule(); await dors(0.3) }
             if s.feuille == nil { NSLog("ESSAI TOUR %@ : le document s'est fermé", c); return }
