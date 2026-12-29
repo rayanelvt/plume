@@ -338,3 +338,4 @@ final class Doigt: XCTestCase {
         descend(4); app.typeText("a"); dors(2); visible("écrire après avoir défilé"); photo("retour")
     }
 }
+
