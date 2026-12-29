@@ -24,7 +24,6 @@
 #include <com/sun/star/text/SetVariableType.hpp>
 #include <com/sun/star/text/XDependentTextField.hpp>
 #include <com/sun/star/text/XFootnotesSupplier.hpp>
-#include <com/sun/star/text/XRelativeTextContentInsert.hpp>
 #include <com/sun/star/text/XTextTable.hpp>
 
 static uno::Sequence<beans::PropertyValue> suite(std::initializer_list<std::pair<const char *, uno::Any>> l) {
@@ -77,7 +76,7 @@ static uno::Sequence<beans::PropertyValue> suite(std::initializer_list<std::pair
                 for (int k = 0; k < 6; k++) {
                     sal_Int16 g = style == 0 ? NUMBER_NONE : style == 1 ? ARABIC : k < 4 ? plan[k] : ARABIC;
                     f = style == 1 ? [f stringByAppendingFormat:k ? @".%%%d%%" : @"%%%d%%", k + 1] : style ? [NSString stringWithFormat:k == 3 ? @"%%%d%%)" : @"%%%d%%.", k + 1] : @"";
-                    r->replaceByIndex(k, uno::Any(suite({{"NumberingType", uno::Any(g)}, {"ParentNumbering", uno::Any(sal_Int16(style == 1 ? k + 1 : 1))}, {"Prefix", uno::Any(OUString())}, {"Suffix", uno::Any(OUString())}, {"ListFormat", uno::Any(versUno(f))}})));
+                    r->replaceByIndex(k, uno::Any(suite({{"NumberingType", uno::Any(g)}, {"ParentNumbering", uno::Any(sal_Int16(style == 1 ? k + 1 : 1))}, {"Prefix", uno::Any(OUString())}, {"Suffix", uno::Any(OUString())}, {"ListFormat", uno::Any(versUno(f))}, {"PositionAndSpaceMode", uno::Any(sal_Int16(1))}, {"LabelFollowedBy", uno::Any(sal_Int16(style ? 1 : 2))}}))); // une espace entre le numéro et le titre
                 }
             } else if ([quoi isEqual:@"Numéroter les lignes"]) {
                 uno::Reference<text::XLineNumberingProperties> s(m, uno::UNO_QUERY); auto p = s->getLineNumberingProperties(); int n = [a[@"tous"] intValue];
@@ -103,7 +102,8 @@ static uno::Sequence<beans::PropertyValue> suite(std::initializer_list<std::pair
                 auto l = self.titres; size_t i = [a[@"titre"] intValue]; uno::Reference<text::XTextRange> ici(c, uno::UNO_QUERY); uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY); if (i >= l.size() || !ici.is()) return;
                 // Un repère sur le titre : le renvoi le suit, même s'il change de nom ou de page.
                 uno::Reference<container::XNamed> n(u->createInstance(OUString("com.sun.star.text.Bookmark")), uno::UNO_QUERY); n->setName(versUno([@"_Ref" stringByAppendingString:[NSUUID.UUID.UUIDString substringToIndex:8]]));
-                l[i].second->getText()->insertTextContent(l[i].second, uno::Reference<text::XTextContent>(n, uno::UNO_QUERY), true);
+                auto tt = l[i].second->getText(); uno::Reference<text::XTextRange> tout(tt->createTextCursorByRange(l[i].second), uno::UNO_QUERY); // le repère refuse un paragraphe, il veut une sélection
+                tt->insertTextContent(tout, uno::Reference<text::XTextContent>(n, uno::UNO_QUERY), true);
                 uno::Reference<beans::XPropertySet> g(u->createInstance(OUString("com.sun.star.text.TextField.GetReference")), uno::UNO_QUERY);
                 g->setPropertyValue(OUString("ReferenceFieldSource"), uno::Any(sal_Int16(text::ReferenceFieldSource::BOOKMARK))); g->setPropertyValue(OUString("SourceName"), uno::Any(n->getName()));
                 g->setPropertyValue(OUString("ReferenceFieldPart"), uno::Any(sal_Int16([a[@"page"] boolValue] ? text::ReferenceFieldPart::PAGE : text::ReferenceFieldPart::TEXT)));
@@ -111,17 +111,25 @@ static uno::Sequence<beans::PropertyValue> suite(std::initializer_list<std::pair
                 uno::Reference<util::XRefreshable> f(uno::Reference<text::XTextFieldsSupplier>(m, uno::UNO_QUERY)->getTextFields(), uno::UNO_QUERY); if (f.is()) f->refresh();
             }
         });
+        // Les numéros de lignes, entre autres, changent sans que le moteur redemande la page.
+        dispatch_async(dispatch_get_main_queue(), ^{ [self.ecran nouvelle:LOK_CALLBACK_INVALIDATE_TILES texte:@"EMPTY"]; });
         [self bientot];
     });
 }
 /// « Figure 1 : … » sous l'image, « Tableau 1 : … » sous le tableau ; le numéro suit tout seul.
 - (void)poseLegende:(NSString *)t {
     auto m = self.modele; auto c = self.curseur; uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY);
-    uno::Reference<text::XTextRange> p(u->createInstance(OUString("com.sun.star.text.Paragraph")), uno::UNO_QUERY); uno::Reference<text::XTextTable> k; c->getPropertyValue(OUString("TextTable")) >>= k;
+    uno::Reference<text::XTextTable> k; c->getPropertyValue(OUString("TextTable")) >>= k;
     uno::Reference<text::XTextContent> o(m->getCurrentSelection(), uno::UNO_QUERY); uno::Reference<text::XTextRange> la; NSString *nom = k.is() ? @"Tableau" : @"Figure", *suite = k.is() ? @"Table" : @"Figure";
     if (k.is()) {
-        uno::Reference<text::XRelativeTextContentInsert> i(k->getAnchor()->getText(), uno::UNO_QUERY); if (!i.is()) return;
-        uno::Reference<text::XTextContent> q(p, uno::UNO_QUERY); i->insertTextContentAfter(q, uno::Reference<text::XTextContent>(k, uno::UNO_QUERY)); la = p;
+        // Le paragraphe qui suit le tableau : on y ouvre une ligne pour la légende.
+        uno::Reference<text::XTextDocument> d(m, uno::UNO_QUERY); auto corps = d->getText(); uno::Reference<container::XEnumerationAccess> l(corps, uno::UNO_QUERY); OUString n = uno::Reference<container::XNamed>(k, uno::UNO_QUERY_THROW)->getName(); bool vu = false;
+        for (auto e = l->createEnumeration(); e->hasMoreElements();) {
+            uno::Any v = e->nextElement(); if (vu) { v >>= la; break; }
+            uno::Reference<text::XTextTable> z; if (v >>= z) vu = uno::Reference<container::XNamed>(z, uno::UNO_QUERY_THROW)->getName() == n;
+        }
+        if (!la.is()) { NSLog(@"Plume, légende : pas de ligne après le tableau"); return; }
+        auto x = corps->createTextCursorByRange(la->getStart()); uno::Reference<text::XTextRange> ou(x, uno::UNO_QUERY); corps->insertControlCharacter(ou, 0, false); x->goLeft(1, false); la = ou;
     } else {
         uno::Reference<text::XTextRange> d = o.is() ? o->getAnchor() : uno::Reference<text::XTextRange>(c, uno::UNO_QUERY); if (!d.is()) return;
         auto x = d->getText()->createTextCursorByRange(d->getEnd()); uno::Reference<text::XParagraphCursor> f(x, uno::UNO_QUERY); if (f.is()) f->gotoEndOfParagraph(false);
