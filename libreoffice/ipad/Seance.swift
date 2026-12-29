@@ -218,7 +218,9 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         case "InsertFormula" where texte: Self.demande("Calcul, par exemple <A1>+<B1>", "") { [self] t in if let t, !t.isEmpty { feuille?.regle("Tableau", avec: ["formule": t]) } }
         case "SetColumnWidth" where texte, "SetRowHeight" where texte:
             let h = c == "SetRowHeight"; Self.demande(h ? "Hauteur de la ligne, en cm" : "Largeur de la colonne, en cm", h ? "1" : "4") { [self] t in if let x = Double((t ?? "").replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)), x > 0.1, x < 60 { feuille?.regle("Tableau", avec: ["cm": x, "hauteur": h]) } }
-        case "AutoFormat" where texte: choix("Tableau", [("Simple", ["allure": "Default Style"]), ("Classique", ["allure": "Academic"]), ("Bleu", ["allure": "Box List Blue"]), ("Vert", ["allure": "Box List Green"]), ("Rouge", ["allure": "Box List Red"]), ("Jaune", ["allure": "Box List Yellow"]), ("Élégant", ["allure": "Elegant"]), ("Lignes grisées", ["allure": "Simple List Shaded"])])
+        case "AutoFormat" where texte:
+            let allures: [(String, [Int])] = [("Simple", [-1, 0x1D1D1F, -1, 0xC7C7CC]), ("Bleu", [0x3478C6, 0xFFFFFF, 0xEAF2FC, 0xC9DDF5]), ("Vert", [0x3E8E5A, 0xFFFFFF, 0xE9F5EC, 0xC7E3CF]), ("Rose", [0xD9608A, 0xFFFFFF, 0xFDEEF3, 0xF5CFDC]), ("Sable", [0xE8DCC8, 0x4A3F2F, 0xFAF6EF, 0xE3D8C6]), ("Sans traits", [-1, 0x1D1D1F, 0xF4F4F6, -1])]
+            choix("Tableau", allures.map { ($0.0, ["allure": $0.1] as [String: Any]) })
         case "SplitCell" where texte:
             let a = UIAlertController(title: "Scinder la cellule", message: nil, preferredStyle: .alert)
             for (n, v) in [("En deux colonnes", true), ("En deux lignes", false)] { a.addAction(UIAlertAction(title: n, style: .default) { [self] _ in feuille?.lance("SplitCell", avec: ["Amount:long": 2, "Vertical:bool": v]) }) }
@@ -255,7 +257,16 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         case "SetTabBgColor": Fiches.couleur("Couleur de l'onglet", "Aucune") { [self] k in feuille?.lance("SetTabBgColor", avec: ["TabBgColor:long": k]) }
         case "InsertSymbol": if let f = feuille { Fiches.symboles(f) }
         case "WordCountDialog": Self.dis("Statistiques", [f("StateWordCount"), f("StatePageNumber")].filter { !$0.isEmpty }.joined(separator: "\n"))
-        case "InsertAnnotation": Self.demande("Commentaire", "") { [self] t in if let t, !t.isEmpty { feuille?.lance("InsertAnnotation", avec: ["Text": t]) } }
+        case "InsertAnnotation":
+            let neuf = { Self.demande("Commentaire", "") { [self] t in if let t, !t.isEmpty { feuille?.lance("InsertAnnotation", avec: ["Text": t]) } } }
+            let l = texte ? feuille?.commentaires() ?? [] : []; if l.isEmpty { neuf(); break }
+            montreMenu([Ligne2("Nouveau commentaire", true) { neuf() }, Ligne2("-") {}] + l.enumerated().map { i, t in Ligne2("« \(t.prefix(40)) »") { [self] in
+                let a = UIAlertController(title: "Commentaire", message: t, preferredStyle: .alert)
+                a.addAction(UIAlertAction(title: "Aller au texte", style: .default) { [self] _ in feuille?.regle("Commentaire", avec: ["i": i, "va": true]) })
+                a.addAction(UIAlertAction(title: "Modifier", style: .default) { [self] _ in Self.demande("Commentaire", t) { [self] n in if let n, !n.isEmpty { feuille?.regle("Commentaire", avec: ["i": i, "texte": n]) } } })
+                a.addAction(UIAlertAction(title: "Supprimer", style: .destructive) { [self] _ in feuille?.regle("Commentaire", avec: ["i": i]) })
+                a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); presente(a)
+            } })
         case "InsertBookmark": Self.demande("Nom du repère", "Repère") { [self] t in if let t, !t.isEmpty { feuille?.lance("InsertBookmark", avec: ["Bookmark": t]) } }
         case "Watermark": Self.demande("Texte du filigrane (vide pour l'enlever)", "Brouillon") { [self] t in if let t { feuille?.lance("Watermark", avec: ["Text": t, "Font": "Helvetica Neue", "Angle:short": 45, "Transparency:short": 50, "Color:long": 0xB0B0B8]) } }
         case "Zoom": Self.demande("Zoom, en %", "100") { [self] t in if let z = Double((t ?? "").filter(\.isNumber)), z > 19 { zoome(min(400, z)) } }

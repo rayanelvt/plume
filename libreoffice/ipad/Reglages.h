@@ -4,7 +4,9 @@
 #include <com/sun/star/container/XIndexReplace.hpp>
 #include <com/sun/star/style/NumberingType.hpp>
 #include <com/sun/star/table/TableSortField.hpp>
+#include <com/sun/star/table/BorderLine2.hpp>
 #include <com/sun/star/table/XCell.hpp>
+#include <com/sun/star/lang/XServiceInfo.hpp>
 #include <com/sun/star/text/PageNumberType.hpp>
 #include <com/sun/star/text/XChapterNumberingSupplier.hpp>
 #include <com/sun/star/text/XLineNumberingProperties.hpp>
@@ -31,7 +33,21 @@
 static uno::Sequence<beans::PropertyValue> suite(std::initializer_list<std::pair<const char *, uno::Any>> l) {
     uno::Sequence<beans::PropertyValue> r(sal_Int32(l.size())); auto *p = r.getArray(); for (auto &x : l) { p->Name = OUString::createFromAscii(x.first); p->Value = x.second; p++; } return r;
 }
+/// Les commentaires du texte, dans l'ordre où le moteur les range.
+static std::vector<uno::Reference<beans::XPropertySet>> notes(const uno::Reference<frame::XModel> &m) {
+    std::vector<uno::Reference<beans::XPropertySet>> r; uno::Reference<text::XTextFieldsSupplier> s(m, uno::UNO_QUERY); if (!s.is()) return r;
+    for (auto e = s->getTextFields()->createEnumeration(); e->hasMoreElements();) {
+        uno::Any v = e->nextElement(); uno::Reference<lang::XServiceInfo> i(v, uno::UNO_QUERY); uno::Reference<beans::XPropertySet> p(v, uno::UNO_QUERY);
+        if (i.is() && p.is() && i->supportsService(OUString("com.sun.star.text.textfield.Annotation"))) r.push_back(p);
+    }
+    return r;
+}
 @implementation Fenetre (Reglages)
+- (NSArray<NSString *> *)commentaires {
+    NSMutableArray *r = [NSMutableArray new];
+    try { for (auto &p : notes(self.modele)) { OUString t; p->getPropertyValue(OUString("Content")) >>= t; [r addObject:versNS(t)]; } } catch (const uno::Exception &) {}
+    return r;
+}
 /// Combien de gestes à annuler, et le nom du dernier : dit si une commande a changé le document.
 - (NSString *)aAnnuler {
     try {
@@ -108,7 +124,18 @@ static uno::Sequence<beans::PropertyValue> suite(std::initializer_list<std::pair
                 p->setPropertyValue(OUString("NumberingType"), uno::Any(sal_Int16([a[@"genre"] intValue]))); p->setPropertyValue(OUString("FootnoteCounting"), uno::Any(sal_Int16([a[@"compte"] intValue])));
             } else if ([quoi isEqual:@"Tableau"]) {
                 uno::Reference<text::XTextTable> k; c->getPropertyValue(OUString("TextTable")) >>= k; uno::Reference<beans::XPropertySet> t(k, uno::UNO_QUERY), l; if (!t.is()) return;
-                if (NSString *n = a[@"allure"]) { t->setPropertyValue(OUString("TableTemplateName"), uno::Any(versUno(n))); return; }
+                if (NSArray<NSNumber *> *z = a[@"allure"]) { // en-tête, son texte, une ligne sur deux, traits ; -1 : rien
+                    int tete = z[0].intValue, encre = z[1].intValue, bande = z[2].intValue, trait = z[3].intValue; table::BorderLine2 w; if (trait >= 0) { w.Color = trait; w.OuterLineWidth = 18; w.LineWidth = 18; }
+                    for (auto &o : k->getCellNames()) {
+                        uno::Reference<beans::XPropertySet> q(k->getCellByName(o), uno::UNO_QUERY); uno::Reference<text::XText> x(q, uno::UNO_QUERY); if (!q.is() || !x.is()) continue;
+                        NSString *s = versNS(o); int e = 0; while (e < int(s.length) && !isdigit([s characterAtIndex:e])) e++; int y = [s substringFromIndex:e].intValue;
+                        q->setPropertyValue(OUString("BackColor"), uno::Any(sal_Int32(y == 1 ? tete : y % 2 ? bande : -1)));
+                        for (const char *b : {"TopBorder", "BottomBorder", "LeftBorder", "RightBorder"}) q->setPropertyValue(OUString::createFromAscii(b), uno::Any(w));
+                        auto g = x->createTextCursor(); g->gotoEnd(true); uno::Reference<beans::XPropertySet> v(g, uno::UNO_QUERY);
+                        v->setPropertyValue(OUString("CharColor"), uno::Any(sal_Int32(y == 1 ? encre : -1))); v->setPropertyValue(OUString("CharWeight"), uno::Any(y == 1 ? 150.0f : 100.0f));
+                    }
+                    return;
+                }
                 l.set(c->getPropertyValue(OUString("Cell")), uno::UNO_QUERY); OUString o; if (!l.is()) return; l->getPropertyValue(OUString("CellName")) >>= o; NSString *nom = versNS(o);
                 int col = 0, i = 0; for (; i < int(nom.length) && isupper([nom characterAtIndex:i]); i++) col = col * 26 + [nom characterAtIndex:i] - 'A' + 1; int ligne = [nom substringFromIndex:i].intValue; double cm = [a[@"cm"] doubleValue];
                 if (NSString *f = a[@"formule"]) {
@@ -131,6 +158,11 @@ static uno::Sequence<beans::PropertyValue> suite(std::initializer_list<std::pair
                     for (int j = col - 1; j < n; j++) q[j].Position = sal_Int16(fin + (q[j].Position - apres) * k2);
                 } else { int mini = n > 1 ? q[n - 2].Position + 200 : 200; q[n - 1].Position = sal_Int16(std::max(mini, int(somme) - veut)); }
                 t->setPropertyValue(OUString("TableColumnSeparators"), uno::Any(s));
+            } else if ([quoi isEqual:@"Commentaire"]) {
+                auto l = notes(m); size_t i = [a[@"i"] intValue]; if (i >= l.size()) return;
+                if (NSString *t = a[@"texte"]) l[i]->setPropertyValue(OUString("Content"), uno::Any(versUno(t)));
+                else if ([a[@"va"] boolValue]) { uno::Reference<text::XTextContent> t(l[i], uno::UNO_QUERY); uno::Reference<text::XTextViewCursor> v(c, uno::UNO_QUERY); if (t.is() && v.is()) v->gotoRange(t->getAnchor()->getStart(), false); }
+                else { uno::Reference<lang::XComponent> t(l[i], uno::UNO_QUERY); if (t.is()) t->dispose(); }
             } else if ([quoi isEqual:@"Description"]) {
                 auto o = m->getCurrentSelection(); uno::Reference<beans::XPropertySet> p(o, uno::UNO_QUERY); uno::Reference<container::XIndexAccess> l(o, uno::UNO_QUERY);
                 if (l.is() && l->getCount()) l->getByIndex(0) >>= p; // une forme arrive dans une liste, une image seule

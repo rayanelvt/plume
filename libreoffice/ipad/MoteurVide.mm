@@ -78,6 +78,7 @@ static __weak id<Hote> hote; static int feutre = 0xFDE661; static BOOL enMain;
 - (void)apprends:(NSString *)m toujours:(BOOL)o {}
 - (NSArray *)synonymes:(NSString *)m { return @[]; }
 - (NSString *)aAnnuler { return @""; }
+- (NSArray *)commentaires { return @[]; }
 - (void)diapo:(NSDictionary *)a toutes:(BOOL)t {}
 - (NSArray *)transition { return @[@0, @0]; }
 - (void)insereDiagramme:(NSString *)g {}

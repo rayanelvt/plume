@@ -5,7 +5,7 @@ import UIKit
 // Une seule façon de faire, celle du système, pour que rien ne reste fermé.
 
 /// Montre un écran dès que le précédent a fini de partir.
-@MainActor func presente(_ v: UIViewController, essais: Int = 60, encore: @escaping () -> Bool = { true }) {
+@MainActor func presente(_ v: UIViewController, essais: Int = 400, encore: @escaping () -> Bool = { true }) {
     guard encore() else { return }
     guard let h = dessus(), h.viewIfLoaded?.window != nil, h.transitionCoordinator == nil, h.presentedViewController == nil else {
         if essais > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.05) { presente(v, essais: essais - 1, encore: encore) } }
