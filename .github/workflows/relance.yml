@@ -14,3 +14,13 @@ jobs:
           for j in $(gh api "repos/$R/actions/runs/$N/jobs" -q '.jobs[].id'); do
             if gh api "repos/$R/check-runs/$j/annotations" -q '.[].message' | grep -q "not acquired by Runner"; then gh api -X POST "repos/$R/actions/runs/$N/rerun-failed-jobs"; echo relancé; exit 0; fi
           done; echo "vraie fin, rien à relancer"
+  # Une vérification d'une ancienne version qui attend encore ne sert plus à rien : elle laisse sa place.
+  menage:
+    runs-on: ubuntu-latest
+    env: { GH_TOKEN: '${{ github.token }}', R: '${{ github.repository }}' }
+    steps:
+      - run: |
+          for w in ipad.yml suite.yml; do
+            n=$(gh api "repos/$R/actions/workflows/$w/runs?per_page=1" -q '.workflow_runs[0].id')
+            for s in queued in_progress pending; do gh api "repos/$R/actions/workflows/$w/runs?status=$s&per_page=30" -q '.workflow_runs[] | select((.head_commit.message | test("\\[(ipa|publier)\\]")) | not) | .id'; done | sort -u | while read i; do [ "$i" -lt "$n" ] && gh api -X POST "repos/$R/actions/runs/$i/cancel" && echo "annulé $i"; done || true
+          done
