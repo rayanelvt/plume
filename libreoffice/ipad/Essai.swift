@@ -5,7 +5,7 @@ import UIKit
     private static var fait = false
     static func va() async {
         guard !fait, let t = ProcessInfo.processInfo.environment["PLUME_ESSAI"] else { return }
-        fait = true; let s = Seance.seule
+        fait = true; freopen(NSHomeDirectory() + "/Documents/.journal", "w", stderr); setvbuf(stderr, nil, _IONBF, 0); let s = Seance.seule
         func dors(_ x: Double) async { try? await Task.sleep(for: .seconds(x)) }
         for l in t.components(separatedBy: ";;") {
             let p = l.trimmingCharacters(in: .whitespacesAndNewlines).split(separator: " ", maxSplits: 1).map(String.init); guard let c = p.first else { continue }

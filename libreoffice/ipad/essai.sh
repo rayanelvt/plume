@@ -6,17 +6,39 @@ T=$(xcrun simctl list devicetypes -j | python3 -c "import json,sys;l=[d['identif
 D=$(xcrun simctl create PlumeEssai "$T" "$R"); xcrun simctl boot $D; xcrun simctl bootstatus $D > /dev/null; xcrun simctl status_bar $D override --time 9:41 --batteryState charged --batteryLevel 100 2>/dev/null
 xcrun simctl spawn $D defaults write -g AppleLanguages -array fr-FR; xcrun simctl spawn $D defaults write -g AppleLocale fr_FR
 xcrun simctl install $D "$A" || exit 1; C=$(xcrun simctl get_app_container $D app.plume.ipad data); mkdir -p "$C/Documents"; echo "$C"
+cherche() { # le moteur n'a pas démarré : on le relance sous le débogueur pour voir où il renonce
+  echo "== recherche"; tail -c 4000 "$J"
+  cat > /tmp/ordres <<'L'
+settings set target.process.stop-on-exec false
+breakpoint set -n "desktop::Desktop::HandleBootstrapErrors" -n "desktop::Desktop::SetBootstrapError" -n "desktop::Desktop::DeInit" -n "exit" -n "_exit" -n "abort"
+breakpoint command add 1
+register read x0 x1 x2
+memory read -c 200 $x2
+bt 25
+continue
+DONE
+breakpoint set -n __cxa_throw
+breakpoint command add 2
+bt 16
+continue
+DONE
+continue
+L
+  SIMCTL_CHILD_PLUME_ESSAI="attends 1;; ouvre private:factory/swriter" xcrun simctl launch --terminate-running-process --wait-for-debugger $D app.plume.ipad; sleep 2
+  xcrun lldb -b -p $(pgrep -x PlumeApp | head -1) -s /tmp/ordres > /tmp/lldb.txt 2>&1 & l=$!; sleep 150; kill $l 2>/dev/null
+  grep -v "^ *$" /tmp/lldb.txt | cut -c1-260 | head -900; tail -40 /tmp/lldb.txt | cut -c1-260; exit 1
+}
 joue() { # joue nom "gestes"
-  echo "== $1"; SIMCTL_CHILD_PLUME_ESSAI="$2" xcrun simctl launch --terminate-running-process --stdout="/tmp/$1.out" --stderr="/tmp/$1.txt" $D app.plume.ipad > /dev/null; fin=$((SECONDS + ${3:-150}))
+  J="$C/Documents/.journal"; rm -f "$J"; echo "== $1"; SIMCTL_CHILD_PLUME_ESSAI="$2" xcrun simctl launch --terminate-running-process $D app.plume.ipad > /dev/null; fin=$((SECONDS + ${3:-150}))
   while :; do
     for p in "$C"/Documents/.*.photo; do [ -e "$p" ] || continue; n=$(basename "$p" .photo); n=${n#.}; xcrun simctl io $D screenshot --type=png "captures/$n.png" > /dev/null 2>&1; rm -f "$p"
       sips -s format jpeg -s formatOptions 78 -Z 1640 "captures/$n.png" --out "captures/$n.jpg" > /dev/null; echo "@@DEBUT $n"; base64 -i "captures/$n.jpg" | fold -w 4000; echo "@@FIN $n"; done
-    grep -q "ESSAI FINI" "/tmp/$1.txt" && break
+    grep -aq "ESSAI FINI" "$J" 2>/dev/null && break
     xcrun simctl spawn $D launchctl list 2>/dev/null | grep -q app.plume.ipad || { echo "PLANTAGE pendant $1"; sleep 4; ls -t ~/Library/Logs/DiagnosticReports/Plume* 2>/dev/null | head -1 | xargs -I{} python3 ipad/plante.py {}; break; }
-    if [ $SECONDS -gt $fin ]; then echo "BLOCAGE pendant $1"; pid=$(pgrep -x PlumeApp | head -1); sample $pid 2 -file /tmp/bloc.txt > /dev/null 2>&1; echo "pid $pid"; grep -v "^ *$" /tmp/bloc.txt | sed -n '/Call graph/,/Total number/p' | cut -c1-230 | head -${5:-260}; xcrun simctl io $D screenshot --type=png captures/bloc.png > /dev/null 2>&1; sips -s format jpeg -Z 1200 captures/bloc.png --out captures/bloc.jpg > /dev/null; echo "@@DEBUT bloc_$1"; base64 -i captures/bloc.jpg | fold -w 4000; echo "@@FIN bloc_$1"; break; fi
+    if [ $SECONDS -gt $fin ]; then echo "BLOCAGE pendant $1"; pid=$(pgrep -x PlumeApp | head -1); sample $pid 2 -file /tmp/bloc.txt > /dev/null 2>&1; echo "pid $pid"; grep -v "^ *$" /tmp/bloc.txt | sed -n '/Call graph/,/Total number/p' | cut -c1-230 | head -${5:-260}; xcrun simctl io $D screenshot --type=png captures/bloc.png > /dev/null 2>&1; sips -s format jpeg -Z 1200 captures/bloc.png --out captures/bloc.jpg > /dev/null; echo "@@DEBUT bloc_$1"; base64 -i captures/bloc.jpg | fold -w 4000; echo "@@FIN bloc_$1"; grep -q "WaitForReady" /tmp/bloc.txt && cherche "$2"; break; fi
     sleep 0.2
   done
-  grep -a "ESSAI\|Plume\|xception\|rror\|LOK\|office" "/tmp/$1.txt" | grep -v "^ESSAI$" | sed 's/^.*PlumeApp\[[0-9:a-f]*\]//' | cut -c1-600 | head -${4:-90}
+  grep -a "ESSAI\|Plume\|xception\|rror\|LOK\|office" "$J" | grep -v "^ESSAI$" | sed 's/^.*PlumeApp\[[0-9:a-f]*\]//' | cut -c1-600 | head -${4:-90}
 }
 if [ "$1" = vide ]; then
   joue vide "attends 2;; photo accueil;; palette;; photo themes;; palette;; ouvre private:factory/swriter;; photo texte;; onglet Insertion;; photo insertion;; volet;; onglet Accueil;; photo volet;; volet;; theme lavande;; photo lavande;; ferme;; ouvre private:factory/scalc;; photo tableur;; ferme;; theme clair;; ouvre private:factory/simpress;; photo diapos;; tourne large;; photo large_diapos;; ferme;; photo large_accueil;; ouvre private:factory/swriter;; photo large_texte;; volet;; photo large_volet" 3000
