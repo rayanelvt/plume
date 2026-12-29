@@ -317,8 +317,7 @@ final class Doigt: XCTestCase {
     }
     /// Écrire et choisir du texte dans un long document : la page reste où on la regarde.
     func testDefile() {
-        let long = docs + "/Long.fodt"; var t = (try? String(contentsOfFile: docs + "/Jardin.fodt", encoding: .utf8)) ?? ""
-        t = t.replacingOccurrences(of: "</office:text>", with: (1...150).map { "<text:p>Ligne \($0) : chacun peut cultiver une parcelle, échanger des graines et apprendre des autres.</text:p>" }.joined() + "</office:text>"); try? t.write(toFile: long, atomically: true, encoding: .utf8)
+        let long = longDocument()
         guard lance(long, "Surligneur") else { return }
         func e() -> [String: Int] { var r: [String: Int] = [:]; for m in demande("releve").components(separatedBy: "ESSAI releve ").last?.split(separator: " ") ?? [] { let k = m.split(separator: "="); if k.count == 2 { r[String(k[0])] = Int(k[1]) } }; return r }
         func ici(_ y: Double, _ x: Double = 0.4) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
@@ -337,5 +336,34 @@ final class Doigt: XCTestCase {
         demande("range"); a = e(); ici(0.8).tap(); dors(3); visible("toucher sous le clavier"); photo("sous le clavier")
         descend(4); app.typeText("a"); dors(2); visible("écrire après avoir défilé"); photo("retour")
     }
+    func longDocument() -> String {
+        let long = docs + "/Long.fodt"; var t = (try? String(contentsOfFile: docs + "/Jardin.fodt", encoding: .utf8)) ?? ""
+        t = t.replacingOccurrences(of: "</office:text>", with: (1...150).map { "<text:p>Ligne \($0) : chacun peut cultiver une parcelle, échanger des graines et apprendre des autres.</text:p>" }.joined() + "</office:text>"); try? t.write(toFile: long, atomically: true, encoding: .utf8)
+        return long
+    }
+    /// Une touche d'un clavier branché à l'iPad (1 << 1 : majuscule, 1 << 4 : commande).
+    func frappe(_ t: String, _ m: UInt = 0) {
+        let s = NSSelectorFromString("typeKey:modifierFlags:"); guard app.responds(to: s) else { juge(false, "clavier branché : ce robot ne sait pas"); return }
+        typealias F = @convention(c) (AnyObject, Selector, NSString, UInt) -> Void
+        unsafeBitCast(app.method(for: s), to: F.self)(app, s, t as NSString, m); dors(0.15)
+    }
+    /// Le même travail avec un clavier branché : espace et flèches écrivent, la page ne part pas.
+    func testClavier() {
+        let long = longDocument()
+        for ancien in [true, false] {
+            if ancien { app.launchEnvironment["PLUME_ANCIEN"] = "1" } else { app.launchEnvironment.removeValue(forKey: "PLUME_ANCIEN") }
+            guard lance(long, "Surligneur") else { return }
+            func e() -> [String: Int] { var r: [String: Int] = [:]; for m in demande("releve").components(separatedBy: "ESSAI releve ").last?.split(separator: " ") ?? [] { let k = m.split(separator: "="); if k.count == 2 { r[String(k[0])] = Int(k[1]) } }; return r }
+            func fixe(_ a: [String: Int], _ n: String) { let b = e(), d = abs((b["y"] ?? 0) - (a["y"] ?? 9999)); if ancien { dit("   avant correction, \(n) : \(d) points") } else { juge(d <= 3, "clavier branché, \(n) : la page ne bouge pas (\(d) points)"); if d > 3 { dit("   avant \(a) après \(b)"); photo("clavier " + n) } } }
+            func ici(_ y: Double, _ x: Double = 0.4) -> XCUICoordinate { app.coordinate(withNormalizedOffset: CGVector(dx: x, dy: y)) }
+            for _ in 0..<3 { ici(0.45, 0.7).press(forDuration: 0.02, thenDragTo: ici(0.27, 0.7)); dors(0.8) }; dors(1)
+            ici(0.36).tap(); dors(3); photo((ancien ? "ancien" : "nouveau") + " clavier"); dit("   " + demande("releve").suffix(170))
+            let bas = XCUIKeyboardKey.downArrow.rawValue, haut = XCUIKeyboardKey.upArrow.rawValue, droite = XCUIKeyboardKey.rightArrow.rawValue
+            var a = e(); for c in "un mot et un autre " { frappe(String(c)) }; dors(1.5); fixe(a, "écrire")
+            a = e(); for _ in 0..<8 { frappe(" ") }; dors(1.5); fixe(a, "taper des espaces")
+            a = e(); for _ in 0..<3 { frappe(droite, 1 << 1) }; dors(1); if !ancien { juge(e()["choisi"] == 1, "clavier branché : majuscule et flèche choisissent du texte") }; frappe(bas, 1 << 1); frappe(haut, 1 << 1); dors(1); fixe(a, "choisir du texte")
+            a = e(); frappe("b", 1 << 4); dors(1); fixe(a, "mettre en gras")
+            a = e(); frappe(bas); frappe(haut); frappe(droite); dors(1); fixe(a, "bouger aux flèches"); photo((ancien ? "ancien" : "nouveau") + " fin"); app.terminate()
+        }
+    }
 }
-

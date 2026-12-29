@@ -32,6 +32,11 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         super.init(frame: frame)
         defile.delegate = self; defile.minimumZoomScale = 0.25; defile.maximumZoomScale = 4; defile.bouncesZoom = true
         defile.contentInsetAdjustmentBehavior = .never; defile.keyboardDismissMode = .none; defile.alwaysBounceVertical = true
+        // Avec un clavier branché, l'iPad fait défiler à chaque espace et à chaque flèche : ici ces touches écrivent.
+        defile.allowsKeyboardScrolling = false
+        #if ESSAI
+        if ProcessInfo.processInfo.environment["PLUME_ANCIEN"] != nil { defile.allowsKeyboardScrolling = true }
+        #endif
         addSubview(defile); defile.addSubview(fond)
         for l in [ombres, carres, dessus] { fond.layer.addSublayer(l) }
         carres.mask = bords
