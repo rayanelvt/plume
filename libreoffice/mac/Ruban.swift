@@ -138,8 +138,8 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
         .union(vieilles).union(muets)
     /// Les fenêtres d'un autre âge, inutiles pour écrire sur un iPad ou remplacées par nos réglages.
     static let vieilles = Set("RedactDoc AutoRedactDoc AccessibilityCheck LoadStyles InsertSignatureLine InsertEnvelope RubyDialog InsertObject ProtectTraceChangeMode InsertAuthoritiesEntry InsertIndexesEntry FontworkGalleryFloater ThemeDialog TitlePageDialog InsertSection SplitTable InsertRowDialog InsertColumnDialog TableNumberFormatDialog ImageMapDialog ContourDialog ConnectorAttributes TextWrap TextAttributes CompressGraphic GraphicSizeCheck NameGroup GraphicFilterSmooth GraphicFilterSepia GraphicFilterPoster GraphicFilterMosaic GraphicFilterRelief GraphicFilterSolarize InsertFrameInteract Fieldnames EditStyle MergeDocuments CommentChangeTracking ChangeCaseToHalfWidth ChangeCaseToFullWidth ChangeCaseToHiragana ChangeCaseToKatakana".split(separator: " ").map(String.init))
-    /// Ces commandes ne servent qu'en touchant un commentaire : dans la barre, elles ne feraient rien.
-    static let muets = Set("DeleteAuthor DeleteComment DeleteCommentThread PromoteComment ReplyComment ResolveComment ResolveCommentThread".split(separator: " ").map(String.init))
+    /// Ne servent qu'en touchant un commentaire, ou attendent une souris ou un module absent de l'iPad : dans la barre, elles ne feraient rien.
+    static let muets = Set("DeleteAuthor ExportToEPUB ChangePicture Crop DeleteComment DeleteCommentThread PromoteComment ReplyComment ResolveComment ResolveCommentThread".split(separator: " ").map(String.init))
     private static func trie(_ l: [[Outil]]) -> [[Outil]] {
         l.map { g in g.compactMap { o in
             if o.id == "SlideChangeWindow" { return Outil("@transition") }
