@@ -94,7 +94,7 @@ final class Doigt: XCTestCase {
         choisis("Interligne", "Accueil", "2", "interligne = 2;")
         for b in ["Styles", "Plus d'outils", "Bordures", "Tableau"] { ouvre(b, "Accueil"); ferme() }
         // La police et la couleur : les écrans d'Apple
-        if police("Accueil") { let avant = demande("lis CharFontName"); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: 90, dy: 420)).tap(); dors(2.5); let r = demande("lis CharFontName"), v = { (t: String) in t.components(separatedBy: "\"valeur\": ").last?.prefix(24) ?? "" }; juge(v(avant) != v(r), "la police choisie s'applique"); dit("   " + r.suffix(160)); photo("police mise") }
+        let px = bouton("Police").frame.midX; if police("Accueil") { let avant = demande("lis CharFontName"); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: px, dy: 420)).tap(); dors(2.5); let r = demande("lis CharFontName"), v = { (t: String) in t.components(separatedBy: "\"valeur\": ").last?.prefix(24) ?? "" }; juge(v(avant) != v(r), "la police choisie s'applique"); dit("   " + r.suffix(160)); photo("police mise") }
         if ouvre("Couleur du texte", "Accueil") { let g = app.buttons["Curseurs"].firstMatch, t = Date(), vu = g.waitForExistence(timeout: 15); juge(vu, "le nuancier est rempli dès la première ouverture"); photo("nuancier"); let large = app.popovers.firstMatch.frame.width; juge(large < 480, "le nuancier garde sa taille (\(Int(large)) points)"); dit("   rempli après \(Int(Date().timeIntervalSince(t) * 1000)) ms"); let b = bouton("Couleur du texte").frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: max(150, b.midX), dy: b.maxY + 330)).tap(); dors(1.2); let r = demande("lis Color"); dit("   " + r.suffix(200)); photo("couleur choisie"); ferme(); photo("couleur mise") }
         if ouvre("Surligneur", "Accueil") { let b = bouton("Rose"); if b.waitForExistence(timeout: 3) { touche(b) }; dors(1); ferme(); photo("surligne"); dit("   " + demande("lis CharBackColor").suffix(200)) }
         for s in ["Titre 2", "Bloc de citation", "Titre principal"] { let b = bouton("Style " + s); if b.waitForExistence(timeout: 4) { approche(b); touche(b); dors(1.2); let r = demande("lis StyleApply"); juge(r.contains(s), "la puce « \(s) » change le style"); dit("   " + r.suffix(160)) } else { juge(false, "puce « \(s) » introuvable") } }
@@ -363,9 +363,13 @@ final class Doigt: XCTestCase {
         pose("À main levée"); photo("dessin pret"); a = releve(); app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.62))); dors(2.5); juge(releve()["y"] == a["y"], "dessiner ne fait pas défiler la page"); photo("dessin")
         touche(bouton("Terminer le dessin")); dors(1.5); juge(!bouton("Terminer le dessin").exists, "le dessin se termine"); demande("tape \((a["ox"] ?? 0)) 0"); app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.56)).tap(); dors(2); juge(releve()["objet"] == 1, "le dessin est dans le document, on peut le choisir"); photo("dessin choisi")
     }
-    /// Surligneurs, modèles de titre, page noire.
+    /// La liste des polices, les surligneurs, les modèles de titre, la page noire.
     func testTitres() {
         guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
+        dors(4); let px = bouton("Police").frame.midX; demande("tape 2308 2308 2"); for i in 1...4 { let a = journal().count, t = Date(); touche(bouton("Police")); var s = 99.0; while Date().timeIntervalSince(t) < 10 { if journal().dropFirst(a).contains("fenetre là") { s = Date().timeIntervalSince(t); break }; dors(0.05) }
+            juge(s < 2, "les polices s'ouvrent vite, fois \(i) (\(String(format: "%.1f", s)) s)"); if i == 1 || i == 4 { dors(0.5); photo("polices \(i)") }
+            if i == 4 { let r0 = demande("lis CharFontName"); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: px, dy: 420)).tap(); dors(2.5); juge(demande("lis CharFontName").suffix(60) != r0.suffix(60), "la police choisie s'applique, liste réutilisée"); photo("police choisie") }
+            fermePolice() }
         demande("tape 2308 2308 2"); if ouvre("Surligneur", "Accueil") {
             for (i, f) in ["Rond", "Droit", "Bas du texte", "Souligné", "Vague"].enumerated() { let b = bouton(f); juge(b.waitForExistence(timeout: 4), "« \(f) » est là"); touche(b); dors(2); juge((releve()["formes"] ?? 0) >> i & 1 == 1, "« \(f) » est vraiment dessiné dans la page"); photo("surligneur " + f) }
             ferme() }

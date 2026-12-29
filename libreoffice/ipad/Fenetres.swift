@@ -53,9 +53,25 @@ final class RoueCouleur: UINavigationController, Passagere, UIColorPickerViewCon
 final class ListePolices: UIFontPickerViewController, Passagere, UIFontPickerViewControllerDelegate {
     var partie: () -> Void = {}
     private var choisis: (String) -> Void = { _ in }
-    /// Réveille la liste d'Apple d'avance : la première ouverture est lente.
-    private static var reveil: ListePolices?
-    static func prepare() { if reveil == nil { reveil = nouvelle("") { _ in }; reveil?.loadViewIfNeeded() }; reveillePalette(20) }
+    /// La liste d'Apple est longue à fabriquer : une seule, prête d'avance et gardée d'une ouverture à l'autre.
+    private static var prete: ListePolices?, reveillee = false
+    static func prepare() { reveillePalette(20); DispatchQueue.main.asyncAfter(deadline: .now() + 1) { reveille(20) } }
+    /// Elle ne se remplit qu'une fois à l'écran : on l'y pose un instant, invisible.
+    private static func reveille(_ essais: Int) {
+        guard !reveillee else { return }
+        guard let r = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first?.rootViewController }).first, r.viewIfLoaded?.window != nil else { if essais > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reveille(essais - 1) } }; return }
+        reveillee = true; let v = prete ?? fabrique(); prete = v; guard v.presentingViewController == nil, v.parent == nil else { return }
+        let b = r.view.bounds, trou = UIView(frame: CGRect(x: b.maxX - 1, y: b.maxY - 1, width: 1, height: 1)); trou.clipsToBounds = true; trou.isUserInteractionEnabled = false; trou.accessibilityElementsHidden = true
+        r.addChild(v); let w = v.view!; w.frame = CGRect(origin: .zero, size: mesure); trou.addSubview(w); r.view.insertSubview(trou, at: 0); v.didMove(toParent: r); cache = trou
+        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { libere() }
+    }
+    private static weak var cache: UIView?
+    private static func libere() { guard let c = cache, let v = prete else { return }; v.willMove(toParent: nil); v.view.removeFromSuperview(); v.removeFromParent(); c.removeFromSuperview(); cache = nil }
+    private static let mesure = CGSize(width: 340, height: 560)
+    private static func fabrique() -> ListePolices {
+        let r = UIFontPickerViewController.Configuration(); r.includeFaces = false; r.displayUsingSystemFont = false
+        let v = ListePolices(configuration: r); v.delegate = v; v.preferredContentSize = mesure; return v
+    }
     /// Le nuancier vit dans un autre programme de l'iPad, qui ne démarre qu'une fois à l'écran : on l'y pose, invisible, pour que la première ouverture ne soit pas vide.
     private static func reveillePalette(_ essais: Int) {
         guard !chaud, palette.parent == nil else { return }
@@ -68,9 +84,10 @@ final class ListePolices: UIFontPickerViewController, Passagere, UIFontPickerVie
     private static var chaud = false
     private static let palette = UIColorPickerViewController() // celle des couleurs aussi
     static func nouvelle(_ actuelle: String, _ f: @escaping (String) -> Void) -> ListePolices {
-        let r = UIFontPickerViewController.Configuration(); r.includeFaces = false; r.displayUsingSystemFont = false
-        let v = ListePolices(configuration: r); v.choisis = f; v.delegate = v; v.preferredContentSize = CGSize(width: 340, height: 560)
-        if !actuelle.isEmpty { v.selectedFontDescriptor = UIFontDescriptor(fontAttributes: [.family: actuelle]) }
+        libere(); let v: ListePolices
+        if let p = prete, p.presentingViewController == nil, p.parent == nil { v = p } else { v = fabrique(); prete = v }
+        v.choisis = f; v.partie = {}
+        if !actuelle.isEmpty, v.selectedFontDescriptor?.object(forKey: .family) as? String != actuelle { v.selectedFontDescriptor = UIFontDescriptor(fontAttributes: [.family: actuelle]) }
         return v
     }
     func fontPickerViewControllerDidPickFont(_ v: UIFontPickerViewController) {

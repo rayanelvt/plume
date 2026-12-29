@@ -54,6 +54,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         page.defilement = { [weak self] in guard let self else { return }; if calc { vu = page.vu } }
         Feuille.motDePasse = { let s = DispatchSemaphore(value: 0); var m: String?; DispatchQueue.main.async { Seance.demande("Ce fichier est protégé", "Mot de passe", secret: true) { m = $0; s.signal() } }; s.wait(); return m }
         for n in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] { NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Seance.seule.enregistre() } } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.8) { ListePolices.prepare() } // dès l'accueil, avant d'en avoir besoin
         Timer.scheduledTimer(withTimeInterval: 12, repeats: true) { _ in MainActor.assumeIsolated { Seance.seule.enregistre() } }
         file.async { let r = Feuille.demarre(); DispatchQueue.main.async { self.pret = true; if let r { Self.dis("Plume", r) } } }
     }
