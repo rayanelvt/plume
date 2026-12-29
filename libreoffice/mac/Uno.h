@@ -83,7 +83,7 @@ static util::URL vraie(NSString *uno) {
     }
     return adresse(versUno(r));
 }
-/// Un titre choisi avec un ou deux mots sélectionnés vaut pour tout le paragraphe, comme dans Pages.
+/// Un titre choisi avec un ou deux mots sélectionnés vaut pour tout le paragraphe, comme dans Pages ou Word.
 /// LibreOffice, lui, enferme ces mots dans un petit cadre, souvent illisible. Vrai si c'est fait.
 static bool styleEntier(const uno::Reference<frame::XFrame> &f, const util::URL &u, const uno::Sequence<beans::PropertyValue> &p) {
     try {
