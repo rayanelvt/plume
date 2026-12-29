@@ -76,6 +76,7 @@ NS_SWIFT_NAME(Feuille) @interface Fenetre : NSObject <Doc>
 /// Accepte ce mot : partout et pour toujours, ou seulement jusqu'à la fermeture.
 - (void)apprends:(NSString *)mot toujours:(BOOL)oui NS_SWIFT_NAME(apprends(_:toujours:));
 - (NSArray<NSString *> *)synonymes:(NSString *)mot NS_SWIFT_NAME(synonymes(_:));
+- (NSString *)aAnnuler;
 /// Une commande du moteur, sans passer par « prend ».
 - (void)envoie:(NSString *)cmd NS_SWIFT_NAME(envoie(_:));
 - (void)enregistre:(BOOL)termine NS_SWIFT_NAME(enregistre(_:));

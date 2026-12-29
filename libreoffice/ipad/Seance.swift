@@ -213,6 +213,9 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
                 a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); presente(a)
             } })
         case "TableDialog" where texte: actions("Réglages du tableau", [("Largeur de la colonne", "SetColumnWidth"), ("Hauteur de la ligne", "SetRowHeight"), ("Colonnes de même largeur", "DistributeColumns"), ("Lignes de même hauteur", "DistributeRows"), ("Ajuster au contenu", "SetOptimalColumnWidth")])
+        case "ConvertTableToText" where texte: feuille?.lance("ConvertTableToText", avec: ["Delimiter": "\t", "AsText:bool": true])
+        case "AutoSum" where texte: feuille?.regle("Tableau", avec: ["formule": ""])
+        case "InsertFormula" where texte: Self.demande("Calcul, par exemple <A1>+<B1>", "") { [self] t in if let t, !t.isEmpty { feuille?.regle("Tableau", avec: ["formule": t]) } }
         case "SetColumnWidth" where texte, "SetRowHeight" where texte:
             let h = c == "SetRowHeight"; Self.demande(h ? "Hauteur de la ligne, en cm" : "Largeur de la colonne, en cm", h ? "1" : "4") { [self] t in if let x = Double((t ?? "").replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)), x > 0.1, x < 60 { feuille?.regle("Tableau", avec: ["cm": x, "hauteur": h]) } }
         case "AutoFormat" where texte: choix("Tableau", [("Simple", ["allure": "Default Style"]), ("Classique", ["allure": "Academic"]), ("Bleu", ["allure": "Box List Blue"]), ("Vert", ["allure": "Box List Green"]), ("Rouge", ["allure": "Box List Red"]), ("Jaune", ["allure": "Box List Yellow"]), ("Élégant", ["allure": "Elegant"]), ("Lignes grisées", ["allure": "Simple List Shaded"])])

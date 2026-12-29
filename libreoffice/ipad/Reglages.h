@@ -4,6 +4,7 @@
 #include <com/sun/star/container/XIndexReplace.hpp>
 #include <com/sun/star/style/NumberingType.hpp>
 #include <com/sun/star/table/TableSortField.hpp>
+#include <com/sun/star/table/XCell.hpp>
 #include <com/sun/star/text/PageNumberType.hpp>
 #include <com/sun/star/text/XChapterNumberingSupplier.hpp>
 #include <com/sun/star/text/XLineNumberingProperties.hpp>
@@ -31,6 +32,13 @@ static uno::Sequence<beans::PropertyValue> suite(std::initializer_list<std::pair
     uno::Sequence<beans::PropertyValue> r(sal_Int32(l.size())); auto *p = r.getArray(); for (auto &x : l) { p->Name = OUString::createFromAscii(x.first); p->Value = x.second; p++; } return r;
 }
 @implementation Fenetre (Reglages)
+/// Combien de gestes à annuler, et le nom du dernier : dit si une commande a changé le document.
+- (NSString *)aAnnuler {
+    try {
+        uno::Reference<document::XUndoManagerSupplier> s(self.modele, uno::UNO_QUERY); auto u = s.is() ? s->getUndoManager() : uno::Reference<document::XUndoManager>(); if (!u.is()) return @"";
+        auto l = u->getAllUndoActionTitles(); return [NSString stringWithFormat:@"%d %@", int(l.getLength()), l.getLength() ? versNS(l[0]) : @""];
+    } catch (const uno::Exception &) { return @""; }
+}
 - (NSDictionary *)infos {
     try {
         uno::Reference<document::XDocumentPropertiesSupplier> s(self.modele, uno::UNO_QUERY); auto p = s.is() ? s->getDocumentProperties() : uno::Reference<document::XDocumentProperties>();
@@ -103,6 +111,12 @@ static uno::Sequence<beans::PropertyValue> suite(std::initializer_list<std::pair
                 if (NSString *n = a[@"allure"]) { t->setPropertyValue(OUString("TableTemplateName"), uno::Any(versUno(n))); return; }
                 l.set(c->getPropertyValue(OUString("Cell")), uno::UNO_QUERY); OUString o; if (!l.is()) return; l->getPropertyValue(OUString("CellName")) >>= o; NSString *nom = versNS(o);
                 int col = 0, i = 0; for (; i < int(nom.length) && isupper([nom characterAtIndex:i]); i++) col = col * 26 + [nom characterAtIndex:i] - 'A' + 1; int ligne = [nom substringFromIndex:i].intValue; double cm = [a[@"cm"] doubleValue];
+                if (NSString *f = a[@"formule"]) {
+                    // Vide : la somme des cases du dessus, ou de celles de gauche sur la première ligne.
+                    NSString *lettres = [nom substringToIndex:i];
+                    if (!f.length) { if (ligne > 1) f = [NSString stringWithFormat:@"sum <%@1:%@%d>", lettres, lettres, ligne - 1]; else if (col > 1 && col < 28) f = [NSString stringWithFormat:@"sum <A%d:%c%d>", ligne, char('A' + col - 2), ligne]; else return; }
+                    uno::Reference<table::XCell> z(l, uno::UNO_QUERY); if (z.is()) z->setFormula(versUno([f hasPrefix:@"="] ? f : [@"=" stringByAppendingString:f])); return;
+                }
                 if ([a[@"hauteur"] boolValue]) {
                     uno::Reference<beans::XPropertySet> h; k->getRows()->getByIndex(ligne - 1) >>= h; h->setPropertyValue(OUString("IsAutoHeight"), uno::Any(false)); h->setPropertyValue(OUString("Height"), uno::Any(sal_Int32(cm * 1000))); return;
                 }

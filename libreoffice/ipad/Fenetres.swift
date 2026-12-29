@@ -46,10 +46,14 @@ final class ListePolices: UIFontPickerViewController, Passagere, UIFontPickerVie
     static func prepare() { if reveil == nil { reveil = nouvelle("") { _ in }; reveil?.loadViewIfNeeded() }; reveillePalette(20) }
     /// Le nuancier vit dans un autre programme de l'iPad, qui ne démarre qu'une fois à l'écran : on l'y pose, invisible, pour que la première ouverture ne soit pas vide.
     private static func reveillePalette(_ essais: Int) {
-        guard palette.parent == nil else { return }
+        guard !chaud, palette.parent == nil else { return }
         guard let r = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first?.rootViewController }).first, r.viewIfLoaded?.window != nil else { if essais > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reveillePalette(essais - 1) } }; return }
-        r.addChild(palette); let v = palette.view!; v.frame = CGRect(x: 0, y: 0, width: 380, height: 640); v.alpha = 0.011; v.isUserInteractionEnabled = false; v.accessibilityElementsHidden = true; r.view.insertSubview(v, at: 0); palette.didMove(toParent: r)
+        // Un seul point dans un coin, et quelques secondes : posé en grand, le nuancier prenait les touchers des boutons du dessus.
+        let b = r.view.bounds, trou = UIView(frame: CGRect(x: b.maxX - 1, y: b.maxY - 1, width: 1, height: 1)); trou.clipsToBounds = true; trou.isUserInteractionEnabled = false; trou.accessibilityElementsHidden = true
+        r.addChild(palette); let v = palette.view!; v.frame = CGRect(x: 0, y: 0, width: 380, height: 640); trou.addSubview(v); r.view.insertSubview(trou, at: 0); palette.didMove(toParent: r)
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { palette.willMove(toParent: nil); trou.removeFromSuperview(); palette.removeFromParent(); chaud = true }
     }
+    private static var chaud = false
     private static let palette = UIColorPickerViewController() // celle des couleurs aussi
     static func nouvelle(_ actuelle: String, _ f: @escaping (String) -> Void) -> ListePolices {
         let r = UIFontPickerViewController.Configuration(); r.includeFaces = false; r.displayUsingSystemFont = false

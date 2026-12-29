@@ -243,7 +243,7 @@ final class Doigt: XCTestCase {
                 if !b.isEnabled { dit("   \(o), « \(nom) » : grisé"); continue }
                 approche(b); touche(b); _ = attends(2.2)
                 if app.state != .runningForeground { juge(false, "\(o), « \(nom) » : PLANTAGE"); guard lance(doc, repere) else { return }; onglet(o); continue }
-                dit("   \(o), « \(nom) » : \(boite.exists ? "fenêtre du moteur" : fenetre ? "s'ouvre" : "agit")"); if ouvert { photo(o + " " + nom) }; ferme()
+                dit("   \(o), « \(nom) » : \(boite.exists ? "fenêtre du moteur" : fenetre ? "s'ouvre" : "agit")"); if !ouvert, ["Police", "Taille", "Couleur du texte", "Surligneur", "Interligne", "Tableau", "Image", "Forme", "Thème", "Marges", "Orientation", "Format", "Colonnes", "Plus"].contains(nom), o != "Outils" { juge(false, "\(o), « \(nom) » ne s'ouvre pas"); photo("muet " + nom) }; if ouvert { photo(o + " " + nom) }; ferme()
                 if !bouton(o).exists { photo("perdu " + nom); juge(false, "\(o), « \(nom) » : l'écran est perdu"); guard lance(doc, repere) else { return }; onglet(o) }
             }
         }

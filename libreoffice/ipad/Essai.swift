@@ -95,7 +95,7 @@ import UIKit
             default: break
             }
             _ = s.feuille?.lis([c]); await dors(0.1); let dispo = s.feuille?.lis([c])[c]?["dispo"] as? Bool ?? false
-            func etat() -> String { s.relit(); return "\((s.feuille?.situation ?? [:]) as NSDictionary)" + "\(s.feuille?.lis([c])[c]?["coche"] ?? 0) \(s.feuille?.lis([c])[c]?["valeur"] ?? 0) \(s.annuler) \(s.volet) \(s.recherche) \(s.page.place) \(s.page.selection) \(s.page.objet) \(s.page.pages.count)" }
+            func etat() -> String { s.relit(); return "\((s.feuille?.situation ?? [:]) as NSDictionary)" + "\(s.feuille?.lis([c])[c]?["coche"] ?? 0) \(s.feuille?.lis([c])[c]?["valeur"] ?? 0) \(s.annuler) \(s.feuille?.aAnnuler() ?? "") \(s.volet) \(s.recherche) \(s.page.place) \(s.page.selection) \(s.page.objet) \(s.page.pages.count)" }
             await dors(0.3); let avant = etat()
             s.commande(".uno:" + c); await dors(0.7)
             var agit = false; for _ in 0..<12 { if !s.boites.isEmpty || dessus()?.presentingViewController != nil || etat() != avant { agit = true; break }; await dors(0.4) }
