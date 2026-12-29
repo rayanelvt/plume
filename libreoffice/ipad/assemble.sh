@@ -51,8 +51,9 @@ else xcrun --sdk $sdk clang++ -c -std=c++20 "${f[@]}" -o "$W/o/Moteur.o" ipad/Mo
 sources=(mac/Couleurs.swift mac/Vues.swift mac/Ruban.swift ipad/Compat.swift ipad/Saisie.swift ipad/Page.swift ipad/Seance.swift ipad/App.swift ipad/Essai.swift)
 xcrun --sdk $sdk swiftc -c -wmo -O -target $triple -sdk "$S" -parse-as-library -module-name Plume -import-objc-header ipad/Moteur.h -Xcc -Iipad ${ESSAI:+-D ESSAI} -o "$W/o/ecran.o" "${sources[@]}" || rate=1
 [ $rate = 0 ]
-if [ -z "$vide" ]; then for x in "$L"/*; do libs+=("$x"); done; fi
-xcrun --sdk $sdk swiftc -target $triple -sdk "$S" -o "$A/PlumeApp" "$W"/o/*.o ${libs[@]+"${libs[@]}"} -lc++ -lz -liconv -lobjc -Xlinker -dead_strip \
+# libfreebl.a ne contient que des relais vers les .o voisins : avec les deux, tout serait en double.
+if [ -z "$vide" ]; then for x in "$L"/*.o "$L"/*.a; do case $x in *_libfreebl.a) ;; *) libs+=("$x");; esac; done; fi
+xcrun --sdk $sdk swiftc -target $triple -sdk "$S" -o "$A/PlumeApp" "$W"/o/*.o ${libs[@]+"${libs[@]}"} -lc++ -lz -lsqlite3 -liconv -lobjc -Xlinker -dead_strip \
   -framework UIKit -framework SwiftUI -framework CoreGraphics -framework CoreText -framework CoreFoundation -framework QuartzCore -framework QuickLookThumbnailing -framework UniformTypeIdentifiers -framework Security -framework CoreServices -framework ImageIO 2> "$W/lien.txt" || { grep '^  "' "$W/lien.txt" | cut -c1-200 | head -300; grep -v "^ld: warning\|^      \|^  \"" "$W/lien.txt" | head -60; exit 1; }
 python3 - "$A/Info.plist" $sdk "$W/i.plist" <<'P'
 import plistlib,sys
