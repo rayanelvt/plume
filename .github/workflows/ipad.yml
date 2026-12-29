@@ -36,7 +36,7 @@ jobs:
     runs-on: macos-26
     timeout-minutes: 60
     env: { GH_TOKEN: '${{ github.token }}', GH_REPO: '${{ github.repository }}', SEUL: '${{ matrix.seul }}' }
-    strategy: { fail-fast: false, matrix: { seul: "${{ fromJSON(contains(github.event.head_commit.message, '[vise]') && '[\"testVise\"]' || contains(github.event.head_commit.message, '[menus]') && '[\"testTourTexte\", \"testTourObjets\", \"testReglages\"]' || contains(github.event.head_commit.message, '[texte]') && '[\"testVise\", \"testChoix\", \"testReglages\", \"testTexte\", \"testCours\", \"testVisiteTexte\", \"testTourTexte\", \"testTourObjets\"]' || '[\"testVise\", \"testChoix\", \"testReglages\", \"testTexte\", \"testCours\", \"testAutres\", \"testVisiteTexte\", \"testVisiteTableur\", \"testVisiteDiapos\", \"testTourTexte\", \"testTourObjets\", \"testTourTableur\", \"testTourDiapos\"]') }}" } }
+    strategy: { fail-fast: false, matrix: { seul: "${{ fromJSON(contains(github.event.head_commit.message, '[vise]') && '[\"testVise\"]' || contains(github.event.head_commit.message, '[menus]') && '[\"testTourTexte\", \"testTourObjets\", \"testReglages\", \"testOrthographe\"]' || contains(github.event.head_commit.message, '[texte]') && '[\"testVise\", \"testChoix\", \"testReglages\", \"testOrthographe\", \"testTexte\", \"testCours\", \"testVisiteTexte\", \"testTourTexte\", \"testTourObjets\"]' || '[\"testVise\", \"testChoix\", \"testReglages\", \"testOrthographe\", \"testTexte\", \"testCours\", \"testAutres\", \"testVisiteTexte\", \"testVisiteTableur\", \"testVisiteDiapos\", \"testTourTexte\", \"testTourObjets\", \"testTourTableur\", \"testTourDiapos\"]') }}" } }
     steps:
       - uses: actions/checkout@v4
       - name: Le moteur est-il prêt ?

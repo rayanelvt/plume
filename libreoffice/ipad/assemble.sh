@@ -15,6 +15,10 @@ if [ -z "$vide" ]; then
   R=$M/ios/resources; cp -R "$R"/. "$A/"; mv "$A"/icudt*.dat "$A/ICU.dat"; rm -f "$A/welcome.odt"
   # Tout ce que le moteur complet a en plus (dictionnaires, assistants…)
   rsync -a --ignore-existing "$M/instdir/share/" "$A/share/"
+  # L'orthographe et les synonymes français, de la même version que le moteur (le moteur les lit là, sous ces noms).
+  D=$W/dico; mkdir -p "$D" "$A/share/spell" "$A/share/thes"
+  for f in fr.aff fr.dic thes_fr.dat README_thes_fr.txt; do curl -sSfL --retry 4 -o "$D/$f" "https://raw.githubusercontent.com/LibreOffice/dictionaries/libreoffice-26.8.4.1/fr_FR/dictionaries/$f"; done
+  cp "$D/fr.aff" "$A/share/spell/fr-FR.aff"; cp "$D/fr.dic" "$A/share/spell/fr-FR.dic"; cp "$D/README_thes_fr.txt" "$A/share/thes/"; python3 ipad/synonymes.py "$D/thes_fr.dat" "$A/share/thes/th_fr-FR_v2"
   part=$A/share; python3 ipad/allure.py "$A/share/theme_definitions/ios"
 else
   # Les ressources de l'interface viennent de la version Mac déjà fabriquée.

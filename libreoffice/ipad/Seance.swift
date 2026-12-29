@@ -193,6 +193,25 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         case "SortDialog" where texte:
             if feuille?.selection("text/plain;charset=utf-8")?.trimmingCharacters(in: .newlines).contains("\n") != true { Self.dis("Trier", "Choisis d'abord les lignes à ranger."); break }
             choix("Trier", [("De A à Z", ["croissant": true]), ("De Z à A", ["croissant": false])])
+        case "SpellingAndGrammarDialog", "SpellDialog": if texte { orthographe(0, 0, false) } else { return false }
+        case "ThesaurusDialog" where texte:
+            let m = (feuille?.selection("text/plain;charset=utf-8") ?? "").trimmingCharacters(in: .whitespacesAndNewlines)
+            if m.isEmpty || m.contains(" ") { Self.dis("Synonymes", "Choisis d'abord un mot : touche-le deux fois."); break }
+            let l = feuille?.synonymes(m) ?? []; if l.isEmpty { Self.dis("Synonymes", "Aucun synonyme trouvé pour « \(m) »."); break }
+            montreMenu(l.prefix(40).map { s in Ligne2(s) { [self] in feuille?.remplaceChoix(s) } })
+        case "FootnoteDialog" where texte: choix("Notes de bas de page", [("1, 2, 3 — à la suite", ["genre": 4, "compte": 2]), ("1, 2, 3 — à chaque page", ["genre": 4, "compte": 0]), ("a, b, c", ["genre": 1, "compte": 2]), ("i, ii, iii", ["genre": 3, "compte": 2])])
+        case "InsertFootnoteDialog" where texte:
+            let a = UIAlertController(title: "Ajouter une note", message: nil, preferredStyle: .alert)
+            for (n, k) in [("En bas de la page", "InsertFootnote"), ("À la fin du document", "InsertEndnote")] { a.addAction(UIAlertAction(title: n, style: .default) { [self] _ in feuille?.envoie(k) }) }
+            a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); presente(a)
+        case "InsertCaptionDialog" where texte: Self.demande("Légende", "") { [self] t in if let t { feuille?.regle("Légende", avec: ["texte": t]) } }
+        case "InsertReferenceField" where texte:
+            let l = feuille?.planDuTexte ?? []; if l.isEmpty { Self.dis("Renvoi", "Il faut d'abord un titre dans le document : le renvoi y mènera."); break }
+            montreMenu(l.enumerated().map { i, x in Ligne2(x["titre"] as? String ?? "") { [self] in
+                let a = UIAlertController(title: "Renvoi", message: x["titre"] as? String, preferredStyle: .alert)
+                for (n, p) in [("Écrire le titre", false), ("Écrire le numéro de page", true)] { a.addAction(UIAlertAction(title: n, style: .default) { [self] _ in feuille?.regle("Renvoi", avec: ["titre": i, "page": p]) }) }
+                a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); presente(a)
+            } })
         case "GotoPage" where texte: Self.demande("Aller à la page", "1") { [self] t in if let n = Int((t ?? "").filter(\.isNumber)), n > 0, n < 9999 { feuille?.regle("Aller à la page", avec: ["n": n]) } }
         case "InsertQrCode": Self.demande("QR code : adresse ou texte", "") { [self] t in if let t, !t.isEmpty, let u = Self.qr(t) { feuille?.lance("InsertGraphic", avec: ["FileName": u.absoluteString]) } }
         case "PasteSpecial" where texte:
@@ -220,6 +239,24 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         default: return false
         }
         return true
+    }
+    /// Un menu près de ce qui est choisi dans la page.
+    private func montreMenu(_ l: [Ligne2]) {
+        let r = page.selection.first.map(page.surEcran) ?? CGRect(x: page.bounds.midX, y: 90, width: 1, height: 1)
+        let ici = page.bounds.insetBy(dx: 20, dy: 20).intersects(r) ? r : CGRect(x: page.bounds.midX, y: 90, width: 1, height: 1)
+        Ligne2.menu(l).montre(ici, page)
+    }
+    /// Une faute après l'autre : le mot est choisi dans la page, les bonnes idées juste à côté.
+    private func orthographe(_ m: Int, _ p: Int, _ vues: Bool) {
+        guard let f = feuille else { return }
+        file.async { let x = f.faute(m, p); DispatchQueue.main.asyncAfter(deadline: .now() + 0.35) { [self] in
+            guard feuille === f else { return }
+            guard let x, let mot = x["mot"] as? String, let i = x["morceau"] as? Int, let o = x["place"] as? Int else { Self.dis("Orthographe", vues ? "C'est fini, tout a été relu." : "Aucune faute trouvée."); return }
+            let suite = { (n: Int) in DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [self] in orthographe(i, o + n, true) } }
+            let idees = x["idees"] as? [String] ?? []
+            montreMenu([Ligne2(idees.isEmpty ? "« \(mot) » : pas d'idée" : "« \(mot) »", false) {}] + idees.map { s in Ligne2(s) { f.remplaceChoix(s); suite((s as NSString).length) } }
+                + [Ligne2("-") {}, Ligne2("Laisser et continuer") { f.apprends(mot, toujours: false); suite((mot as NSString).length) }, Ligne2("Ajouter au dictionnaire") { f.apprends(mot, toujours: true); suite((mot as NSString).length) }])
+        } }
     }
     /// Quelques choix nets, puis le réglage.
     private func choix(_ titre: String, _ l: [(String, [String: Any])]) {

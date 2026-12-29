@@ -180,6 +180,24 @@ final class Doigt: XCTestCase {
         demande("touche 1281"); demande("cmd SetDocumentProperties"); let t = app.textFields["Titre"]
         if t.waitForExistence(timeout: 6) { touche(t); dors(0.6); app.typeText("Cours de bio"); photo("ecran infos"); touche(bouton("OK")); dors(1.5); juge(!ouvert && lu().contains("Cours de bio"), "les informations s'enregistrent") } else { juge(false, "les informations ne s'ouvrent pas"); ferme() }
     }
+    /// Orthographe, synonymes, légende, renvoi, notes : écrits, puis relus dans le document.
+    func testOrthographe() {
+        guard lance("private:factory/swriter", "Surligneur") else { return }
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap(); dors(1.5); touche(bouton("Style Titre 1")); dors(1)
+        app.typeText("Les plantes\nLa maizon est belle et le jardinn pousse.\n"); dors(3); photo("fautes soulignees")
+        func tout() -> String { demande("cmd SelectAll"); let t = demande("choix"); demande("touche 9221"); return t }
+        demande("cmd SpellingAndGrammarDialog"); let m = bouton("maison"); if m.waitForExistence(timeout: 12) { photo("ecran orthographe"); touche(m); dors(2.5) } else { juge(false, "l'orthographe ne propose pas « maison »"); photo("sans orthographe"); ferme() }
+        let j = bouton("jardin"); if j.waitForExistence(timeout: 8) { touche(j); dors(2.5) } else { juge(false, "l'orthographe ne propose pas « jardin »"); photo("sans orthographe 2"); ferme() }
+        juge(app.alerts.staticTexts["C'est fini, tout a été relu."].waitForExistence(timeout: 8), "l'orthographe va jusqu'au bout"); photo("orthographe finie"); ferme()
+        let t = tout(); juge(t.contains("La maison est belle et le jardin pousse."), "les fautes sont corrigées"); if !t.contains("La maison est") { dit("   lu : " + t.suffix(200)) }
+        app.typeText("grand"); dors(0.6); demande("touche 13314"); if !demande("choix").contains("« grand »") { demande("touche 9221"); for _ in 0..<5 { demande("touche 5122") } }; dit("   mot : " + demande("choix").suffix(40))
+        demande("cmd ThesaurusDialog"); dors(3); photo("ecran synonymes"); juge(fenetre && app.alerts.count == 0, "les synonymes s'affichent"); if app.alerts.count == 0, fenetre { let l = app.popovers.buttons.allElementsBoundByIndex.first; if let l { touche(l); dors(1.5); juge(!tout().contains("\ngrand"), "le synonyme remplace le mot") } }; ferme()
+        demande("touche 9221"); app.typeText("\n"); demande("cmd InsertReferenceField"); let r = bouton("Les plantes"); if r.waitForExistence(timeout: 6) { photo("ecran renvoi"); touche(r); dors(1.5); touche(app.alerts.buttons["Écrire le titre"]); dors(2); juge(tout().components(separatedBy: "Les plantes").count == 3, "le renvoi écrit le titre"); photo("page renvoi") } else { juge(false, "le renvoi ne s'ouvre pas"); ferme() }
+        demande("cmd InsertTable Columns:long=2,Rows:long=2"); dors(1.5)
+        demande("cmd InsertCaptionDialog"); if app.alerts.textFields.firstMatch.waitForExistence(timeout: 5) { app.typeText("Les espèces"); photo("ecran legende"); touche(app.alerts.buttons["OK"]); dors(2); photo("page legende"); demande("touche 9221"); demande("cmd SelectAll"); demande("cmd SelectAll"); let u = tout() + demande("cmd SelectAll") + demande("choix"); juge(u.contains("Tableau 1 : Les espèces"), "la légende s'écrit sous le tableau"); if !u.contains("Tableau 1 :") { dit("   lu : " + u.suffix(300)) } } else { juge(false, "la légende ne s'ouvre pas"); ferme() }
+        demande("touche 9221"); demande("cmd InsertFootnoteDialog"); let n = app.alerts.buttons["En bas de la page"]; if n.waitForExistence(timeout: 5) { photo("ecran note"); touche(n); dors(1.5); app.typeText("Voir le manuel"); dors(1); photo("page note"); juge(!ouvert, "la note s'ajoute") } else { juge(false, "la note ne s'ouvre pas"); ferme() }
+        demande("cmd FootnoteDialog"); let q = app.alerts.buttons["i, ii, iii"]; if q.waitForExistence(timeout: 5) { touche(q); dors(1.5); juge(!ouvert, "le style des notes change"); photo("page note i") } else { juge(false, "les réglages des notes ne s'ouvrent pas"); ferme() }
+    }
     /// Choisir un mot au doigt, le mettre en forme, le copier, le coller, le couper.
     func testChoix() {
         guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }

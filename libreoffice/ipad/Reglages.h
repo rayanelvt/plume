@@ -10,6 +10,22 @@
 #include <com/sun/star/text/XPageCursor.hpp>
 #include <com/sun/star/text/XTextField.hpp>
 #include <com/sun/star/util/XSortable.hpp>
+#include <com/sun/star/util/XRefreshable.hpp>
+#include <com/sun/star/container/XNamed.hpp>
+#include <com/sun/star/frame/XStorable.hpp>
+#include <com/sun/star/linguistic2/DictionaryType.hpp>
+#include <com/sun/star/text/XTextFieldsSupplier.hpp>
+#include <com/sun/star/linguistic2/DictionaryList.hpp>
+#include <com/sun/star/linguistic2/LinguServiceManager.hpp>
+#include <com/sun/star/linguistic2/XDictionary.hpp>
+#include <com/sun/star/linguistic2/XMeaning.hpp>
+#include <com/sun/star/text/ReferenceFieldPart.hpp>
+#include <com/sun/star/text/ReferenceFieldSource.hpp>
+#include <com/sun/star/text/SetVariableType.hpp>
+#include <com/sun/star/text/XDependentTextField.hpp>
+#include <com/sun/star/text/XFootnotesSupplier.hpp>
+#include <com/sun/star/text/XRelativeTextContentInsert.hpp>
+#include <com/sun/star/text/XTextTable.hpp>
 
 static uno::Sequence<beans::PropertyValue> suite(std::initializer_list<std::pair<const char *, uno::Any>> l) {
     uno::Sequence<beans::PropertyValue> r(sal_Int32(l.size())); auto *p = r.getArray(); for (auto &x : l) { p->Name = OUString::createFromAscii(x.first); p->Value = x.second; p++; } return r;
@@ -79,9 +95,101 @@ static uno::Sequence<beans::PropertyValue> suite(std::initializer_list<std::pair
                 uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY); auto f = u->createInstance(OUString("com.sun.star.text.TextField.PageNumber")); uno::Reference<beans::XPropertySet> g(f, uno::UNO_QUERY);
                 g->setPropertyValue(OUString("NumberingType"), uno::Any(sal_Int16(style::NumberingType::ARABIC))); g->setPropertyValue(OUString("SubType"), uno::Any(text::PageNumberType_CURRENT));
                 t->insertTextContent(ou, uno::Reference<text::XTextContent>(f, uno::UNO_QUERY), false);
+            } else if ([quoi isEqual:@"Notes de bas de page"]) {
+                uno::Reference<text::XFootnotesSupplier> s(m, uno::UNO_QUERY); auto p = s->getFootnoteSettings();
+                p->setPropertyValue(OUString("NumberingType"), uno::Any(sal_Int16([a[@"genre"] intValue]))); p->setPropertyValue(OUString("FootnoteCounting"), uno::Any(sal_Int16([a[@"compte"] intValue])));
+            } else if ([quoi isEqual:@"Légende"]) [self legende:a[@"texte"]];
+            else if ([quoi isEqual:@"Renvoi"]) {
+                auto l = self.titres; size_t i = [a[@"titre"] intValue]; uno::Reference<text::XTextRange> ici(c, uno::UNO_QUERY); uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY); if (i >= l.size() || !ici.is()) return;
+                // Un repère sur le titre : le renvoi le suit, même s'il change de nom ou de page.
+                uno::Reference<container::XNamed> n(u->createInstance(OUString("com.sun.star.text.Bookmark")), uno::UNO_QUERY); n->setName(versUno([@"_Ref" stringByAppendingString:[NSUUID.UUID.UUIDString substringToIndex:8]]));
+                l[i].second->getText()->insertTextContent(l[i].second, uno::Reference<text::XTextContent>(n, uno::UNO_QUERY), true);
+                uno::Reference<beans::XPropertySet> g(u->createInstance(OUString("com.sun.star.text.TextField.GetReference")), uno::UNO_QUERY);
+                g->setPropertyValue(OUString("ReferenceFieldSource"), uno::Any(sal_Int16(text::ReferenceFieldSource::BOOKMARK))); g->setPropertyValue(OUString("SourceName"), uno::Any(n->getName()));
+                g->setPropertyValue(OUString("ReferenceFieldPart"), uno::Any(sal_Int16([a[@"page"] boolValue] ? text::ReferenceFieldPart::PAGE : text::ReferenceFieldPart::TEXT)));
+                ici->getText()->insertTextContent(ici->getStart(), uno::Reference<text::XTextContent>(g, uno::UNO_QUERY), false);
+                uno::Reference<util::XRefreshable> f(uno::Reference<text::XTextFieldsSupplier>(m, uno::UNO_QUERY)->getTextFields(), uno::UNO_QUERY); if (f.is()) f->refresh();
             }
         });
         [self bientot];
     });
+}
+/// « Figure 1 : … » sous l'image, « Tableau 1 : … » sous le tableau ; le numéro suit tout seul.
+- (void)legende:(NSString *)t {
+    auto m = self.modele; auto c = self.curseur; uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY);
+    uno::Reference<text::XTextRange> p(u->createInstance(OUString("com.sun.star.text.Paragraph")), uno::UNO_QUERY); uno::Reference<text::XTextTable> k; c->getPropertyValue(OUString("TextTable")) >>= k;
+    uno::Reference<text::XTextContent> o(m->getCurrentSelection(), uno::UNO_QUERY); uno::Reference<text::XTextRange> la; NSString *nom = k.is() ? @"Tableau" : @"Figure", *suite = k.is() ? @"Table" : @"Figure";
+    if (k.is()) {
+        uno::Reference<text::XRelativeTextContentInsert> i(k->getAnchor()->getText(), uno::UNO_QUERY); if (!i.is()) return;
+        uno::Reference<text::XTextContent> q(p, uno::UNO_QUERY); i->insertTextContentAfter(q, uno::Reference<text::XTextContent>(k, uno::UNO_QUERY)); la = p;
+    } else {
+        uno::Reference<text::XTextRange> d = o.is() ? o->getAnchor() : uno::Reference<text::XTextRange>(c, uno::UNO_QUERY); if (!d.is()) return;
+        auto x = d->getText()->createTextCursorByRange(d->getEnd()); uno::Reference<text::XParagraphCursor> f(x, uno::UNO_QUERY); if (f.is()) f->gotoEndOfParagraph(false);
+        uno::Reference<text::XTextRange> ou(x, uno::UNO_QUERY); d->getText()->insertControlCharacter(ou, 0, false); la = ou;
+    }
+    auto e = la->getText()->createTextCursorByRange(la->getStart()); uno::Reference<text::XTextRange> ou(e, uno::UNO_QUERY); uno::Reference<beans::XPropertySet> pe(e, uno::UNO_QUERY);
+    pe->setPropertyValue(OUString("ParaStyleName"), uno::Any(OUString("Caption"))); la->getText()->insertString(ou, versUno([nom stringByAppendingString:@" "]), false);
+    uno::Reference<text::XTextFieldsSupplier> s(m, uno::UNO_QUERY); auto maitres = s->getTextFieldMasters(); OUString cle = versUno([@"com.sun.star.text.fieldmaster.SetExpression." stringByAppendingString:suite]); uno::Reference<beans::XPropertySet> maitre;
+    if (maitres->hasByName(cle)) maitres->getByName(cle) >>= maitre;
+    else { maitre.set(u->createInstance(OUString("com.sun.star.text.fieldmaster.SetExpression")), uno::UNO_QUERY); maitre->setPropertyValue(OUString("Name"), uno::Any(versUno(suite))); maitre->setPropertyValue(OUString("SubType"), uno::Any(sal_Int16(text::SetVariableType::SEQUENCE))); }
+    uno::Reference<text::XDependentTextField> g(u->createInstance(OUString("com.sun.star.text.TextField.SetExpression")), uno::UNO_QUERY); uno::Reference<beans::XPropertySet> pg(g, uno::UNO_QUERY);
+    g->attachTextFieldMaster(maitre); pg->setPropertyValue(OUString("Content"), uno::Any(versUno([suite stringByAppendingString:@"+1"]))); pg->setPropertyValue(OUString("NumberingType"), uno::Any(sal_Int16(style::NumberingType::ARABIC)));
+    la->getText()->insertTextContent(ou, uno::Reference<text::XTextContent>(g, uno::UNO_QUERY), false);
+    if (t.length) la->getText()->insertString(ou, versUno([@" : " stringByAppendingString:t]), false);
+}
+
+// L'orthographe et les synonymes : le moteur sait, l'iPad montre.
+static void morceaux(const uno::Reference<text::XText> &t, std::vector<uno::Reference<text::XTextRange>> &r) {
+    uno::Reference<container::XEnumerationAccess> a(t, uno::UNO_QUERY); if (!a.is()) return;
+    for (auto e = a->createEnumeration(); e->hasMoreElements();) try {
+        uno::Any v = e->nextElement(); uno::Reference<text::XTextTable> k(v, uno::UNO_QUERY); uno::Reference<text::XTextRange> p(v, uno::UNO_QUERY);
+        if (k.is()) { auto n = k->getCellNames(); for (sal_Int32 i = 0; i < n.getLength(); i++) morceaux(uno::Reference<text::XText>(k->getCellByName(n.getConstArray()[i]), uno::UNO_QUERY), r); }
+        else if (p.is()) r.push_back(p);
+    } catch (const uno::Exception &) {}
+}
+- (NSDictionary *)fauteApres:(NSInteger)n a:(NSInteger)depuis {
+    try {
+        uno::Reference<text::XTextDocument> d(self.modele, uno::UNO_QUERY); if (!d.is()) return nil;
+        std::vector<uno::Reference<text::XTextRange>> l; morceaux(d->getText(), l);
+        auto juge = linguistic2::LinguServiceManager::create(contexte())->getSpellChecker(); if (!juge.is()) return nil;
+        for (size_t i = n; i < l.size(); i++, depuis = 0) {
+            NSString *t = versNS(l[i]->getString()); if (NSInteger(t.length) <= depuis) continue;
+            uno::Reference<beans::XPropertySet> p(l[i]->getStart(), uno::UNO_QUERY); lang::Locale z; p->getPropertyValue(OUString("CharLocale")) >>= z;
+            __block NSRange faux = NSMakeRange(NSNotFound, 0);
+            [t enumerateSubstringsInRange:NSMakeRange(depuis, t.length - depuis) options:NSStringEnumerationByWords usingBlock:^(NSString *m, NSRange r, NSRange, BOOL *fini) {
+                if ([m rangeOfCharacterFromSet:NSCharacterSet.decimalDigitCharacterSet].length) return;
+                if (!juge->isValid(versUno([m stringByReplacingOccurrencesOfString:@"’" withString:@"'"]), z, {})) { faux = r; *fini = YES; }
+            }];
+            if (faux.location == NSNotFound) continue;
+            NSString *mot = [t substringWithRange:faux]; auto c = l[i]->getText()->createTextCursorByRange(l[i]->getStart());
+            auto avance = [&](NSInteger k, bool oui) { while (k > 0) { short q = short(std::min<NSInteger>(k, 30000)); c->goRight(q, oui); k -= q; } };
+            avance(faux.location, false); avance(faux.length, true);
+            NSMutableArray *idees = [NSMutableArray new]; auto s = juge->spell(versUno([mot stringByReplacingOccurrencesOfString:@"’" withString:@"'"]), z, {});
+            if (s.is()) { auto q = s->getAlternatives(); for (sal_Int32 k = 0; k < q.getLength() && k < 6; k++) [idees addObject:versNS(q.getConstArray()[k])]; }
+            if ([versNS(c->getString()) isEqual:mot]) { uno::Reference<view::XSelectionSupplier> k(cadre->getController(), uno::UNO_QUERY); k->select(uno::Any(c)); [self bientot]; return @{@"morceau": @(i), @"place": @(faux.location), @"mot": mot, @"idees": idees}; }
+            return [self fauteApres:i a:faux.location + faux.length]; // un champ décale ce passage : on reprend après
+        }
+    } catch (const uno::Exception &e) { NSLog(@"Plume, orthographe : %@", versNS(e.Message)); }
+    return nil;
+}
+- (void)remplaceChoix:(NSString *)t { surMoteur(^{ ensemble(self.modele, @"Remplacer", ^{ auto l = [self choix]; if (l.size()) l[0]->setString(versUno(t)); }); [self bientot]; }); }
+- (void)apprends:(NSString *)mot toujours:(BOOL)oui {
+    surMoteur(^{
+        auto l = linguistic2::DictionaryList::create(contexte()); auto d = l->getDictionaryByName(oui ? OUString("standard.dic") : OUString("IgnoreAllList"));
+        if (!d.is() && !oui) return;
+        if (!d.is()) { d = l->createDictionary(OUString("standard.dic"), lang::Locale(), linguistic2::DictionaryType_POSITIVE, versUno([NSURL fileURLWithPath:[NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"standard.dic"]].absoluteString)); if (!d.is()) return; l->addDictionary(d); }
+        d->setActive(true); d->add(versUno(mot), false, OUString()); uno::Reference<frame::XStorable> s(d, uno::UNO_QUERY); if (oui && s.is() && !s->isReadonly()) s->store();
+        [self bientot];
+    });
+}
+- (NSArray<NSString *> *)synonymes:(NSString *)mot {
+    NSMutableOrderedSet *r = [NSMutableOrderedSet new];
+    try {
+        lang::Locale z; self.curseur->getPropertyValue(OUString("CharLocale")) >>= z;
+        auto t = linguistic2::LinguServiceManager::create(contexte())->getThesaurus(); if (!t.is()) return @[];
+        auto l = t->queryMeanings(versUno(mot), z, {});
+        for (sal_Int32 i = 0; i < l.getLength(); i++) { auto q = l.getConstArray()[i]->querySynonyms(); for (sal_Int32 k = 0; k < q.getLength(); k++) { NSString *s = [[versNS(q.getConstArray()[k]) componentsSeparatedByString:@"("].firstObject stringByTrimmingCharactersInSet:NSCharacterSet.whitespaceCharacterSet]; if (s.length && ![s isEqual:mot]) [r addObject:s]; } }
+    } catch (const uno::Exception &) {}
+    return r.array;
 }
 @end

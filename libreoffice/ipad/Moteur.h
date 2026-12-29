@@ -70,6 +70,12 @@ NS_SWIFT_NAME(Feuille) @interface Fenetre : NSObject <Doc>
 /// Liste, Trier, Numéro de page, Numéroter les titres, Numéroter les lignes, Aller à la page, Informations : sans les boîtes du moteur.
 - (void)regle:(NSString *)quoi avec:(NSDictionary<NSString *, id> *)a NS_SWIFT_NAME(regle(_:avec:));
 @property (readonly) NSDictionary<NSString *, NSString *> *infos;
+/// La prochaine faute, choisie dans la page : morceau, place, mot, idees ; nil s'il n'y en a plus. Hors du fil principal.
+- (nullable NSDictionary<NSString *, id> *)fauteApres:(NSInteger)morceau a:(NSInteger)place NS_SWIFT_NAME(faute(_:_:));
+- (void)remplaceChoix:(NSString *)t NS_SWIFT_NAME(remplaceChoix(_:));
+/// Accepte ce mot : partout et pour toujours, ou seulement jusqu'à la fermeture.
+- (void)apprends:(NSString *)mot toujours:(BOOL)oui NS_SWIFT_NAME(apprends(_:toujours:));
+- (NSArray<NSString *> *)synonymes:(NSString *)mot NS_SWIFT_NAME(synonymes(_:));
 /// Une commande du moteur, sans passer par « prend ».
 - (void)envoie:(NSString *)cmd NS_SWIFT_NAME(envoie(_:));
 - (void)enregistre:(BOOL)termine NS_SWIFT_NAME(enregistre(_:));
