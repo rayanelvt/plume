@@ -97,7 +97,7 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
     LibreOfficeKitDocument *d = lok->pClass->documentLoadWithOptions(lok, url.UTF8String, "Language=fr-FR");
     if (!d) { char *e = lok->pClass->getError(lok); if (rate) *rate = e ? @(e) : @""; if (e) lok->pClass->freeError(e); return nil; }
     Fenetre *x = [Fenetre new]; x->doc = d; x->_zoom = 100; x->file = dispatch_queue_create("app.plume.gestes", DISPATCH_QUEUE_SERIAL);
-    d->pClass->initializeForRendering(d, "{\".uno:HideWhitespace\":{\"type\":\"boolean\",\"value\":\"false\"},\".uno:Author\":{\"type\":\"string\",\"value\":\"Moi\"}}");
+    d->pClass->initializeForRendering(d, "{\".uno:HideWhitespace\":{\"type\":\"boolean\",\"value\":\"false\"},\".uno:ShowBorderShadow\":{\"type\":\"boolean\",\"value\":\"false\"},\".uno:Author\":{\"type\":\"string\",\"value\":\"Moi\"}}");
     // Un nouveau document a tout de suite sa place : il s'enregistre ensuite tout seul.
     if (c && !d->pClass->saveAs(d, c.absoluteString.UTF8String, f.UTF8String, "TakeOwnership")) NSLog(@"Plume : %@ non enregistré", c.lastPathComponent);
     NSHashTable *t = [NSHashTable weakObjectsHashTable]; [t addObject:x]; x->moi = (void *)CFBridgingRetain(t);
@@ -134,9 +134,11 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
 - (UIImage *)image:(CGRect)r pixels:(CGSize)p {
     int l = p.width, h = p.height; auto *o = (unsigned char *)calloc(size_t(l) * h, 4);
     if (!o || !doc) { free(o); return nil; }
-    doc->pClass->paintTile(doc, o, l, h, r.origin.x, r.origin.y, r.size.width, r.size.height);
+    // Par « partie » : le moteur ne signale ensuite les changements que dans ce qu'il a dessiné ainsi.
+    doc->pClass->paintPartTile(doc, o, self.partie, doc->pClass->getEditMode(doc), l, h, r.origin.x, r.origin.y, r.size.width, r.size.height);
     return imageDe(o, l, h, NO);
 }
+- (void)montre:(CGRect)r { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->setClientVisibleArea(d, r.origin.x, r.origin.y, r.size.width, r.size.height); }]; }
 - (UIImage *)vignette:(int)partie large:(int)px {
     CGSize t = self.taille; if (!doc || t.width < 1 || t.height < 1) return nil;
     int h = std::max(1, int(px * t.height / t.width)); auto *o = (unsigned char *)calloc(size_t(px) * h, 4);

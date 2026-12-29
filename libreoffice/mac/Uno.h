@@ -83,11 +83,34 @@ static util::URL vraie(NSString *uno) {
     }
     return adresse(versUno(r));
 }
+/// Un titre choisi avec un ou deux mots sélectionnés vaut pour tout le paragraphe, comme dans Pages.
+/// LibreOffice, lui, enferme ces mots dans un petit cadre, souvent illisible. Vrai si c'est fait.
+static bool styleEntier(const uno::Reference<frame::XFrame> &f, const util::URL &u, const uno::Sequence<beans::PropertyValue> &p) {
+    try {
+        if (!u.Complete.startsWith(".uno:StyleApply")) return false;
+        OUString style, famille;
+        for (sal_Int32 i = 0; i < p.getLength(); i++) { if (p[i].Name == "Style") p[i].Value >>= style; else if (p[i].Name == "FamilyName") p[i].Value >>= famille; }
+        if (sal_Int32 k = u.Complete.indexOf('?'); k >= 0) for (NSString *m in [versNS(u.Complete.copy(k + 1)) componentsSeparatedByString:@"&"]) {
+            NSRange e = [m rangeOfString:@"="]; if (e.location == NSNotFound) continue;
+            NSString *v = [m substringFromIndex:NSMaxRange(e)]; v = v.stringByRemovingPercentEncoding ?: v;
+            if ([m hasPrefix:@"Style:"]) style = versUno(v); else if ([m hasPrefix:@"FamilyName:"]) famille = versUno(v);
+        }
+        if (style.isEmpty() || famille != "ParagraphStyles" || !f.is() || !f->getController().is()) return false;
+        auto m = f->getController()->getModel(); if (!m.is()) return false;
+        uno::Reference<container::XIndexAccess> l(m->getCurrentSelection(), uno::UNO_QUERY);
+        if (!l.is() || l->getCount() != 1) return false;
+        uno::Reference<text::XTextRange> t; l->getByIndex(0) >>= t; uno::Reference<beans::XPropertySet> q(t, uno::UNO_QUERY);
+        if (!q.is()) return false;
+        OUString s = t->getString(); if (s.isEmpty() || s.getLength() >= 120 || s.indexOf('\n') >= 0) return false;
+        q->setPropertyValue(OUString("ParaStyleName"), uno::Any(style)); return true;
+    } catch (const uno::Exception &) { return false; }
+}
 static void envoie(const uno::Reference<frame::XFrame> &f, NSString *uno) {
     try {
         uno::Reference<frame::XDispatchProvider> p(f, uno::UNO_QUERY);
         if (!p.is()) return;
         util::URL u = vraie(uno);
+        if (styleEntier(f, u, {})) return;
         auto d = p->queryDispatch(u, OUString("_self"), 0);
         if (d.is()) d->dispatch(u, {}); else NSBeep();
     } catch (const uno::Exception &e) { NSLog(@"Plume : %@", versNS(e.Message)); }

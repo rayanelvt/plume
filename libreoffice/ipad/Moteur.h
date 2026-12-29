@@ -43,6 +43,8 @@ NS_SWIFT_NAME(Feuille) @interface Fenetre : NSObject <Doc>
 @property int partie;
 - (NSString *)nomPartie:(int)i NS_SWIFT_NAME(nomPartie(_:));
 - (void)tuileDe:(int)px pour:(int)tw NS_SWIFT_NAME(tuile(de:pour:));
+/// Ce que l'écran montre du document.
+- (void)montre:(CGRect)r;
 - (nullable UIImage *)image:(CGRect)r pixels:(CGSize)p NS_SWIFT_NAME(image(_:pixels:));
 - (nullable UIImage *)vignette:(int)partie large:(int)px NS_SWIFT_NAME(vignette(_:large:));
 /// genre : 0 appui, 1 relâche, 2 glisse ; bouton : 1 gauche, 4 droit.

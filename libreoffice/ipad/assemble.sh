@@ -72,6 +72,8 @@ d={"CFBundleIdentifier":"app.plume.ipad","CFBundleName":"Plume","CFBundleDisplay
 "UILaunchScreen":{},"UIApplicationSceneManifest":{"UIApplicationSupportsMultipleScenes":False},"UISupportedInterfaceOrientations":["UIInterfaceOrientation"+x for x in("Portrait","PortraitUpsideDown","LandscapeLeft","LandscapeRight")],
 "UIFileSharingEnabled":True,"LSSupportsOpeningDocumentsInPlace":True,"UIApplicationSupportsIndirectInputEvents":True,"NSPhotoLibraryUsageDescription":"Pour insérer vos photos dans un document.","NSCameraUsageDescription":"Pour insérer une photo dans un document.","ITSAppUsesNonExemptEncryption":False,
 "CFBundleSupportedPlatforms":["iPhoneOS" if sys.argv[2]=="iphoneos" else "iPhoneSimulator"],"DTPlatformName":sys.argv[2],"CFBundleDocumentTypes":[{"CFBundleTypeName":n,"CFBundleTypeRole":"Editor","LSHandlerRank":"Alternate","LSItemContentTypes":t} for n,t in types]}
+import os
+if os.environ.get("ESSAI"): d["UIRequiresFullScreen"]=True # le simulateur ne se tourne que comme ça
 try: d.update(plistlib.load(open(sys.argv[3],"rb")))
 except Exception as e: print("icône :",e)
 plistlib.dump(d,open(sys.argv[1],"wb"))

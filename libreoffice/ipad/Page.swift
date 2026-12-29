@@ -11,6 +11,9 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     private struct Cle: Hashable { let x, y: Int }
     private let rendu = DispatchQueue(label: "app.plume.rendu", qos: .userInteractive)
     private var tour = 0
+    private(set) var peints = 0 // carrés dessinés : la vérification s'en sert
+    private let bords = CAShapeLayer() // rien ne se dessine hors des pages
+    private var dit = CGRect.null
     private let cote: CGFloat = 320
     private var twips: CGFloat = 4800 // un carré, en vingtièmes de point
     private var e: CGFloat { cote / twips } // points par vingtième
@@ -32,6 +35,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         defile.contentInsetAdjustmentBehavior = .never; defile.keyboardDismissMode = .none; defile.alwaysBounceVertical = true
         addSubview(defile); defile.addSubview(fond)
         for l in [ombres, carres, dessus] { fond.layer.addSublayer(l) }
+        carres.mask = bords
         for l in [choix, cadre] { l.fillColor = nil; dessus.addSublayer(l) }
         dessus.addSublayer(curseur); curseur.cornerRadius = 1
         for v in [debut, fin] { v.frame = CGRect(x: 0, y: 0, width: 44, height: 44); v.isHidden = true; let r = CALayer(); r.frame = CGRect(x: 16, y: 16, width: 12, height: 12); r.cornerRadius = 6; v.layer.addSublayer(r); fond.addSubview(v); v.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(poignee))) }
@@ -78,7 +82,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         let l = pages.map(\.width).max() ?? taille.width
         if calc { return zoome(100) }
         let z = Double((bounds.width - 2 * marge) / l) * 1500
-        zoome(pages.isEmpty ? min(z, Double((bounds.height - 2 * marge) / taille.height) * 1500) : min(z, 130)); if haut { defile.contentOffset = borne(CGPoint(x: 0, y: 0)) }
+        zoome(pages.isEmpty ? min(z, Double((bounds.height - 2 * marge) / taille.height) * 1500) : min(z, 130)); defile.contentOffset = borne(CGPoint(x: (defile.contentSize.width - defile.bounds.width) / 2, y: haut ? 0 : defile.contentOffset.y))
     }
     /// Relit la taille du document et de ses pages.
     func mesure() {
@@ -92,6 +96,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
             let l = CALayer(); l.frame = ecran(r); l.backgroundColor = UIColor.white.cgColor; l.cornerRadius = 2
             l.shadowOpacity = 0.12; l.shadowRadius = 9; l.shadowOffset = CGSize(width: 0, height: 3); l.shadowPath = CGPath(rect: l.bounds, transform: nil); return l
         }
+        let p = CGMutablePath(); if calc { p.addRect(CGRect(x: 0, y: 0, width: t.width, height: t.height)) } else { for r in pages.isEmpty ? [CGRect(origin: .zero, size: taille)] : pages { p.addRect(ecran(r)) } }; bords.path = p
         CATransaction.commit(); decore()
     }
     override func layoutSubviews() {
@@ -120,6 +125,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     func vide() { tour += 1; tuiles.values.forEach { $0.removeFromSuperlayer() }; tuiles = [:]; sales = []; enCours = [] }
     func montre() {
         guard feuille != nil, taille.width > 0, bounds.width > 0 else { return }
+        if vu != dit { dit = vu; feuille?.montre(vu.intersection(CGRect(origin: .zero, size: taille))) }
         let v = vu.insetBy(dx: -twips * 0.6, dy: -twips * 0.6), g = CGRect(origin: .zero, size: taille).intersection(v); if g.isNull { return }
         let xs = Int(g.minX / twips)...Int(g.maxX / twips), ys = Int(g.minY / twips)...Int(g.maxY / twips)
         for (k, l) in tuiles where !(xs.contains(k.x) && ys.contains(k.y)) && (abs(k.x - xs.lowerBound) > xs.count + 2 || abs(k.y - ys.lowerBound) > ys.count + 4) { l.removeFromSuperlayer(); tuiles[k] = nil; sales.remove(k) }
@@ -133,7 +139,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
             let i = feuille.image(r, pixels: CGSize(width: px, height: px))
             DispatchQueue.main.async {
                 guard let self, t == self.tour else { return }
-                self.enCours.remove(k)
+                self.enCours.remove(k); self.peints += 1
                 CATransaction.begin(); CATransaction.setDisableActions(true)
                 let l = self.tuiles[k] ?? { let l = CALayer(); l.frame = f; self.carres.addSublayer(l); self.tuiles[k] = l; return l }()
                 l.contents = i?.cgImage

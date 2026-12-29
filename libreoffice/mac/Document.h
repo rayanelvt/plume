@@ -239,7 +239,7 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
             for (NSString *k in a) { NSString *n; uno::Any v = versAny(k, a[k], &n); p.getArray()[i].Name = versUno(n); p.getArray()[i++].Value = v; }
             uno::Reference<frame::XDispatchProvider> q(self->cadre, uno::UNO_QUERY); util::URL u = vraie([@".uno:" stringByAppendingString:cmd]);
             auto d = q.is() ? q->queryDispatch(u, OUString("_self"), 0) : uno::Reference<frame::XDispatch>();
-            if (d.is()) d->dispatch(u, p); else NSBeep();
+            if (styleEntier(self->cadre, u, p)) {} else if (d.is()) d->dispatch(u, p); else NSBeep();
 #if TARGET_OS_OSX
             if (getenv("PLUME_ARBRE")) {
                 OUString s; if (auto k = self.curseur; k.is()) k->getPropertyValue(OUString("ParaStyleName")) >>= s;

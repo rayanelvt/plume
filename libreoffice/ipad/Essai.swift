@@ -16,6 +16,7 @@ import UIKit
                 let u = a.hasPrefix("private:") ? a : a.hasPrefix("/") ? URL(fileURLWithPath: a).absoluteString : Bundle.main.resourceURL!.appending(path: a).absoluteString
                 s.ouvre(u, modele: c == "modele"); for _ in 0..<240 { await dors(0.5); if !s.charge { break } }; await dors(2)
                 NSLog("ESSAI ouvert : %@ %@ parties %d", s.feuille?.module ?? "RIEN", NSCoder.string(for: s.feuille?.taille ?? .zero), s.parties)
+            case "ecris!": let q = s.page.peints; s.feuille?.ecris(a, fini: true, dans: 0); await dors(1.5); NSLog("ESSAI %@", s.page.peints > q ? "la frappe se voit" : "la frappe ne se voit pas")
             case "ecris": s.feuille?.ecris(a, fini: true, dans: 0); await dors(1)
             case "touche": s.feuille?.touche(Int32(a) ?? 0, dans: 0); await dors(0.6)
             case "cmd": let q = a.split(separator: " ", maxSplits: 1).map(String.init); var d: [String: Any] = [:]; if q.count > 1 { for x in q[1].split(separator: ",") { let k = x.split(separator: "=", maxSplits: 1).map(String.init); d[k[0]] = Double(k[1]).map { $0 as Any } ?? k[1] } }; s.feuille?.lance(q[0], avec: d); await dors(1.2)

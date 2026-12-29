@@ -24,6 +24,7 @@ static __weak id<Hote> hote; static int feutre = 0xFDE661; static BOOL enMain;
 - (void)setPartie:(int)i {}
 - (NSString *)nomPartie:(int)i { return @"Feuille1"; }
 - (void)tuileDe:(int)a pour:(int)b {}
+- (void)montre:(CGRect)r {}
 - (UIImage *)image:(CGRect)r pixels:(CGSize)p { return nil; }
 - (UIImage *)vignette:(int)a large:(int)b { return nil; }
 - (void)souris:(int)g a:(CGPoint)p fois:(int)n bouton:(int)b touches:(int)m {}
