@@ -1,5 +1,6 @@
 #if ESSAI
 import UIKit
+import UIKit.UIGestureRecognizerSubclass
 /// Les gestes de la vérification automatique, lus dans PLUME_ESSAI : « ouvre … ; écris … ; photo nom ». L'app donnée n'a pas ce fichier.
 @MainActor enum Essai {
     private static var fait = false
@@ -27,6 +28,7 @@ import UIKit
             case "ecris": s.feuille?.ecris(a, fini: true, dans: 0); await dors(1)
             case "touche": s.feuille?.touche(Int32(a) ?? 0, dans: 0); await dors(0.6)
             case "cmd": let q = a.split(separator: " ", maxSplits: 1).map(String.init); var d: [String: Any] = [:]; if q.count > 1 { for x in q[1].split(separator: ",") { let k = x.split(separator: "=", maxSplits: 1).map(String.init); d[k[0]] = Double(k[1]).map { $0 as Any } ?? k[1] } }; s.feuille?.lance(q[0], avec: d); await dors(1.2)
+            case "temoin": if let w = s.page.window { Temoin.pose(w) }
             case "tableaux": NSLog("ESSAI tableaux %@", s.feuille?.lesTableaux() ?? "")
             case "onglet": s.ruban?.va(a); await dors(0.8)
             case "volet": s.ruban?.bascule(); await dors(0.8)
@@ -110,5 +112,14 @@ import UIKit
         }
         NSLog("ESSAI TOUR FINI")
     }
+}
+/// Écrit chaque toucher que l'app reçoit, sans jamais s'en mêler.
+final class Temoin: UIGestureRecognizer, UIGestureRecognizerDelegate {
+    static func pose(_ w: UIWindow) { if w.gestureRecognizers?.contains(where: { $0 is Temoin }) != true { let t = Temoin(); t.cancelsTouchesInView = false; t.delaysTouchesEnded = false; t.delegate = t; w.addGestureRecognizer(t) } }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool { true }
+    private func dis(_ q: String, _ t: Set<UITouch>) { for x in t { let p = x.location(in: view); NSLog("ESSAI TOUCHER %@ %.0f %.0f retard %.2f s sur %@", q, p.x, p.y, ProcessInfo.processInfo.systemUptime - x.timestamp, x.view.map { String(describing: type(of: $0)) } ?? "rien") } }
+    override func touchesBegan(_ t: Set<UITouch>, with e: UIEvent) { dis("posé", t) }
+    override func touchesEnded(_ t: Set<UITouch>, with e: UIEvent) { dis("levé", t); state = .failed }
+    override func touchesCancelled(_ t: Set<UITouch>, with e: UIEvent) { dis("ANNULÉ", t); state = .failed }
 }
 #endif

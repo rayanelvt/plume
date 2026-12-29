@@ -12,7 +12,7 @@ jobs:
     steps:
       - run: |
           # Relancer une ancienne version prendrait la place de la nouvelle, qui serait annulée.
-          d=$(gh api "repos/$R/actions/workflows/$W/runs?per_page=20" -q '[.workflow_runs[] | select((.head_commit.message | test("\\[(vise|menus|ipa)\\]")) | not)][0].id')
+          d=$(gh api "repos/$R/actions/workflows/$W/runs?per_page=20" -q '[.workflow_runs[] | select((.head_commit.message | test("\\[(vise|menus|ipa|touchers)\\]")) | not)][0].id')
           m=$(gh api "repos/$R/actions/runs/$N" -q '.head_commit.message')
           if [ "$N" -lt "${d:-0}" ] && ! echo "$m" | grep -q '\[\(ipa\|publier\|vise\|menus\)\]'; then echo "une version plus récente existe"; exit 0; fi
           for j in $(gh api "repos/$R/actions/runs/$N/jobs" -q '.jobs[].id'); do
@@ -25,6 +25,6 @@ jobs:
     steps:
       - run: |
           for w in ipad.yml suite.yml; do
-            n=$(gh api "repos/$R/actions/workflows/$w/runs?per_page=20" -q '[.workflow_runs[] | select((.head_commit.message | test("\\[(vise|menus|ipa)\\]")) | not)][0].id')
+            n=$(gh api "repos/$R/actions/workflows/$w/runs?per_page=20" -q '[.workflow_runs[] | select((.head_commit.message | test("\\[(vise|menus|ipa|touchers)\\]")) | not)][0].id')
             for s in queued in_progress pending; do gh api "repos/$R/actions/workflows/$w/runs?status=$s&per_page=30" -q '.workflow_runs[] | select((.head_commit.message | test("\\[(ipa|publier)\\]")) | not) | .id'; done | sort -u | while read i; do [ "$i" -lt "$n" ] && gh api -X POST "repos/$R/actions/runs/$i/cancel" && echo "annulé $i"; done || true
           done

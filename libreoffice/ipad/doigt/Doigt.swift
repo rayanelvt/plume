@@ -275,6 +275,23 @@ final class Doigt: XCTestCase {
     func testTourObjets() { for c in ["tableau", "image", "forme"] { tour("\(docs)/Jardin.fodt", "Surligneur", c); app.terminate() } }
     func testTourTableur() { tour("private:factory/scalc", "Bordures") }
     func testTourDiapos() { tour("private:factory/simpress", "Couleur du texte") }
+    /// Les mêmes boutons, touchés des dizaines de fois : aucun toucher ne doit se perdre.
+    func testTouchers() {
+        var perdus = 0, total = 0
+        for depart in 0..<2 {
+            guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
+            demande("temoin"); demande("touche 9220"); demande("touche 1024")
+            func note(_ nom: String, _ avant: Int, _ bien: Bool, _ t: Date) {
+                total += 1; let s = Date().timeIntervalSince(t); if bien && s < 3 { return }
+                if !bien { perdus += 1 }; dit("   \(bien ? "LENT" : "PERDU") \(nom), départ \(depart), \(String(format: "%.1f", s)) s")
+                for l in String(journal().dropFirst(avant)).components(separatedBy: "\n").suffix(14) { dit("      " + l.suffix(150)) }; if !bien { photo("perdu " + nom) }
+            }
+            for i in 0..<8 {
+                for nom in ["Police", "Taille", "Interligne", "Tableau", "Bordures", "Surligneur"] { let b = bouton(nom); guard b.waitForExistence(timeout: 4) else { continue }; let a = journal().count, t = Date(); touche(b); var vu = false; while Date().timeIntervalSince(t) < 10 { if ouvert { vu = true; break }; dors(0.1) }; note("\(nom) \(i)", a, vu, t); dors(0.4); ferme() }
+                demande("cmd OutlineBullet"); let b = bouton(i % 2 == 0 ? "Puce Tiret" : "Puce Coche"); if b.waitForExistence(timeout: 6) { dors(0.5); let a = journal().count, t = Date(); touche(b); var parti = false; while Date().timeIntervalSince(t) < 10 { if !ouvert { parti = true; break }; dors(0.1) }; note("puce \(i)", a, parti, t) }; ferme()
+            }
+            app.terminate()
+        }
+        juge(perdus == 0, "aucun toucher perdu (\(perdus) sur \(total))")
+    }
 }
-
-

@@ -16,7 +16,11 @@ import UIKit
         return
     }
     if let p = v.popoverPresentationController, p.sourceView?.window == nil || p.sourceView == nil { p.sourceView = h.view; p.sourceRect = CGRect(x: h.view.bounds.midX, y: 120, width: 1, height: 1) }
+    #if ESSAI
+    NSLog("ESSAI TOUCHER fenetre part après %d attentes", 400 - essais); h.present(v, animated: true) { NSLog("ESSAI TOUCHER fenetre là") }
+    #else
     h.present(v, animated: true)
+    #endif
 }
 
 /// Prévient quand elle s'en va, d'où que vienne l'ordre, et rend le clavier à la page.
@@ -91,6 +95,9 @@ final class ListePolices: UIFontPickerViewController, Passagere, UIFontPickerVie
         ecran = v; v.modalPresentationStyle = .popover
         v.partie = { [weak self] in guard let self else { return }; ecran = nil; ferme(); if clavier, dessus()?.presentingViewController == nil { Seance.seule.page.becomeFirstResponder() } }
         if let c = v.popoverPresentationController { c.delegate = self; c.sourceView = a; c.sourceRect = r ?? a?.bounds ?? .zero; c.permittedArrowDirections = [.up, .down]; c.backgroundColor = UIColor(Ambiance.seule.theme.fond) }
+        #if ESSAI
+        NSLog("ESSAI TOUCHER fenetre demandée")
+        #endif
         presente(v) { [weak self] in self?.ecran === v }
     }
     func renvoie() { if let e = ecran { ecran = nil; e.presentingViewController?.dismiss(animated: true) } }
