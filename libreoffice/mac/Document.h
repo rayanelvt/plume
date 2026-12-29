@@ -450,6 +450,33 @@ static void ensemble(const uno::Reference<frame::XModel> &m, NSString *titre, vo
     [self bientot];
     return fait;
 }
+- (void)poseTitre:(NSDictionary<NSString *, id> *)t {
+    auto m = self.modele; auto f = [self famille:"ParagraphStyles"]; NSString *nom = t[@"nom"];
+    ensemble(m, @"Modèle de titre", ^{
+        uno::Reference<container::XNameContainer> c(f, uno::UNO_QUERY); uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY); if (!c.is() || !u.is()) return;
+        if (!c->hasByName(versUno(nom))) {
+            uno::Reference<style::XStyle> s(u->createInstance(OUString("com.sun.star.style.ParagraphStyle")), uno::UNO_QUERY); if (!s.is()) return;
+            c->insertByName(versUno(nom), uno::Any(s)); BOOL petit = [t[@"petit"] boolValue]; s->setParentStyle(petit ? OUString("Heading 2") : OUString("Heading 1"));
+            uno::Reference<beans::XPropertySet> p(s, uno::UNO_QUERY);
+            auto met1 = [&](const char *n, const uno::Any &v) { try { p->setPropertyValue(OUString::createFromAscii(n), v); } catch (const uno::Exception &) {} };
+            auto entier1 = [&](NSString *n, int d) { return t[n] ? [t[n] intValue] : d; };
+            met1("OutlineLevel", uno::Any(sal_Int16(petit ? 2 : 1))); met1("CharFontName", uno::Any(versUno(t[@"police"]))); met1("CharFontStyleName", uno::Any(OUString()));
+            met1("CharHeight", uno::Any(float([t[@"taille"] floatValue]))); met1("CharWeight", uno::Any(float([t[@"gras"] boolValue] ? 150 : 100)));
+            met1("CharPosture", uno::Any([t[@"italique"] boolValue] ? awt::FontSlant_ITALIC : awt::FontSlant_NONE));
+            met1("CharColor", uno::Any(sal_Int32(entier1(@"encre", 0)))); met1("ParaBackColor", uno::Any(sal_Int32(entier1(@"fond", -1)))); met1("CharBackColor", uno::Any(sal_Int32(entier1(@"feutre", -1))));
+            met1("CharKerning", uno::Any(sal_Int16(entier1(@"espace", 0)))); met1("CharCaseMap", uno::Any(sal_Int16([t[@"capitales"] boolValue] ? 1 : 0)));
+            met1("ParaAdjust", uno::Any([t[@"centre"] boolValue] ? style::ParagraphAdjust_CENTER : style::ParagraphAdjust_LEFT)); met1("ParaTopMargin", uno::Any(sal_Int32(petit ? 400 : 500))); met1("ParaBottomMargin", uno::Any(sal_Int32(petit ? 260 : 350)));
+            NSArray<NSNumber *> *w = t[@"traits"], *g = t[@"marges"]; const char *cotes[4] = {"Top", "Bottom", "Left", "Right"};
+            for (int i = 0; i < 4; i++) {
+                table::BorderLine2 b; b.Color = entier1(@"trait", 0); b.LineWidth = w ? w[i].intValue : 0; b.OuterLineWidth = sal_Int16(b.LineWidth);
+                met1((std::string(cotes[i]) + "Border").c_str(), uno::Any(b)); met1((std::string(cotes[i]) + "BorderDistance").c_str(), uno::Any(sal_Int32(g ? g[i].intValue : 0)));
+            }
+            met1("FollowStyle", uno::Any(OUString("Standard")));
+        }
+    });
+    [self lance:@"StyleApply" avec:@{@"Style": nom, @"FamilyName": @"ParagraphStyles"}];
+    [self bientot];
+}
 - (NSDictionary *)litStyle:(NSString *)i {
     NSMutableDictionary *r = [NSMutableDictionary new];
     try {

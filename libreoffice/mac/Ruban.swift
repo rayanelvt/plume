@@ -27,9 +27,9 @@ import SwiftUI
     }
     #else
     /// Les mêmes pièces que sur Mac, posées par l'écran de l'iPad.
-    var piece: (onglets: AnyView, ruban: AnyView, volet: AnyView, pied: AnyView, recherche: AnyView, styles: AnyView) {
+    var piece: (onglets: AnyView, ruban: AnyView, volet: AnyView, pied: AnyView, recherche: AnyView) {
         func t(_ v: some View) -> AnyView { AnyView(v.modifier(Teinte())) }
-        return (t(Onglets(vie: vie)), t(Rangee(vie: vie)), t(Volet(vie: vie)), t(Pied(vie: vie)), t(Recherche(vie: vie)), t(RangeeStyles(vie: vie)))
+        return (t(Onglets(vie: vie)), t(Rangee(vie: vie)), t(Volet(vie: vie)), t(Pied(vie: vie)), t(Recherche(vie: vie)))
     }
     func va(_ onglet: String) { vie.onglet = onglet }
     func montreVolet(_ page: String) { vie.pageVolet = page; if !vie.volet { bascule() } }
@@ -569,18 +569,23 @@ private struct Formes: View {
                     }
                 }
             }
-            .frame(height: 330).scrollIndicators(.never)
+            .frame(height: doigt(330)).scrollIndicators(.never)
             Text(pose).font(.system(size: pt(11))).foregroundStyle(.secondary)
         }
-        .padding(16).frame(width: pt(322))
+        .padding(16).frame(width: Self.cote * CGFloat(Self.colonnes) + 48)
     }
+    #if os(macOS)
+    private static let cote: CGFloat = 34, colonnes = 8
+    #else
+    private static let cote: CGFloat = 46, colonnes = 7
+    #endif
     private func groupe(_ t: String, _ l: [(String, String, String)]) -> some View {
         VStack(alignment: .leading, spacing: 5) {
             Text(t).font(.system(size: pt(11), weight: .semibold)).foregroundStyle(.secondary)
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(34), spacing: 2), count: 8), spacing: 2) {
+            LazyVGrid(columns: Array(repeating: GridItem(.fixed(Self.cote), spacing: 2), count: Self.colonnes), spacing: 2) {
                 ForEach(l, id: \.0) { c, s, n in
                     Button { choisis(c) } label: {
-                        Group { if s.isEmpty, let i = vie.doc?.dessin(de: c) { Image(nsImage: i).renderingMode(.template).resizable().frame(width: doigt(24), height: doigt(24)) } else { Image(systemName: s).font(.system(size: pt(16), weight: .light)) } }.frame(width: 34, height: 34)
+                        Group { if s.isEmpty, let i = vie.doc?.dessin(de: c) { Image(nsImage: i).renderingMode(.template).resizable().frame(width: doigt(24), height: doigt(24)).foregroundStyle(.primary.opacity(0.75)) } else { Image(systemName: s).font(.system(size: pt(16), weight: .light)) } }.frame(width: Self.cote, height: Self.cote)
                     }
                     .buttonStyle(Touche()).help(n).accessibilityLabel(n)
                 }
@@ -725,8 +730,13 @@ private struct Onglets: View {
 
 private struct Rangee: View {
     @ObservedObject var vie: Vie
+    @State private var large: CGFloat = 1100
     var body: some View {
         HStack(spacing: 0) {
+            #if !os(macOS)
+            // Les styles d'abord, à gauche : on fait glisser pour voir la suite, le bouton les montre tous.
+            if vie.onglet == "Accueil" && vie.texte && vie.accueil.contains("StyleApply") { RangeeStyles(vie: vie, large: large); Trait1() }
+            #endif
             ScrollView(.horizontal) {
                 HStack(spacing: 0) {
                     if vie.onglet == "Accueil" { Accueil1(vie: vie) }
@@ -742,9 +752,12 @@ private struct Rangee: View {
             .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize, axes: .horizontal)
             .id(vie.onglet).transition(.opacity)
             .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.975), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
-            if vie.onglet == "Accueil" && vie.texte && vie.accueil.contains("StyleApply") { BoutonStyles(vie: vie) }
+            #if os(macOS)
+            if vie.onglet == "Accueil" && vie.texte && vie.accueil.contains("StyleApply") { BoutonTitres(vie: vie); BoutonStyles(vie: vie) }
+            #endif
             if vie.onglet == "Accueil" { Suite(vie: vie).padding(.trailing, 12) }
         }
+        .onGeometryChange(for: CGFloat.self) { $0.size.width } action: { large = $0 }
         .frame(maxWidth: .infinity, maxHeight: .infinity, alignment: .top)
         .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1) }
     }
@@ -818,20 +831,92 @@ private struct Galerie: View {
     }
 }
 #if !os(macOS)
-/// Sur iPad les styles ont leur propre rangée, sous les outils : toujours visibles, on fait glisser pour voir la suite.
+/// Les styles de l'iPad, au début de la rangée d'outils.
 private struct RangeeStyles: View {
     @ObservedObject var vie: Vie
+    let large: CGFloat
     var body: some View {
-        if vie.texte && vie.onglet == "Accueil" && vie.accueil.contains("StyleApply") {
+        HStack(spacing: 0) {
             ScrollViewReader { r in
-                ScrollView(.horizontal) { Galerie(vie: vie).padding(.horizontal, 14) }.scrollIndicators(.never).frame(height: 50)
-                    .onChange(of: vie.courant) { withAnimation { r.scrollTo(vie.courant) } }
+                ScrollView(.horizontal) { Galerie(vie: vie).padding(.leading, 12).padding(.trailing, 8).frame(maxHeight: .infinity) }.scrollIndicators(.never)
+                    .onChange(of: vie.courant) { withAnimation(.easeOut(duration: 0.2)) { r.scrollTo(vie.courant) } }
             }
-            .overlay(alignment: .bottom) { Rectangle().fill(Color.primary.opacity(0.07)).frame(height: 1) }
+            .frame(width: min(380, max(190, large * 0.27)))
+            .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.94), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
+            BoutonTitres(vie: vie); BoutonStyles(vie: vie)
         }
     }
 }
 #endif
+/// Des titres tout prêts. Chacun devient un vrai style : il compte dans le sommaire et reste dans la barre.
+private struct ModeleTitre: Identifiable {
+    let id, police: String; let taille: Double; var gras = false, italique = false, centre = false, capitales = false
+    let encre: Int; var fond = -1, trait = -1, feutre = -1, espace = 0, traits = [0, 0, 0, 0], marges = [0, 0, 0, 0]
+    static let tous: [ModeleTitre] = [
+        .init(id: "Bandeau", police: "Avenir Next", taille: 22, gras: true, encre: 0xFFFFFF, fond: 0x3478C6, marges: [200, 200, 350, 350]),
+        .init(id: "Pastel", police: "Avenir Next", taille: 22, gras: true, encre: 0x1F4E8C, fond: 0xE8F1FB, trait: 0x3478C6, traits: [0, 0, 140, 0], marges: [180, 180, 350, 300]),
+        .init(id: "Corail", police: "Helvetica Neue", taille: 24, gras: true, encre: 0x1D1D1F, trait: 0xF0705A, traits: [0, 0, 140, 0], marges: [60, 60, 350, 0]),
+        .init(id: "Filet", police: "Avenir Next", taille: 24, gras: true, encre: 0x1D1D1F, trait: 0x3478C6, traits: [0, 53, 0, 0], marges: [0, 140, 0, 0]),
+        .init(id: "Fluo", police: "Avenir Next", taille: 24, gras: true, encre: 0x1D1D1F, feutre: 0xFDE668),
+        .init(id: "Vague rose", police: "Avenir Next", taille: 24, gras: true, encre: 0x1D1D1F, feutre: 0xFD9ECD),
+        .init(id: "Magazine", police: "Didot", taille: 32, centre: true, encre: 0x1D1D1F, trait: 0x1D1D1F, traits: [18, 18, 0, 0], marges: [200, 200, 0, 0]),
+        .init(id: "Chapitre", police: "Avenir Next", taille: 17, centre: true, capitales: true, encre: 0x6E6E73, espace: 140),
+        .init(id: "Élégant", police: "Baskerville", taille: 28, italique: true, encre: 0x7A4B2A, trait: 0xD8BFA5, traits: [0, 18, 0, 0], marges: [0, 160, 0, 0]),
+        .init(id: "Manuscrit", police: "Snell Roundhand", taille: 34, gras: true, encre: 0x6B4FA0),
+        .init(id: "Sauge", police: "Georgia", taille: 24, gras: true, centre: true, encre: 0x2F5D43, fond: 0xE6F1E8, marges: [220, 220, 300, 300]),
+        .init(id: "Poudré", police: "Georgia", taille: 24, italique: true, encre: 0xB23A6B, fond: 0xFCEBF1, marges: [200, 200, 350, 300]),
+        .init(id: "Ardoise", police: "Helvetica Neue", taille: 22, gras: true, encre: 0xFFFFFF, fond: 0x2C2C2E, marges: [200, 200, 350, 350]),
+        .init(id: "Cadre", police: "Avenir Next", taille: 22, gras: true, centre: true, encre: 0x3478C6, trait: 0x3478C6, traits: [35, 35, 35, 35], marges: [180, 180, 300, 300])]
+    func regle(_ petit: Bool) -> [String: Any] {
+        ["nom": (petit ? "Sous-titre " : "Titre ") + id.lowercased(), "petit": petit, "police": police, "taille": (taille * (petit ? 0.7 : 1)).rounded(), "gras": gras, "italique": italique, "centre": centre, "capitales": capitales, "encre": encre, "fond": fond, "trait": max(0, trait), "feutre": feutre,
+         "espace": espace, "traits": traits.map { petit ? $0 * 7 / 10 : $0 }, "marges": marges.map { petit ? $0 * 7 / 10 : $0 }]
+    }
+}
+private struct BoutonTitres: View {
+    @ObservedObject var vie: Vie
+    @State private var ouvert = false
+    var body: some View {
+        Button { ouvert.toggle() } label: { HStack(spacing: 4) { Text("Titres").font(.system(size: pt(12))); Chevron() } }
+            .buttonStyle(Touche(serre: false)).help("Modèles de titre").accessibilityLabel("Modèles de titre")
+            .bulle($ouvert) { ModelesTitres(vie: vie) { ouvert = false } }
+    }
+}
+private struct ModelesTitres: View {
+    let vie: Vie
+    let fini: () -> Void
+    @State private var petit = false
+    var body: some View {
+        VStack(alignment: .leading, spacing: 12) {
+            Text("Modèles de titre").font(.system(size: pt(15), weight: .semibold))
+            Picker("Niveau", selection: $petit) { Text("Titre").tag(false); Text("Sous-titre").tag(true) }.pickerStyle(.segmented).labelsHidden()
+            ScrollView {
+                LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                    ForEach(ModeleTitre.tous) { m in
+                        Button { vie.doc?.poseTitre(m.regle(petit)); fini(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { vie.relitStyles() } } label: { carte(m) }.buttonStyle(Souple()).accessibilityLabel("Modèle " + m.id)
+                    }
+                }
+                .padding(2)
+            }
+            .scrollIndicators(.never).frame(height: doigt(330))
+            Text("Touchez un modèle : il s'applique à la ligne où se trouve le curseur.").font(.system(size: pt(11))).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+        }
+        .padding(16).frame(width: pt(340))
+    }
+    private func carte(_ m: ModeleTitre) -> some View {
+        let t = min(m.taille * 0.72, 21) * (petit ? 0.82 : 1), k = { (c: Int) in couleurDe(max(0, c)) }
+        return Text(m.capitales ? m.id.uppercased() : m.id).font(.custom(m.police, size: t)).fontWeight(m.gras ? .bold : .regular).italic(m.italique).tracking(m.capitales ? 2.5 : 0).foregroundStyle(couleurDe(m.encre)).lineLimit(1).minimumScaleFactor(0.7)
+            .padding(.horizontal, m.feutre >= 0 ? 3 : 0)
+            .background(alignment: .bottom) { if m.feutre >= 0 { Capsule().fill(k(m.feutre)).frame(height: m.id == "Fluo" ? t * 0.55 : 4).offset(y: m.id == "Fluo" ? 0 : 3) } }
+            .padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: m.centre ? .center : .leading)
+            .background { if m.fond >= 0 { k(m.fond) } }
+            .overlay(alignment: .leading) { if m.traits[2] > 0 { k(m.trait).frame(width: m.traits[0] > 0 ? 1 : 3.5) } }
+            .overlay(alignment: .trailing) { if m.traits[3] > 0 { k(m.trait).frame(width: 1) } }
+            .overlay(alignment: .top) { if m.traits[0] > 0 { k(m.trait).frame(height: 1) } }
+            .overlay(alignment: .bottom) { if m.traits[1] > 0 { k(m.trait).frame(height: m.traits[1] > 40 ? 2 : 1) } }
+            .padding(.horizontal, 10).frame(height: 66).frame(maxWidth: .infinity).background(.white, in: .rect(cornerRadius: 12, style: .continuous))
+            .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.primary.opacity(0.1))).contentShape(.rect)
+    }
+}
 private struct BoutonStyles: View { // toujours visible, même dans une fenêtre étroite
     @ObservedObject var vie: Vie
     @State private var ouvert = false

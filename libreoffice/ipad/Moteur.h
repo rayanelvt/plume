@@ -29,6 +29,8 @@ NS_ASSUME_NONNULL_BEGIN
 NS_SWIFT_NAME(Feuille) @interface Fenetre : NSObject <Doc>
 /// Une seule fois, hors du fil principal. nil si tout va bien.
 + (nullable NSString *)demarre;
+/// Les formes de surligneur vraiment dessinées dans la page, une par bit.
+@property (class, readonly) int formesVues;
 /// Hors du fil principal. « cible » : où l'enregistrer s'il est nouveau.
 + (nullable Fenetre *)ouvre:(NSString *)url cible:(nullable NSURL *)c format:(nullable NSString *)f rate:(NSString *_Nullable *_Nullable)e NS_SWIFT_NAME(ouvre(_:cible:format:rate:));
 /// Demandé pendant l'ouverture d'un fichier protégé : rend le mot de passe, ou nil.
@@ -45,6 +47,8 @@ NS_SWIFT_NAME(Feuille) @interface Fenetre : NSObject <Doc>
 - (void)tuileDe:(int)px pour:(int)tw NS_SWIFT_NAME(tuile(de:pour:));
 /// Ce que l'écran montre du document.
 - (void)montre:(CGRect)r;
+/// La page noire : les couleurs s'inversent à l'écran seulement, un rouge reste rouge.
+@property BOOL nuit;
 - (nullable UIImage *)image:(CGRect)r pixels:(CGSize)p NS_SWIFT_NAME(image(_:pixels:));
 - (nullable UIImage *)vignette:(int)partie large:(int)px NS_SWIFT_NAME(vignette(_:large:));
 /// genre : 0 appui, 1 relâche, 2 glisse ; bouton : 1 gauche, 4 droit.

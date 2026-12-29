@@ -11,7 +11,7 @@ static void NSBeep(void) { dispatch_async(dispatch_get_main_queue(), ^{ [[UINoti
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 
 extern "C" LibreOfficeKit *libreofficekit_hook_2(const char *, const char *);
-extern "C" void plumeAllure(); extern "C" int plumeCadre();
+extern "C" void plumeAllure(); extern "C" int plumeCadre(); extern "C" int plumeFormesVues();
 struct ImplSVEvent;
 class Application { public: static ImplSVEvent *PostUserEvent(const Link<void *, void> &, void * = nullptr, bool = false); };
 
@@ -84,6 +84,7 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
 @implementation Fenetre
 + (NSString *(^)(void))motDePasse { return motDePasse; }
 + (void)setMotDePasse:(NSString *(^)(void))f { motDePasse = [f copy]; }
++ (int)formesVues { return plumeFormesVues(); }
 + (NSString *)demarre {
     if (lok) return nil;
     NSString *p = [NSSearchPathForDirectoriesInDomains(NSLibraryDirectory, NSUserDomainMask, YES).firstObject stringByAppendingPathComponent:@"Plume"];
@@ -141,6 +142,10 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
     if (!o || !doc) { free(o); return nil; }
     // Par « partie » : le moteur ne signale ensuite les changements que dans ce qu'il a dessiné ainsi.
     doc->pClass->paintPartTile(doc, o, self.partie, doc->pClass->getEditMode(doc), l, h, r.origin.x, r.origin.y, r.size.width, r.size.height);
+    if (self.nuit) for (unsigned char *q = o, *fin = o + size_t(l) * h * 4; q < fin; q += 4) { // la clarté se retourne, la teinte reste
+        int a = q[3], d = a - std::max(q[0], std::max(q[1], q[2])) - std::min(q[0], std::min(q[1], q[2]));
+        for (int i = 0; i < 3; i++) q[i] = (unsigned char)std::clamp(q[i] + d, 0, a);
+    }
     return imageDe(o, l, h, NO);
 }
 - (void)montre:(CGRect)r { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->setClientVisibleArea(d, r.origin.x, r.origin.y, r.size.width, r.size.height); }]; }
@@ -247,7 +252,11 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
 }
 + (int)feutre { NSNumber *n = [NSUserDefaults.standardUserDefaults objectForKey:@"plume.feutre"]; return n ? n.intValue : 0xFDE661; }
 + (void)setFeutre:(int)k { [NSUserDefaults.standardUserDefaults setInteger:k forKey:@"plume.feutre"]; }
-+ (BOOL)surligne:(int)k { Fenetre *x = devant; BOOL r = [x peint:k]; [x bientot]; return r; }
++ (BOOL)surligne:(int)k { Fenetre *x = devant; BOOL r = [x peint:k];
+    if (!r && x) try { // rien de choisi : ce qu'on va taper sera surligné
+        auto c = x.curseur; if (c.is() && [x.module hasSuffix:@"TextDocument"]) { c->setPropertyValue(OUString("CharBackColor"), uno::Any(sal_Int32(k))); }
+    } catch (const uno::Exception &) {}
+    [x bientot]; return r; }
 + (BOOL)enMain { return enMain; }
 + (void)setEnMain:(BOOL)oui { enMain = oui; [devant bientot]; }
 + (void)commande:(NSString *)uno { [hote commande:uno]; }

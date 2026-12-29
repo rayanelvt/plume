@@ -11,6 +11,7 @@ static __weak id<Hote> hote; static int feutre = 0xFDE661; static BOOL enMain;
 @implementation Fenetre
 + (NSString *(^)(void))motDePasse { return nil; }
 + (void)setMotDePasse:(NSString *(^)(void))f {}
++ (int)formesVues { return 31; }
 + (NSString *)demarre { return nil; }
 + (Fenetre *)ouvre:(NSString *)u cible:(NSURL *)c format:(NSString *)f rate:(NSString **)e {
     Fenetre *x = [Fenetre new]; x.zoom = 100; NSString *t = [u stringByAppendingString:f ?: @""];
@@ -59,6 +60,7 @@ static __weak id<Hote> hote; static int feutre = 0xFDE661; static BOOL enMain;
 - (void)pose:(NSDictionary *)a sur:(NSString *)q {}
 - (void)ouvreVolet:(BOOL)o { [self.ecran volet:o]; }
 - (void)majStyle:(NSString *)i {}
+- (void)poseTitre:(NSDictionary *)t {}
 - (NSString *)creeStyle:(NSString *)n { return nil; }
 - (NSDictionary *)litStyle:(NSString *)i { return @{}; }
 - (void)regleStyle:(NSString *)i avec:(NSDictionary *)a {}

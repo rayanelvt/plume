@@ -27,6 +27,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)regleStyle:(NSString *)i avec:(NSDictionary<NSString *, id> *)a NS_SWIFT_NAME(regleStyle(_:avec:));
 - (void)renommeStyle:(NSString *)i en:(NSString *)n NS_SWIFT_NAME(renommeStyle(_:en:));
 - (void)supprimeStyle:(NSString *)i NS_SWIFT_NAME(supprimeStyle(_:));
+/// Un modèle de titre : un vrai style, créé à la première utilisation, puis posé sur le paragraphe.
+- (void)poseTitre:(NSDictionary<NSString *, id> *)t NS_SWIFT_NAME(poseTitre(_:));
 - (void)choisisStyle:(NSString *)i NS_SWIFT_NAME(choisisStyle(_:));
 /// Combien de fois ce texte apparaît ; -1 si on ne peut pas compter.
 - (int)compte:(NSString *)t casse:(BOOL)c mot:(BOOL)m NS_SWIFT_NAME(compte(_:casse:mot:));

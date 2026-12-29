@@ -50,6 +50,14 @@ final class Doigt: XCTestCase {
     /// Amène un outil dans la partie visible de la barre.
     func approche(_ b: XCUIElement) {
         let l = app.frame.width
+        if b.exists, b.label.hasPrefix("Style ") { // les styles glissent dans leur propre zone, à gauche
+            let fin = bouton("Modèles de titre").frame.minX, y = bouton("Modèles de titre").frame.midY
+            for _ in 0..<14 where b.exists && (b.frame.minX < 6 || b.frame.maxX > fin - 6) {
+                let d = b.frame.minX >= 6, o = app.coordinate(withNormalizedOffset: .zero)
+                o.withOffset(CGVector(dx: d ? fin - 40 : 40, dy: y)).press(forDuration: 0.02, thenDragTo: o.withOffset(CGVector(dx: d ? fin - 170 : 170, dy: y))); dors(0.5)
+            }
+            return
+        }
         for _ in 0..<8 where b.exists && (b.frame.midX > l - 150 || b.frame.midX < 20) {
             let y = b.frame.midY, d = b.frame.midX > 20
             let a = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: d ? l * 0.7 : l * 0.3, dy: y)), z = app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: d ? l * 0.25 : l * 0.75, dy: y))
@@ -122,8 +130,8 @@ final class Doigt: XCTestCase {
             juge(r == [n], "toucher « \(n) » à \(Int(x)) sur \(Int(f.width))"); if r != [n] { dit("   a changé : \(r)") }
         } }
         for (n, c) in [("Centrer", "CenterPara"), ("Aligner à droite", "EndPara"), ("Justifier", "JustifyPara"), ("Aligner à gauche", "StartPara")] { let f = bouton(n).frame; for x in [f.width - 3, f.width / 2] { pique(f, x); juge(coche(c), "toucher « \(n) » à \(Int(x))") } }
-        for n in ["Style Titre 1", "Style Titre 2", "Style Titre 3", "Style Normal"] { let f = bouton(n).frame; for x in [4, f.width - 4] { pique(f, x); let l = demande("lis StyleApply"); if n == "Style Normal" { juge(bouton(n).isSelected, "toucher « \(n) » à \(Int(x))"); continue }; juge(l.contains("\"valeur\": " + n.dropFirst(6) + ","  ) || l.contains("\"valeur\": " + n.dropFirst(6) + "]"), "toucher « \(n) » à \(Int(x))") } }
-        let f = bouton("Style Titre 1").frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 1); juge(attends(5), "l'appui long sur un style"); photo("appui long"); ferme()
+        for n in ["Style Titre 1", "Style Titre 2", "Style Titre 3", "Style Normal"] { for bout in [false, true] { approche(bouton(n)); let f = bouton(n).frame, x = bout ? f.width - 4 : 4; pique(f, x); let l = demande("lis StyleApply"); if n == "Style Normal" { juge(bouton(n).isSelected, "toucher « \(n) » à \(Int(x))"); continue }; juge(l.contains("\"valeur\": " + n.dropFirst(6) + ","  ) || l.contains("\"valeur\": " + n.dropFirst(6) + "]"), "toucher « \(n) » à \(Int(x))") } }
+        approche(bouton("Style Titre 1")); let f = bouton("Style Titre 1").frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 1); juge(attends(5), "l'appui long sur un style"); photo("appui long"); ferme()
     }
     /// Écrire dans une diapo, des trois façons : deux touchers, un toucher puis taper, un toucher sur un cadre déjà choisi.
     func essaieDiapo() {
@@ -141,7 +149,7 @@ final class Doigt: XCTestCase {
         let texte = "Cours d'histoire : l'été à Noël, où ça ?"
         if lance("private:factory/swriter", "Surligneur") {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap(); dors(1.5); photo("clavier")
-            touche(bouton("Style Titre 1")); dors(1); app.typeText(texte + "\nLa Révolution française commence en 1789.\n"); dors(1.5)
+            approche(bouton("Style Titre 1")); touche(bouton("Style Titre 1")); dors(1); app.typeText(texte + "\nLa Révolution française commence en 1789.\n"); dors(1.5)
             touche(bouton("Gras")); app.typeText("Important"); touche(bouton("Gras")); app.typeText(" : à retenir"); dors(1.5); photo("cours tape")
             demande("cmd SelectAll"); let r = demande("choix").replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "\u{a0}", with: " ").replacingOccurrences(of: "\u{202f}", with: " ")
             juge(r.contains(texte), "la première ligne tapée est exacte"); juge(r.contains("française commence en 1789."), "la deuxième ligne tapée est exacte"); juge(r.contains("Important : à retenir"), "le gras au milieu d'une phrase"); if !r.contains(texte) { dit("   lu : " + r.suffix(400)) }
@@ -198,7 +206,7 @@ final class Doigt: XCTestCase {
     /// Orthographe, synonymes, légende, renvoi, notes : écrits, puis relus dans le document.
     func testOrthographe() {
         guard lance("private:factory/swriter", "Surligneur") else { return }
-        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap(); dors(1.5); touche(bouton("Style Titre 1")); dors(1)
+        app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap(); dors(1.5); approche(bouton("Style Titre 1")); touche(bouton("Style Titre 1")); dors(1)
         app.typeText("Les plantes\nLa maizon est belle et le jardinn pousse.\n"); dors(3); photo("fautes soulignees")
         func tout() -> String { demande("cmd SelectAll"); let t = demande("choix"); demande("touche 9221"); return t }
         demande("cmd SpellingAndGrammarDialog"); let m = bouton("maison"); if m.waitForExistence(timeout: 12) { photo("ecran orthographe"); touche(m); dors(2.5) } else { juge(false, "l'orthographe ne propose pas « maison »"); photo("sans orthographe"); ferme() }
@@ -336,6 +344,35 @@ final class Doigt: XCTestCase {
         demande("range"); a = e(); ici(0.8).tap(); dors(3); visible("toucher sous le clavier"); photo("sous le clavier")
         descend(4); app.typeText("a"); dors(2); visible("écrire après avoir défilé"); photo("retour")
     }
+    func releve() -> [String: Int] { var r: [String: Int] = [:]; for m in demande("releve").components(separatedBy: "ESSAI releve ").last?.split(separator: " ") ?? [] { let k = m.split(separator: "="); if k.count == 2 { r[String(k[0])] = Int(k[1]) } }; return r }
+    func point(_ x: Int, _ y: Int) -> XCUICoordinate { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)) }
+    /// Les formes au doigt : poser, déplacer, agrandir, tourner, supprimer, dessiner.
+    func testFormes() {
+        guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
+        func pose(_ n: String) { onglet("Insertion"); if ouvre("Forme", "Insertion") { let b = bouton(n); juge(b.waitForExistence(timeout: 5), "la forme « \(n) » est dans la liste"); touche(b); dors(2.5) } }
+        if ouvre("Forme", "Insertion") { photo("liste des formes"); let l = app.popovers.firstMatch.buttons.allElementsBoundByIndex.prefix(24).map(\.label); dit("   formes : \(l)"); ferme() }
+        pose("Rectangle"); var a = releve(); juge(a["objet"] == 1, "la forme posée est choisie"); juge((a["prises"] ?? 0) >= 8, "ses poignées sont là (\(a["prises"] ?? 0))"); photo("forme posee")
+        point(a["ox"] ?? 0, a["oy"] ?? 0).press(forDuration: 0.05, thenDragTo: point((a["ox"] ?? 0) + 130, (a["oy"] ?? 0) - 60)); dors(2.5); var b = releve()
+        juge(abs((b["ox"] ?? 0) - (a["ox"] ?? 0) - 130) < 14 && abs((b["oy"] ?? 0) - (a["oy"] ?? 0) + 60) < 14, "la forme suit le doigt (\((b["ox"] ?? 0) - (a["ox"] ?? 0)), \((b["oy"] ?? 0) - (a["oy"] ?? 0)))"); juge(b["y"] == a["y"], "la page ne bouge pas pendant ce temps"); photo("forme deplacee"); dit("   \(a) \(b)")
+        a = b; let e = 130.0 / 100 / 15; let dx = Int(Double(a["ol"] ?? 0) * e / 2), dy = Int(Double(a["oh"] ?? 0) * e / 2)
+        point((a["ox"] ?? 0) + dx, (a["oy"] ?? 0) + dy).press(forDuration: 0.05, thenDragTo: point((a["ox"] ?? 0) + dx + 90, (a["oy"] ?? 0) + dy + 70)); dors(2.5); b = releve()
+        juge((b["ol"] ?? 0) > (a["ol"] ?? 0) + 500 && (b["oh"] ?? 0) > (a["oh"] ?? 0) + 400, "tirer un coin agrandit (\(a["ol"] ?? 0)×\(a["oh"] ?? 0) → \(b["ol"] ?? 0)×\(b["oh"] ?? 0))"); photo("forme agrandie")
+        a = b; let t = app.descendants(matching: .any).matching(NSPredicate(format: "label == %@", "Tourner la forme")).firstMatch; juge(t.waitForExistence(timeout: 3), "le bouton Tourner est là"); if t.exists { touche(t); dors(2.5); b = releve(); juge(abs((b["ol"] ?? 0) - (a["oh"] ?? 0)) < 120, "un quart de tour (\(b["ol"] ?? 0)×\(b["oh"] ?? 0))"); photo("forme tournee") }
+        let j = bouton("Supprimer la forme"); juge(j.exists, "le bouton Supprimer est là"); touche(j); dors(2); juge(releve()["objet"] == 0, "la forme est supprimée"); photo("forme supprimee")
+        pose("Trait"); a = releve(); juge(a["objet"] == 1, "le trait posé est choisi"); juge(a["prises"] == 2, "un trait a deux poignées (\(a["prises"] ?? 0))"); photo("trait"); if bouton("Supprimer la forme").exists { touche(bouton("Supprimer la forme")); dors(1.5) }
+        pose("À main levée"); photo("dessin pret"); a = releve(); app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.62))); dors(2.5); juge(releve()["y"] == a["y"], "dessiner ne fait pas défiler la page"); photo("dessin")
+        touche(bouton("Terminer le dessin")); dors(1.5); juge(!bouton("Terminer le dessin").exists, "le dessin se termine"); demande("tape \((a["ox"] ?? 0)) 0"); app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.56)).tap(); dors(2); juge(releve()["objet"] == 1, "le dessin est dans le document, on peut le choisir"); photo("dessin choisi")
+    }
+    /// Surligneurs, modèles de titre, page noire.
+    func testTitres() {
+        guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
+        demande("tape 2308 2308 2"); if ouvre("Surligneur", "Accueil") {
+            for (i, f) in ["Rond", "Droit", "Bas du texte", "Souligné", "Vague"].enumerated() { let b = bouton(f); juge(b.waitForExistence(timeout: 4), "« \(f) » est là"); touche(b); dors(2); juge((releve()["formes"] ?? 0) >> i & 1 == 1, "« \(f) » est vraiment dessiné dans la page"); photo("surligneur " + f) }
+            ferme() }
+        demande("tape 3000 3400 1")
+        for m in ["Bandeau", "Fluo", "Magazine", "Vague rose", "Cadre"] { if ouvre("Modèles de titre", "Accueil") { if m == "Bandeau" { photo("modeles") }; let b = bouton("Modèle " + m); for _ in 0..<4 where !b.isHittable { app.popovers.firstMatch.swipeUp(); dors(0.6) }; touche(b); dors(2.5); ferme(); let r = demande("lis StyleApply"); juge(r.contains("Titre " + m.lowercased()), "le modèle « \(m) » s'applique"); photo("titre " + m) } }
+        let n = bouton("Page noire"); juge(n.exists, "la page noire est proposée"); touche(n); dors(3); juge(releve()["nuit"] == 1, "la page devient noire"); photo("page noire"); touche(bouton("Page blanche")); dors(3); juge(releve()["nuit"] == 0, "elle redevient blanche"); photo("page blanche")
+    }
     func longDocument() -> String {
         let long = docs + "/Long.fodt"; var t = (try? String(contentsOfFile: docs + "/Jardin.fodt", encoding: .utf8)) ?? ""
         t = t.replacingOccurrences(of: "</office:text>", with: (1...150).map { "<text:p>Ligne \($0) : chacun peut cultiver une parcelle, échanger des graines et apprendre des autres.</text:p>" }.joined() + "</office:text>"); try? t.write(toFile: long, atomically: true, encoding: .utf8)
@@ -367,4 +404,3 @@ final class Doigt: XCTestCase {
         }
     }
 }
-

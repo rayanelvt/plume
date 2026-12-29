@@ -12,6 +12,12 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
     static let seule = Seance()
     @Published var feuille: Feuille?
     @Published var ruban: PlumeRuban?
+    /// La page noire. L'app s'assombrit avec elle, puis retrouve son thème.
+    @Published var nuit = UserDefaults.standard.bool(forKey: "plume.pageNoire") { didSet {
+        let u = UserDefaults.standard, a = Ambiance.seule; u.set(nuit, forKey: "plume.pageNoire"); page.nuit = nuit
+        if nuit, !a.theme.sombre { u.set(a.id, forKey: "plume.themeDuJour"); if let t = a.tous.first(where: { $0.id == "encre" }) { a.choisis(t) } }
+        else if !nuit, let i = u.string(forKey: "plume.themeDuJour") { u.removeObject(forKey: "plume.themeDuJour"); if a.id == "encre", let t = a.tous.first(where: { $0.id == i }) { a.choisis(t) } }
+    } }
     @Published var titre = ""
     @Published var charge = false
     @Published var volet = false
@@ -103,7 +109,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
     }
     private func installe(_ f: Feuille) {
         f.ecran = self; feuille = f; ruban = PlumeRuban(doc: f); rates = 0; volet = false; boites = []; vues = [:]; vignettes = [:]
-        page.feuille = f; page.calc = calc; page.vide(); parties = Int(f.parties); partie = Int(f.partie)
+        f.nuit = nuit; page.nuit = nuit; page.feuille = f; page.calc = calc; page.vide(); parties = Int(f.parties); partie = Int(f.partie)
         page.mesure(); page.ajuste(); ruban?.actualise(); relitVignettes()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { ListePolices.prepare() }
     }
@@ -175,6 +181,10 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         case "AddDirect": ouvre("private:factory/swriter", modele: false)
         case "NewDoc": ferme()
         case "SearchDialog", "vnd.sun.star.findbar:FocusToFindbar": cherche()
+        case "Freeline_Unfilled", "Bezier_Unfilled": page.dessinez(ferme: false)
+        case "Polygon_Unfilled": page.dessinez(ferme: true)
+        case "Line", "LineArrowEnd", "LineArrows", "Connector", "ConnectorCurve":
+            feuille?.envoie(c); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in feuille?.regle("Dernière forme", avec: [:]) }
         case "FullScreen": page.ajuste() // l'app occupe déjà tout l'écran
         case "PlumeAdapte", "ZoomPage", "ZoomPageWidth", "ZoomOptimal": page.ajuste(); relit()
         // Nos réglages d'abord ; « ! » demande la fenêtre complète du moteur.

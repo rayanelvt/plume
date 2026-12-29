@@ -66,6 +66,9 @@ P
   echo "a54a5d8e9380a41fbb762ce367bcbf7704792dfca0d93f1bbca86c5a57902e0e  $W/hb/hb.tar.xz" | shasum -a 256 -c - && tar xJf "$W/hb/hb.tar.xz" -C "$W/hb" --strip-components 1
   B=$(brew --prefix boost); [ -d "$B/include/boost" ] || HOMEBREW_NO_AUTO_UPDATE=1 brew install -q boost > /dev/null
   xcrun --sdk $sdk clang++ -c -std=c++20 -target $triple -isysroot "$S" -O2 -DNDEBUG -DLIBO_INTERNAL_ONLY "${c[@]}" -I"$B/include" -o "$W/o/Allure.o" ipad/Allure.cxx || rate=1
+  # Les formes du surligneur : deux pièces du moteur, dont une fonction change de nom.
+  python3 ipad/pieces.py "$L" "$W/o" || rate=1
+  xcrun --sdk $sdk clang++ -c -std=c++20 -target $triple -isysroot "$S" -O2 -DNDEBUG -DLIBO_INTERNAL_ONLY "${c[@]}" -I"$B/include" -o "$W/o/Surligneur.o" ipad/Surligneur.cxx || rate=1
   python3 - "$W/vcl/vcl" <<'P'
 import sys
 def change(f,a,b):

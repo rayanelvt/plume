@@ -1,4 +1,14 @@
 // Les réglages que l'iPad montre avec ses propres écrans, à la place des grandes boîtes du moteur.
+#include <climits>
+#include <com/sun/star/drawing/LineCap.hpp>
+#include <com/sun/star/drawing/LineJoint.hpp>
+#include <com/sun/star/drawing/LineStyle.hpp>
+#include <com/sun/star/drawing/FillStyle.hpp>
+#include <com/sun/star/drawing/XDrawPageSupplier.hpp>
+#include <com/sun/star/text/RelOrientation.hpp>
+#include <com/sun/star/text/TextContentAnchorType.hpp>
+#include <com/sun/star/text/WrapTextMode.hpp>
+#include <com/sun/star/view/XSelectionSupplier.hpp>
 #include <com/sun/star/document/XDocumentProperties.hpp>
 #include <com/sun/star/document/XDocumentPropertiesSupplier.hpp>
 #include <com/sun/star/container/XIndexReplace.hpp>
@@ -177,6 +187,25 @@ static std::vector<uno::Reference<beans::XPropertySet>> notes(const uno::Referen
                 if (NSString *t = a[@"texte"]) l[i]->setPropertyValue(OUString("Content"), uno::Any(versUno(t)));
                 else if ([a[@"va"] boolValue]) { uno::Reference<text::XTextContent> t(l[i], uno::UNO_QUERY); uno::Reference<text::XTextViewCursor> v(c, uno::UNO_QUERY); if (t.is() && v.is()) v->gotoRange(t->getAnchor()->getStart(), false); }
                 else { uno::Reference<lang::XComponent> t(l[i], uno::UNO_QUERY); if (t.is()) t->dispose(); }
+            } else if ([quoi isEqual:@"Dernière forme"]) { // un trait vient d'être posé : il est choisi, prêt à être tiré
+                uno::Reference<drawing::XDrawPageSupplier> s(m, uno::UNO_QUERY); auto g = s.is() ? s->getDrawPage() : uno::Reference<drawing::XDrawPage>(); if (!g.is() || !g->getCount()) return;
+                uno::Reference<view::XSelectionSupplier> v(cadre->getController(), uno::UNO_QUERY); if (v.is()) v->select(g->getByIndex(g->getCount() - 1));
+            } else if ([quoi isEqual:@"Dessin"]) { // tracé au doigt : points en centièmes de millimètre, depuis le coin de la page
+                NSArray<NSNumber *> *z = a[@"points"]; sal_Int32 n = sal_Int32(z.count / 2); if (n < 2) return; bool ferme = [a[@"ferme"] boolValue];
+                uno::Reference<text::XTextViewCursor> v(c, uno::UNO_QUERY); uno::Reference<text::XTextRange> ici; try { if (v.is() && v->getText().is()) ici = v->getStart(); } catch (const uno::Exception &) {}
+                if (!ici.is()) for (auto &p : self.objets) { uno::Reference<text::XTextContent> t(p, uno::UNO_QUERY); if (t.is()) { ici = t->getAnchor(); break; } }
+                uno::Reference<text::XPageCursor> pc(c, uno::UNO_QUERY); short page = [a[@"page"] shortValue]; if (pc.is() && pc->getPage() != page) { pc->jumpToPage(page); try { ici = v->getStart(); } catch (const uno::Exception &) {} }
+                if (!ici.is()) return;
+                uno::Sequence<awt::Point> l(n); auto *q = l.getArray(); sal_Int32 gx = INT_MAX, gy = INT_MAX;
+                for (sal_Int32 i = 0; i < n; i++) { q[i] = awt::Point([z[size_t(2 * i)] intValue], [z[size_t(2 * i + 1)] intValue]); gx = std::min(gx, q[i].X); gy = std::min(gy, q[i].Y); }
+                uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY); auto o = u->createInstance(ferme ? OUString("com.sun.star.drawing.PolyPolygonShape") : OUString("com.sun.star.drawing.PolyLineShape"));
+                uno::Reference<beans::XPropertySet> p(o, uno::UNO_QUERY); uno::Reference<text::XTextContent> t(o, uno::UNO_QUERY); if (!p.is() || !t.is()) return;
+                met(p, "AnchorType", uno::Any(text::TextContentAnchorType_AT_CHARACTER)); ici->getText()->insertTextContent(ici, t, false);
+                uno::Sequence<uno::Sequence<awt::Point>> tout(&l, 1); met(p, "PolyPolygon", uno::Any(tout));
+                met(p, "HoriOrientRelation", uno::Any(sal_Int16(text::RelOrientation::PAGE_FRAME))); met(p, "VertOrientRelation", uno::Any(sal_Int16(text::RelOrientation::PAGE_FRAME)));
+                met(p, "HoriOrient", uno::Any(sal_Int16(0))); met(p, "VertOrient", uno::Any(sal_Int16(0))); met(p, "HoriOrientPosition", uno::Any(gx)); met(p, "VertOrientPosition", uno::Any(gy));
+                met(p, "Surround", uno::Any(text::WrapTextMode_THROUGH)); met(p, "LineStyle", uno::Any(drawing::LineStyle_SOLID)); met(p, "LineColor", uno::Any(sal_Int32(0x3478C6))); met(p, "LineWidth", uno::Any(sal_Int32(80)));
+                met(p, "LineCap", uno::Any(drawing::LineCap_ROUND)); met(p, "LineJoint", uno::Any(drawing::LineJoint_ROUND)); if (ferme) { met(p, "FillStyle", uno::Any(drawing::FillStyle_SOLID)); met(p, "FillColor", uno::Any(sal_Int32(0xDCEBFA))); }
             } else if ([quoi isEqual:@"Description"]) {
                 auto o = m->getCurrentSelection(); uno::Reference<beans::XPropertySet> p(o, uno::UNO_QUERY); uno::Reference<container::XIndexAccess> l(o, uno::UNO_QUERY);
                 if (l.is() && l->getCount()) l->getByIndex(0) >>= p; // une forme arrive dans une liste, une image seule

@@ -57,6 +57,7 @@ private struct Bureau: View {
                             Rond("arrow.uturn.forward", "Rétablir") { s.feuille?.lance("Redo", avec: [:]) }.disabled(!s.retablir)
                             if s.diapos { Rond("play", "Lancer le diaporama") { _ = s.prend("PresentationCurrentSlide", avec: [:]) } }
                             Rond("magnifyingglass", "Rechercher") { s.recherche.toggle() }.fenetre($s.recherche) { p.recherche }
+                            Rond(s.nuit ? "circle.lefthalf.filled.inverse" : "circle.lefthalf.filled", s.nuit ? "Page blanche" : "Page noire") { s.nuit.toggle() }
                             Apparence(s: s)
                             Rond("square.and.arrow.up", "Partager") { Partage.formats(s) }
                             Rond("sidebar.right", "Panneau de réglages") { r.bascule() }
@@ -64,7 +65,6 @@ private struct Bureau: View {
                         .padding(.horizontal, 10).frame(height: 50)
                         if large <= 1050 { onglets(p.onglets).frame(height: 44) } // en vertical, les onglets ont leur propre rangée
                         p.ruban.frame(height: doigt(40))
-                        p.styles
                     }
                     .background { ZStack { t.fond; if t.id != "clair" { LinearGradient(colors: [t.a, t.b, t.c].map { $0.opacity(0.35) }, startPoint: .leading, endPoint: .trailing); LinearGradient(colors: [t.fond.opacity(0), t.fond], startPoint: .top, endPoint: .bottom) } }.ignoresSafeArea(edges: .top) }
                     if s.calc { Formule(s: s, t: t) }
