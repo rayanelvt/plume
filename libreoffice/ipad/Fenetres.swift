@@ -92,7 +92,7 @@ private struct Accroche: UIViewRepresentable {
 extension View {
     /// Une petite fenêtre faite de nos vues.
     func fenetre<C: View>(_ la: Binding<Bool>, @ViewBuilder _ c: @escaping () -> C) -> some View {
-        sauf(11) { $0.background(Accroche(la: la, fabrique: { let b = Bulle(rootView: AnyView(c())); b.sizingOptions = .preferredContentSize; return b }, rafraichit: { ($0 as? Bulle)?.rootView = AnyView(c()) })) }
+        background(Accroche(la: la, fabrique: { let b = Bulle(rootView: AnyView(c())); b.sizingOptions = .preferredContentSize; return b }, rafraichit: { ($0 as? Bulle)?.rootView = AnyView(c()) }))
     }
     func roue(_ la: Binding<Bool>, _ titre: String, _ depart: Int?, _ sans: String, _ f: @escaping (Int) -> Void) -> some View { background(Accroche(la: la, fabrique: { RoueCouleur.nouvelle(titre, depart, sans, f) })) }
     func listePolices(_ la: Binding<Bool>, _ actuelle: String, _ f: @escaping (String) -> Void) -> some View { background(Accroche(la: la, fabrique: { ListePolices.nouvelle(actuelle, f) })) }

@@ -1,5 +1,4 @@
 #if ESSAI
-import SwiftUI
 import UIKit
 /// Les gestes de la vérification automatique, lus dans PLUME_ESSAI : « ouvre … ; écris … ; photo nom ». L'app donnée n'a pas ce fichier.
 @MainActor enum Essai {
@@ -50,7 +49,6 @@ import UIKit
             case "attends": await dors(n[0])
             case "photo": await dors(0.5); FileManager.default.createFile(atPath: Seance.dossier.appending(path: "." + a + ".photo").path, contents: nil); for _ in 0..<400 { await dors(0.25); if !FileManager.default.fileExists(atPath: Seance.dossier.appending(path: "." + a + ".photo").path) { break } }
             case "tour": await tour(a, dors)
-            case "sonde": presente(UIHostingController(rootView: Sonde())); await dors(1.5)
             case "doubles": // deux lignes du même nom dans un même menu
                 guard let f = s.feuille, let u = Bundle.main.resourceURL?.appendingPathComponent("plume/ruban.json"), let d = try? Data(contentsOf: u), let t = String(data: d, encoding: .utf8) else { break }
                 for m in t.components(separatedBy: "\"").filter({ $0.hasPrefix("*") }) {
@@ -100,36 +98,6 @@ import UIKit
             var n = 0; while s.annuler && n < 6 { s.feuille?.lance("Undo", avec: [:]); n += 1; await dors(0.12); s.relit() }
         }
         NSLog("ESSAI TOUR FINI")
-    }
-}
-/// Des rangées de petits boutons voisins, chacune avec une particularité : laquelle décale le toucher ?
-struct Sonde: View {
-    static var barre: some View { let s = Sonde(); return ScrollView(.horizontal) { HStack(spacing: 0) { s.cinq("barre", 0); s.cinq("fin", 0) }.padding(.horizontal, 14) }.frame(height: 40) }
-    private struct Nu: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.frame(width: 38, height: 38).background(.gray.opacity(0.2)).contentShape(.rect) } }
-    @ViewBuilder private func cinq(_ r: String, _ q: Int) -> some View {
-        HStack(spacing: 2) {
-            ForEach(0..<6, id: \.self) { i in
-                let b = Button { NSLog("ESSAI SONDE %@ %d", r, i) } label: { Text("\(i)") }.buttonStyle(Nu())
-                Group {
-                    switch q {
-                    case 1: b.help("aide")
-                    case 2: b.onHover { _ in }
-                    case 3: b.disabled(false).animation(.easeOut, value: i)
-                    case 4: Text("\(i)").frame(width: 38, height: 38).background(.gray.opacity(0.2)).contentShape(.rect).onTapGesture { NSLog("ESSAI SONDE %@ %d", r, i) }.accessibilityAddTraits(.isButton)
-                    case 5: b.hoverEffect()
-                    default: b
-                    }
-                }
-                .accessibilityLabel("\(r) \(i)")
-            }
-        }
-    }
-    var body: some View {
-        VStack(alignment: .leading, spacing: 8) {
-            ForEach(0..<6, id: \.self) { q in cinq("fixe\(q)", q) }
-            ForEach(0..<6, id: \.self) { q in ScrollView(.horizontal) { cinq("glisse\(q)", q).padding(.horizontal, 14) }.frame(height: 40) }
-        }
-        .padding(20)
     }
 }
 #endif

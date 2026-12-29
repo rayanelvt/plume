@@ -98,31 +98,21 @@ final class Doigt: XCTestCase {
         touche(bouton("Panneau de réglages")); dors(0.8); photo("panneau"); touche(bouton("Panneau de réglages"))
     }
 
-    /// Le doigt tombe-t-il sur ce qu'on voit ? On compare la place annoncée des boutons et la photo.
+    /// Le doigt tombe-t-il sur ce qu'on voit ? Chaque petit bouton, au bord gauche, au milieu et au bord droit.
     func testVise() {
         guard lance("private:factory/swriter", "Surligneur") else { return }
-        func bord(_ n: String) { let b = bouton(n).frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: b.maxX - 5, dy: b.midY)).tap(); dors(1.2) }
-        for n in 0...11 {
-            app.terminate(); app.launchEnvironment["PLUME_SANS"] = "\(n)"; guard lance("private:factory/swriter", n == 8 ? "barre 2" : "Rechercher") else { continue }
-            var l = ""
-            if n == 8 { for d in [3, 19, 35] as [CGFloat] { let f = bouton("barre 2").frame, avant = journal().count; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + d, dy: f.midY)).tap(); dors(0.7); l += " \(Int(d))→" + String(journal().dropFirst(avant).suffix(9)).replacingOccurrences(of: "\n", with: "") } }
-            else { for (x, c) in [("Gras", "Bold"), ("Italique", "Italic")] { for d in [3, 19, 35] as [CGFloat] {
-                let f = bouton(x).frame; func etat() -> [Bool] { let r = demande("lis Bold").contains("\"coche\": 1"), i = demande("lis Italic").contains("\"coche\": 1"), u = demande("lis Underline").contains("\"coche\": 1"); return [r, i, u] }
-                let a = etat(); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + d, dy: f.midY)).tap(); dors(1); let b = etat()
-                l += " \(c)\(Int(d))→" + zip(["B", "I", "U"], zip(a, b)).filter { $0.1.0 != $0.1.1 }.map(\.0).joined()
-            } } }
-            dit("   sans \(n) :" + l)
-        }
-        app.launchEnvironment["PLUME_SANS"] = "0"; return
-        func gras(_ x: CGFloat, _ y: CGFloat) -> String { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).tap(); dors(1.2); let r = demande("lis Bold Italic Underline").replacingOccurrences(of: "\n", with: " "); return String(r.suffix(230)) }
-        dit("   écran \(app.frame)"); photo("avant")
-        for n in ["Police", "Taille", "Gras", "Italique", "Souligné", "Couleur du texte", "Surligneur", "Accueil", "Documents", "Rechercher"] { dit("   \(n) \(bouton(n).frame) touchable \(bouton(n).isHittable)") }
-        let f = bouton("Gras").frame
-        for d in [-30, -20, -10, 0, 10, 20] as [CGFloat] { dit("   à \(d) du milieu de Gras : " + gras(f.midX + d, f.midY)); photo("vise") }
-        for n in ["Style Titre 1", "Style Titre 2", "Style Normal"] { let b = bouton(n).frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: b.maxX - 6, dy: b.midY)).tap(); dors(1.2); let l = demande("lis StyleApply"); juge(l.contains(n.dropFirst(6)), "le bord droit de « \(n) »"); dit("   " + l.suffix(90)) }
-        bouton("Style Titre 1").press(forDuration: 1); juge(attends(5), "l'appui long sur un style"); photo("appui long"); ferme()
-        for (n, c) in [("Gras", "Bold"), ("Italique", "Italic"), ("Souligné", "Underline")] { let b = bouton(n).frame, avant = demande("lis \(c)").contains("\"coche\": 1"); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: b.maxX - 5, dy: b.midY)).tap(); dors(1.2); juge(demande("lis \(c)").contains("\"coche\": 1") != avant, "le bord droit de « \(n) »") }
-        bouton("Gras").tap(); dors(1.2); dit("   par son nom : " + demande("lis Bold Italic Underline").suffix(230)); photo("nom")
+        let paires = [("Gras", "Bold"), ("Italique", "Italic"), ("Souligné", "Underline")]
+        func coche(_ c: String) -> Bool { demande("lis \(c)").contains("\"coche\": 1") }
+        func pique(_ f: CGRect, _ x: CGFloat) { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + x, dy: f.midY)).tap(); dors(0.9) }
+        for (n, _) in paires { let f = bouton(n).frame; for x in [3, f.width / 2, f.width - 3] {
+            let a = paires.map { coche($0.1) }; pique(f, x); let b = paires.map { coche($0.1) }, r = zip(paires, zip(a, b)).filter { $0.1.0 != $0.1.1 }.map(\.0.0)
+            juge(r == [n], "toucher « \(n) » à \(Int(x)) sur \(Int(f.width))"); if r != [n] { dit("   a changé : \(r)") }
+        } }
+        for (n, c) in [("Centrer", "CenterPara"), ("Aligner à droite", "RightPara"), ("Justifier", "JustifyPara"), ("Aligner à gauche", "LeftPara")] { let f = bouton(n).frame; for x in [f.width - 3, f.width / 2] { pique(f, x); juge(coche(c), "toucher « \(n) » à \(Int(x))") } }
+        for n in ["Style Titre 1", "Style Titre 2", "Style Titre 3", "Style Normal"] { let f = bouton(n).frame; for x in [4, f.width - 4] { pique(f, x); let l = demande("lis StyleApply"); juge(l.contains("\"valeur\": " + n.dropFirst(6) + ","  ) || l.contains("\"valeur\": " + n.dropFirst(6) + "]"), "toucher « \(n) » à \(Int(x))") } }
+        let f = bouton("Style Titre 1").frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 1); juge(attends(5), "l'appui long sur un style"); photo("appui long"); ferme()
+        app.terminate(); guard lance("private:factory/scalc", "Couleur du texte") else { return }
+        for (n, _) in paires { let a = paires.map { coche($0.1) }; let f = bouton(n).frame; pique(f, f.width - 3); let b = paires.map { coche($0.1) }; juge(zip(paires, zip(a, b)).filter { $0.1.0 != $0.1.1 }.map(\.0.0) == [n], "tableur, le bord droit de « \(n) »") }
     }
     /// Un vrai cours, tapé au clavier de l'iPad, puis fermé et rouvert.
     func testCours() {

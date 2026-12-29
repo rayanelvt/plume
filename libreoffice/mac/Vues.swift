@@ -367,7 +367,7 @@ private struct Accueil: View {
                     ForEach(Carte.familles, id: \.self) { f in
                         Button { withAnimation(calme ? nil : .easeOut(duration: 0.18)) { famille = f } } label: {
                             Text(f).font(.system(size: pt(12), weight: .medium)).foregroundStyle(famille == f ? .primary : .secondary).padding(.horizontal, 12).frame(height: doigt(28))
-                                .background(.primary.opacity(famille == f ? 0.08 : 0.025), in: .capsule).contentShape(.capsule)
+                                .background(.primary.opacity(famille == f ? 0.08 : 0.025), in: .capsule).contentShape(.rect)
                         }
                         .buttonStyle(Souple()).accessibilityAddTraits(famille == f ? .isSelected : [])
                     }
@@ -448,7 +448,7 @@ private struct Ligne: View {
             Text(nom).font(.system(size: pt(13))).lineLimit(1)
             Spacer(minLength: 0)
         }
-        .padding(.horizontal, 10).frame(height: doigt(30)).contentShape(.rect(cornerRadius: 9))
+        .padding(.horizontal, 10).frame(height: doigt(30)).contentShape(.rect)
     }
 }
 
@@ -462,7 +462,7 @@ private struct Rangee: ButtonStyle {
                 .background(.primary.opacity(c.isPressed ? 0.12 : survol ? 0.045 : 0), in: .rect(cornerRadius: 9))
                 .animation(.easeOut(duration: 0.14), value: survol)
                 .animation(c.isPressed ? nil : .easeOut(duration: 0.32), value: c.isPressed) // immédiat à l'appui, doux au relâchement
-                .onHover { survol = $0 }
+                .survole { survol = $0 }
         }
     }
 }
@@ -550,8 +550,8 @@ private struct Fiche: View {
         .overlay(RoundedRectangle(cornerRadius: 16).strokeBorder(survol ? AnyShapeStyle(.primary.opacity(0.12)) : AnyShapeStyle(.primary.opacity(0.06))))
         .shadow(color: .black.opacity(survol ? 0.08 : 0.04), radius: survol ? 8 : 4, y: 2)
         .animation(.easeOut(duration: 0.15), value: survol)
-        .onHover { survol = $0 }
-        .contentShape(.rect(cornerRadius: 16))
+        .survole { survol = $0 }
+        .contentShape(.rect)
         .task {
             if let i = carte.image { image = NSImage(contentsOf: i); return }
             #if os(iOS)
