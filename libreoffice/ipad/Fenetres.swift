@@ -25,7 +25,7 @@ final class RoueCouleur: UINavigationController, Passagere, UIColorPickerViewCon
     var partie: () -> Void = {}
     private var choisis: (Int) -> Void = { _ in }, dernier = -2
     static func nouvelle(_ titre: String, _ depart: Int?, _ sans: String, _ f: @escaping (Int) -> Void) -> RoueCouleur {
-        let c = UIColorPickerViewController(); c.supportsAlpha = false; c.title = titre
+        let c = UIColorPickerViewController(); c.supportsAlpha = false; c.navigationItem.title = titre // « title » s'écrirait une deuxième fois dans le nuancier
         if let depart, depart >= 0 { c.selectedColor = UIColor(red: CGFloat(depart >> 16 & 255) / 255, green: CGFloat(depart >> 8 & 255) / 255, blue: CGFloat(depart & 255) / 255, alpha: 1) }
         let n = RoueCouleur(rootViewController: c); n.choisis = f; c.delegate = n; n.preferredContentSize = CGSize(width: 380, height: 640)
         c.navigationItem.leftBarButtonItem = UIBarButtonItem(title: sans, primaryAction: UIAction(title: sans) { [weak n] _ in f(-1); n?.presentingViewController?.dismiss(animated: true) })
@@ -43,7 +43,13 @@ final class ListePolices: UIFontPickerViewController, Passagere, UIFontPickerVie
     private var choisis: (String) -> Void = { _ in }
     /// Réveille la liste d'Apple d'avance : la première ouverture est lente.
     private static var reveil: ListePolices?
-    static func prepare() { if reveil == nil { reveil = nouvelle("") { _ in }; reveil?.loadViewIfNeeded(); palette.loadViewIfNeeded() } }
+    static func prepare() { if reveil == nil { reveil = nouvelle("") { _ in }; reveil?.loadViewIfNeeded() }; reveillePalette(20) }
+    /// Le nuancier vit dans un autre programme de l'iPad, qui ne démarre qu'une fois à l'écran : on l'y pose, invisible, pour que la première ouverture ne soit pas vide.
+    private static func reveillePalette(_ essais: Int) {
+        guard palette.parent == nil else { return }
+        guard let r = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first?.rootViewController }).first, r.viewIfLoaded?.window != nil else { if essais > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reveillePalette(essais - 1) } }; return }
+        r.addChild(palette); let v = palette.view!; v.frame = CGRect(x: 0, y: 0, width: 380, height: 640); v.alpha = 0.011; v.isUserInteractionEnabled = false; v.accessibilityElementsHidden = true; r.view.insertSubview(v, at: 0); palette.didMove(toParent: r)
+    }
     private static let palette = UIColorPickerViewController() // celle des couleurs aussi
     static func nouvelle(_ actuelle: String, _ f: @escaping (String) -> Void) -> ListePolices {
         let r = UIFontPickerViewController.Configuration(); r.includeFaces = false; r.displayUsingSystemFont = false
@@ -144,8 +150,8 @@ struct VueMenu: View {
     }
     /// Assez large pour le plus long des titres : aucun n'est rapetissé.
     private var large: CGFloat {
-        let l = (pile.last?.1 ?? racine).items, m = l.map { ($0.title as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 16)]).width + ($0.submenu == nil ? 0 : 22) }.max() ?? 0
-        return min(460, max(240, m + 44 + (l.contains { $0.state == .on } ? 27 : 0) + (l.contains { $0.image != nil } ? 35 : 0)))
+        let l = (pile.last?.1 ?? racine).items, m = l.map { ($0.title as NSString).size(withAttributes: [.font: UIFont.systemFont(ofSize: 16)]).width + ($0.submenu == nil ? 0 : 26) }.max() ?? 0
+        return min(460, max(240, ceil(m) + 56 + (l.contains { $0.state == .on } ? 27 : 0) + (l.contains { $0.image != nil } ? 35 : 0)))
     }
     private struct Ligne: ButtonStyle { func makeBody(configuration c: Configuration) -> some View { c.label.background(Color.primary.opacity(c.isPressed ? 0.09 : 0)) } }
 }
