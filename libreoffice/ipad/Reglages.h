@@ -9,6 +9,9 @@
 #include <com/sun/star/text/TextContentAnchorType.hpp>
 #include <com/sun/star/text/WrapTextMode.hpp>
 #include <com/sun/star/view/XSelectionSupplier.hpp>
+#include <com/sun/star/style/TabStop.hpp>
+#include <com/sun/star/style/TabAlign.hpp>
+#include <com/sun/star/container/XEnumerationAccess.hpp>
 #include <com/sun/star/document/XDocumentProperties.hpp>
 #include <com/sun/star/document/XDocumentPropertiesSupplier.hpp>
 #include <com/sun/star/container/XIndexReplace.hpp>
@@ -53,6 +56,32 @@ static std::vector<uno::Reference<beans::XPropertySet>> notes(const uno::Referen
     return r;
 }
 @implementation Fenetre (Reglages)
+- (NSDictionary *)entete:(BOOL)haut {
+    NSMutableDictionary *r = [@{@"la": @NO, @"gauche": @"", @"centre": @"", @"droite": @"", @"premiere": @NO, @"filet": @NO} mutableCopy];
+    try {
+        auto p = self.page; if (!p.is()) return r; auto lu = [&](const char *a, const char *b) { return p->getPropertyValue(OUString::createFromAscii(haut ? a : b)); };
+        bool la = false; lu("HeaderIsOn", "FooterIsOn") >>= la; if (!la) return r; r[@"la"] = @YES;
+        bool meme = true; p->getPropertyValue(OUString("FirstIsShared")) >>= meme; r[@"premiere"] = @(!meme);
+        table::BorderLine2 w; lu("HeaderBottomBorder", "FooterTopBorder") >>= w; r[@"filet"] = @(w.LineWidth > 0 || w.OuterLineWidth > 0);
+        uno::Reference<text::XText> t; lu("HeaderText", "FooterText") >>= t; NSMutableString *s = [NSMutableString new]; short cote = 0;
+        uno::Reference<container::XEnumerationAccess> l(t, uno::UNO_QUERY); if (!l.is()) return r;
+        for (auto e = l->createEnumeration(); e->hasMoreElements();) {
+            uno::Any v = e->nextElement(); uno::Reference<container::XEnumerationAccess> m(v, uno::UNO_QUERY); if (!m.is()) continue;
+            if (s.length) [s appendString:@" "]; else { style::ParagraphAdjust j; auto a = prends(uno::Reference<beans::XPropertySet>(v, uno::UNO_QUERY), "ParaAdjust"); if (a >>= j) cote = short(j); else a >>= cote; }
+            for (auto f = m->createEnumeration(); f->hasMoreElements();) {
+                uno::Any z = f->nextElement(); uno::Reference<beans::XPropertySet> q(z, uno::UNO_QUERY); OUString g; q->getPropertyValue(OUString("TextPortionType")) >>= g;
+                if (g == "TextField") {
+                    uno::Reference<lang::XServiceInfo> i; q->getPropertyValue(OUString("TextField")) >>= i; auto est = [&](const char *n) { return i.is() && i->supportsService(OUString("com.sun.star.text.textfield.") + OUString::createFromAscii(n)); };
+                    if (est("PageNumber")) { [s appendString:@"[page]"]; continue; } if (est("PageCount")) { [s appendString:@"[total]"]; continue; } if (est("DateTime")) { [s appendString:@"[date]"]; continue; }
+                }
+                [s appendString:versNS(uno::Reference<text::XTextRange>(z, uno::UNO_QUERY)->getString())];
+            }
+        }
+        NSArray<NSString *> *c = [s componentsSeparatedByString:@"\t"], *n = @[@"gauche", @"centre", @"droite"];
+        if (c.count == 1) r[cote == 3 ? @"centre" : cote == 1 ? @"droite" : @"gauche"] = c[0]; else for (NSUInteger i = 0; i < c.count && i < 3; i++) r[n[i]] = c[i];
+    } catch (const uno::Exception &) {}
+    return r;
+}
 /// Pour les essais : les cases de chaque tableau et la couleur de la première.
 - (NSString *)lesTableaux {
     NSMutableString *r = [NSMutableString new];
@@ -130,6 +159,43 @@ static std::vector<uno::Reference<beans::XPropertySet>> notes(const uno::Referen
             } else if ([quoi isEqual:@"Numéroter les lignes"]) {
                 uno::Reference<text::XLineNumberingProperties> s(m, uno::UNO_QUERY); auto p = s->getLineNumberingProperties(); int n = [a[@"tous"] intValue];
                 if (n) p->setPropertyValue(OUString("Interval"), uno::Any(sal_Int16(n))); p->setPropertyValue(OUString("IsOn"), uno::Any(bool(n)));
+            } else if ([quoi isEqual:@"En-tête"]) { // haut, la, gauche, centre, droite, premiere, filet, ecrire
+                auto p = self.page; if (!p.is()) return; BOOL haut = [a[@"haut"] boolValue]; auto nom = [&](const char *x) { return (haut ? OUString("Header") : OUString("Footer")) + OUString::createFromAscii(x); };
+                auto entier2 = [&](const OUString &x) { sal_Int32 v = 0; p->getPropertyValue(x) >>= v; return v; }; OUString marge = haut ? OUString("TopMargin") : OUString("BottomMargin");
+                bool la = false; p->getPropertyValue(nom("IsOn")) >>= la;
+                if (![a[@"la"] boolValue]) { if (la) { sal_Int32 h = entier2(nom("Height")); p->setPropertyValue(nom("IsOn"), uno::Any(false)); p->setPropertyValue(marge, uno::Any(entier2(marge) + h)); } return; }
+                if (!la) { // il prend sa place dans la marge : le texte de la page ne descend pas
+                    p->setPropertyValue(nom("IsOn"), uno::Any(true)); p->setPropertyValue(nom("BodyDistance"), uno::Any(sal_Int32(300))); p->setPropertyValue(nom("Height"), uno::Any(sal_Int32(800)));
+                    p->setPropertyValue(marge, uno::Any(std::max<sal_Int32>(600, entier2(marge) - 800)));
+                }
+                uno::Reference<text::XText> t; p->getPropertyValue(nom("Text")) >>= t; if (!t.is()) return;
+                t->setString(OUString()); auto q = t->createTextCursor(); uno::Reference<text::XTextRange> ou(q, uno::UNO_QUERY); uno::Reference<beans::XPropertySet> e(q, uno::UNO_QUERY);
+                sal_Int32 large = entier2(OUString("Width")) - entier2(OUString("LeftMargin")) - entier2(OUString("RightMargin"));
+                style::TabStop x, y; x.Position = large / 2; x.Alignment = style::TabAlign_CENTER; y.Position = large; y.Alignment = style::TabAlign_RIGHT; x.DecimalChar = y.DecimalChar = ','; x.FillChar = y.FillChar = ' '; style::TabStop xy[2] = {x, y}; uno::Sequence<style::TabStop> arrets(xy, 2);
+                e->setPropertyValue(OUString("ParaAdjust"), uno::Any(style::ParagraphAdjust_LEFT)); e->setPropertyValue(OUString("ParaTabStops"), uno::Any(arrets));
+                uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY); int k = 0;
+                for (NSString *cote in @[@"gauche", @"centre", @"droite"]) {
+                    if (k++) t->insertString(ou, OUString("\t"), false);
+                    NSString *reste = a[cote] ?: @"";
+                    while (reste.length) {
+                        NSRange d = [reste rangeOfString:@"[" options:0], f = d.location == NSNotFound ? d : [reste rangeOfString:@"]" options:0 range:NSMakeRange(d.location, reste.length - d.location)];
+                        if (f.location == NSNotFound) { t->insertString(ou, versUno(reste), false); break; }
+                        if (d.location) t->insertString(ou, versUno([reste substringToIndex:d.location]), false);
+                        NSString *c1 = [reste substringWithRange:NSMakeRange(d.location, f.location - d.location + 1)]; reste = [reste substringFromIndex:f.location + 1];
+                        const char *genre = [c1 isEqual:@"[page]"] ? "PageNumber" : [c1 isEqual:@"[total]"] ? "PageCount" : [c1 isEqual:@"[date]"] ? "DateTime" : nullptr;
+                        if (!genre) { t->insertString(ou, versUno(c1), false); continue; }
+                        auto z = u->createInstance(OUString("com.sun.star.text.TextField.") + OUString::createFromAscii(genre)); uno::Reference<beans::XPropertySet> g(z, uno::UNO_QUERY); if (!g.is()) continue;
+                        if ([c1 isEqual:@"[date]"]) { g->setPropertyValue(OUString("IsDate"), uno::Any(true)); g->setPropertyValue(OUString("IsFixed"), uno::Any(false)); }
+                        else g->setPropertyValue(OUString("NumberingType"), uno::Any(sal_Int16(style::NumberingType::ARABIC)));
+                        if ([c1 isEqual:@"[page]"]) g->setPropertyValue(OUString("SubType"), uno::Any(text::PageNumberType_CURRENT));
+                        t->insertTextContent(ou, uno::Reference<text::XTextContent>(z, uno::UNO_QUERY), false);
+                    }
+                }
+                table::BorderLine2 w; if ([a[@"filet"] boolValue]) { w.Color = 0xC7C7CC; w.OuterLineWidth = 18; w.LineWidth = 18; }
+                p->setPropertyValue(haut ? OUString("HeaderBottomBorder") : OUString("FooterTopBorder"), uno::Any(w)); p->setPropertyValue(haut ? OUString("HeaderBottomBorderDistance") : OUString("FooterTopBorderDistance"), uno::Any(sal_Int32([a[@"filet"] boolValue] ? 100 : 0)));
+                bool sauf = [a[@"premiere"] boolValue]; p->setPropertyValue(OUString("FirstIsShared"), uno::Any(!sauf));
+                if (sauf) { uno::Reference<text::XText> v; p->getPropertyValue(nom("TextFirst")) >>= v; if (v.is()) v->setString(OUString()); }
+                if ([a[@"ecrire"] boolValue]) { uno::Reference<text::XTextViewCursor> v(c, uno::UNO_QUERY); if (v.is()) v->gotoRange(t->getStart(), false); }
             } else if ([quoi isEqual:@"Numéro de page"]) {
                 auto p = self.page; BOOL haut = [a[@"haut"] boolValue]; if (!p.is()) return;
                 p->setPropertyValue(haut ? OUString("HeaderIsOn") : OUString("FooterIsOn"), uno::Any(true));

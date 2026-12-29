@@ -375,6 +375,10 @@ final class Doigt: XCTestCase {
             ferme() }
         demande("tape 3000 3400 1")
         for m in ["Bandeau", "Fluo", "Magazine", "Vague rose", "Cadre"] { if ouvre("Modèles de titre", "Accueil") { if m == "Bandeau" { photo("modeles") }; let b = bouton("Modèle " + m); for _ in 0..<4 where !b.isHittable { app.popovers.firstMatch.swipeUp(); dors(0.6) }; touche(b); dors(2.5); ferme(); let r = demande("lis StyleApply"); juge(r.contains("Titre " + m.lowercased()), "le modèle « \(m) » s'applique"); photo("titre " + m) } }
+        // Deux touchers dans la marge : l'en-tête et le pied de page.
+        let l = app.frame.width, haut = Double((releve()["haut"] ?? 100) + 60); func deux() { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: l * 0.45, dy: haut)).doubleTap(); dors(2) }
+        deux(); let q = bouton("Page 1 sur 4"); juge(q.waitForExistence(timeout: 5), "deux touchers en haut de la page ouvrent l'en-tête"); photo("en-tete"); touche(q); touche(bouton("Terminé")); dors(2.5); juge(demande("situation").contains("\"page.HeaderIsOn\" = 1"), "l'en-tête est posé"); photo("en-tete pose")
+        deux(); juge(bouton("Page 1 sur 4").waitForExistence(timeout: 5) && bouton("Page 1 sur 4").isSelected, "l'en-tête rouvre avec ses réglages"); touche(bouton("Supprimer l'en-tête")); dors(2); juge(demande("situation").contains("\"page.HeaderIsOn\" = 0"), "l'en-tête se supprime")
         let n = bouton("Page noire"); juge(n.exists, "la page noire est proposée"); touche(n); dors(3); juge(releve()["nuit"] == 1, "la page devient noire"); photo("page noire"); touche(bouton("Page blanche")); dors(3); juge(releve()["nuit"] == 0, "elle redevient blanche"); photo("page blanche")
     }
     func longDocument() -> String {
@@ -408,4 +412,3 @@ final class Doigt: XCTestCase {
         }
     }
 }
-

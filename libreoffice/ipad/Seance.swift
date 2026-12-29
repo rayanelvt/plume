@@ -186,6 +186,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         case "Polygon_Unfilled": page.dessinez(ferme: true)
         case "Line", "LineArrowEnd", "LineArrows", "Connector", "ConnectorCurve":
             feuille?.envoie(c); DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { [self] in feuille?.regle("Dernière forme", avec: [:]) }
+        case "PlumeEntete", "PlumePied": if let feuille { Fiches.entete(feuille, haut: c == "PlumeEntete", nil) }
         case "FullScreen": page.ajuste() // l'app occupe déjà tout l'écran
         case "PlumeAdapte", "ZoomPage", "ZoomPageWidth", "ZoomOptimal": page.ajuste(); relit()
         // Nos réglages d'abord ; « ! » demande la fenêtre complète du moteur.

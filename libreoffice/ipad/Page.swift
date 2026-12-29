@@ -252,12 +252,24 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     // MARK: Le doigt, le Pencil, la souris
 
     private var dernier = (TimeInterval.zero, CGPoint.zero, 0), vise = CGPoint.zero, quand = TimeInterval.zero
+    /// Vrai dans la marge du haut d'une page, faux dans celle du bas, rien ailleurs.
+    private func marge(_ d: CGPoint) -> Bool? {
+        guard let r = pages.first(where: { $0.contains(d) }), let s = feuille?.situation else { return nil }
+        func t(_ k: String) -> CGFloat { CGFloat((s["page." + k] as? NSNumber)?.doubleValue ?? 0) * 72 / 127 }
+        let on = { (k: String) in (s["page." + k] as? Bool) == true }
+        if d.y - r.minY < max(400, t("TopMargin") + (on("HeaderIsOn") ? t("HeaderHeight") : 0)) { return true }
+        return r.maxY - d.y < max(400, t("BottomMargin") + (on("FooterIsOn") ? t("FooterHeight") : 0)) ? false : nil
+    }
     @objc private func touche1(_ g: UITapGestureRecognizer) {
         // L'heure du doigt, pas celle où l'iPad s'en occupe : le clavier qui s'ouvre peut le retarder.
         let p = g.location(in: self), proche = quand - dernier.0 < 0.4 && hypot(p.x - dernier.1.x, p.y - dernier.1.y) < 24
         dernier = (quand, p, proche ? dernier.2 % 3 + 1 : 1)
         // Le clavier qui arrive peut déplacer la page entre deux touchers : le second vise le même endroit que le premier.
         if !proche { vise = document(g.location(in: fond)) }
+        // Deux touchers dans la marge du haut ou du bas : l'en-tête ou le pied de page, comme dans Word.
+        if dernier.2 == 2, !calc, let f = feuille, f.module?.hasSuffix("TextDocument") == true, let haut = marge(vise) {
+            dernier.2 = 0; Fiches.entete(f, haut: haut, (self, CGRect(x: p.x - 1, y: p.y - 1, width: 2, height: 2))); return
+        }
         let d = vise, n = !calc && !objet.isNull && !proche && objet.contains(d) && !curseurVisible ? 2 : Int32(dernier.2) // toucher un cadre déjà choisi : on y écrit
         if dessine != nil { return }
         doigt = CACurrentMediaTime(); if clavier { becomeFirstResponder() }

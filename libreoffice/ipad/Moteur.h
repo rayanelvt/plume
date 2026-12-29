@@ -83,6 +83,8 @@ NS_SWIFT_NAME(Feuille) @interface Fenetre : NSObject <Doc>
 - (NSString *)aAnnuler;
 - (NSArray<NSString *> *)commentaires;
 - (NSString *)lesTableaux;
+/// L'en-tête (ou le pied) de la page où est le curseur : la, gauche, centre, droite, premiere, filet. [page], [total] et [date] y tiennent la place des numéros.
+- (NSDictionary<NSString *, id> *)entete:(BOOL)haut NS_SWIFT_NAME(entete(haut:));
 /// Une commande du moteur, sans passer par « prend ».
 - (void)envoie:(NSString *)cmd NS_SWIFT_NAME(envoie(_:));
 - (void)enregistre:(BOOL)termine NS_SWIFT_NAME(enregistre(_:));

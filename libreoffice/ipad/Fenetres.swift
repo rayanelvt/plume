@@ -312,8 +312,54 @@ struct FicheInfos: View {
         .font(.system(size: 16)).padding(24).frame(width: 420)
     }
 }
+/// L'en-tête ou le pied de page : des modèles tout prêts, ou trois endroits où écrire.
+struct FicheEntete: View {
+    let feuille: Feuille; let haut: Bool; let ferme: () -> Void
+    @State var g: String; @State var c: String; @State var d: String; @State var premiere: Bool; @State var filet: Bool; let la: Bool
+    @FocusState private var ici: Int?
+    private static let modeles: [(String, String, String, String)] = [("Numéro au centre", "", "[page]", ""), ("Numéro à droite", "", "", "[page]"), ("Page 1 sur 4", "", "Page [page] sur [total]", ""), ("Nom et date", "Nom Prénom", "", "[date]"), ("Cours", "Matière", "Chapitre", "[page]"), ("Date et numéro", "[date]", "", "[page] / [total]")]
+    private func vu(_ t: String) -> String { t.replacingOccurrences(of: "[page]", with: "1").replacingOccurrences(of: "[total]", with: "4").replacingOccurrences(of: "[date]", with: Date().formatted(date: .numeric, time: .omitted)) }
+    private func pose(_ ecrire: Bool = false, garde: Bool = true) { feuille.regle("En-tête", avec: ["haut": haut, "la": garde, "gauche": g, "centre": c, "droite": d, "premiere": premiere, "filet": filet, "ecrire": ecrire]); ferme() }
+    private func ajoute(_ t: String) { switch ici { case 0: g += t; case 2: d += t; default: c += t } }
+    private func apercu(_ a: String, _ b: String, _ z: String) -> some View {
+        ZStack { Text(vu(a)).frame(maxWidth: .infinity, alignment: .leading); Text(vu(b)); Text(vu(z)).frame(maxWidth: .infinity, alignment: .trailing) }.lineLimit(1).foregroundStyle(.black.opacity(0.8))
+    }
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            HStack { Text(haut ? "En-tête" : "Pied de page").font(.system(size: 19, weight: .semibold)); Spacer(); if la { Button("Supprimer", role: .destructive) { pose(garde: false) }.accessibilityLabel("Supprimer " + (haut ? "l'en-tête" : "le pied de page")) } }
+            LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
+                ForEach(Self.modeles, id: \.0) { n, a, b, z in
+                    let choisi = a == g && b == c && z == d
+                    Button { g = a; c = b; d = z } label: {
+                        VStack(alignment: .leading, spacing: 6) {
+                            VStack(spacing: 5) { if haut { apercu(a, b, z).font(.system(size: 9)) }; ForEach(0..<2, id: \.self) { _ in Capsule().fill(.black.opacity(0.09)).frame(height: 3) }; if !haut { apercu(a, b, z).font(.system(size: 9)) } }
+                                .padding(9).frame(height: 48).background(.white, in: .rect(cornerRadius: 10, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 10, style: .continuous).strokeBorder(choisi ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary.opacity(0.12)), lineWidth: choisi ? 2 : 1))
+                            Text(n).font(.system(size: 13)).foregroundStyle(choisi ? .primary : .secondary)
+                        }
+                        .contentShape(.rect)
+                    }
+                    .buttonStyle(.plain).accessibilityLabel(n).accessibilityAddTraits(choisi ? .isSelected : [])
+                }
+            }
+            HStack(spacing: 8) {
+                TextField("À gauche", text: $g).focused($ici, equals: 0); TextField("Au centre", text: $c).multilineTextAlignment(.center).focused($ici, equals: 1); TextField("À droite", text: $d).multilineTextAlignment(.trailing).focused($ici, equals: 2)
+            }
+            .textFieldStyle(.roundedBorder).font(.system(size: 15)).autocorrectionDisabled()
+            HStack(spacing: 8) { ForEach([("Numéro", "[page]"), ("Nombre de pages", "[total]"), ("Date", "[date]")], id: \.0) { n, t in Button { ajoute(t) } label: { Label(n, systemImage: "plus").font(.system(size: 13)).padding(.horizontal, 10).frame(height: 34).background(Color.primary.opacity(0.06), in: .capsule).contentShape(.capsule) }.buttonStyle(.plain) } }
+            Divider()
+            Toggle("Pas sur la première page", isOn: $premiere); Toggle("Trait de séparation", isOn: $filet)
+            HStack { Button("Écrire dans la page") { pose(true) }; Spacer(); Button("Terminé") { pose() }.buttonStyle(.borderedProminent) }
+        }
+        .font(.system(size: 16)).padding(22).frame(width: 430)
+    }
+}
 @MainActor enum Fiches {
     private static let garde = Garde()
+    static func entete(_ f: Feuille, haut: Bool, _ ou: (UIView, CGRect)?) {
+        let e = f.entete(haut: haut), t = { (k: String) in e[k] as? String ?? "" }, o = { (k: String) in e[k] as? Bool ?? false }; weak var ici: Bulle?
+        let b = Bulle(rootView: AnyView(FicheEntete(feuille: f, haut: haut, ferme: { ici?.presentingViewController?.dismiss(animated: true) }, g: t("gauche"), c: t("centre"), d: t("droite"), premiere: o("premiere"), filet: o("filet"), la: o("la"))))
+        ici = b; b.sizingOptions = .preferredContentSize; garde.montre(b, sous: ou?.0, ou?.1)
+    }
     private static func montre<V: View>(_ f: (@escaping () -> Void) -> V) { weak var ici: Bulle?; let b = Bulle(rootView: AnyView(f { ici?.presentingViewController?.dismiss(animated: true) })); ici = b; b.sizingOptions = .preferredContentSize; garde.montre(b, sous: nil) }
     static func listes(_ f: Feuille) { montre { FicheListe(feuille: f, ferme: $0) } }
     static func infos(_ f: Feuille) { montre { FicheInfos(feuille: f, ferme: $0, i: f.infos) } }

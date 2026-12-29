@@ -462,6 +462,9 @@ private struct Special: View {
                 let la = vie.situation["page." + k] as? Bool ?? false
                 m.ajoute(n, coche: la) { [vie] in vie.pose([k + ":bool": !la], sur: "page") }
             }
+            #if !os(macOS)
+            if vie.texte { m.addItem(.separator()); m.ajoute("Régler l'en-tête…") { [vie] in vie.fais("PlumeEntete") }; m.ajoute("Régler le pied de page…") { [vie] in vie.fais("PlumePied") } }
+            #endif
         case "@disposition":
             for (n, k) in [("Vide", 20), ("Titre seul", 19), ("Titre et sous-titre", 0), ("Titre et contenu", 1), ("Texte centré", 32), ("Titre et deux contenus", 3), ("Titre, contenu et deux contenus", 12), ("Titre, deux contenus et contenu", 15), ("Titre, contenu sur contenu", 14), ("Titre, deux contenus sur contenu", 16), ("Titre et quatre contenus", 18), ("Titre et six contenus", 34)] {
                 m.ajoute(n) { [vie] in vie.fais("AssignLayout?WhatLayout:long=\(k)") }

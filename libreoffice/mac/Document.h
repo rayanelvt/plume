@@ -322,7 +322,7 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
             try { style::LineSpacing z; if ((c->getPropertyValue(OUString("ParaLineSpacing")) >>= z) && z.Mode == style::LineSpacingMode::PROP) r[@"interligne"] = @(z.Height / 100.0); } catch (const uno::Exception &) {}
             if (!genre.length || [genre isEqual:@"tableau"]) r[@"differe"] = @([self differe:r[@"ParaStyleName"]]);
             if (auto p = self.page; p.is()) {
-                lit(p, @"page.", {"Width", "Height", "IsLandscape", "LeftMargin", "RightMargin", "TopMargin", "BottomMargin", "HeaderIsOn", "FooterIsOn"});
+                lit(p, @"page.", {"Width", "Height", "IsLandscape", "LeftMargin", "RightMargin", "TopMargin", "BottomMargin", "HeaderIsOn", "FooterIsOn", "HeaderHeight", "FooterHeight"});
                 uno::Reference<text::XTextColumns> q; if ((p->getPropertyValue(OUString("TextColumns")) >>= q) && q.is()) r[@"page.colonnes"] = @(std::max<int>(1, q->getColumnCount()));
             }
         }
