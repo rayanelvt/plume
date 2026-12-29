@@ -229,17 +229,7 @@ private struct Boites: View {
         GeometryReader { g in
             if s.boites.contains(where: { $0.haute && $0.vue }) { Color.black.opacity(0.12).ignoresSafeArea() }
             ForEach(s.boites.filter { $0.haute && $0.vue }) { b in
-                let k = min(1.35, (g.size.width - 60) / max(1, b.taille.width), (g.size.height - 110) / max(1, b.taille.height))
-                VStack(spacing: 0) {
-                    HStack { Text(b.titre).font(.system(size: 16, weight: .semibold)).lineLimit(1); Spacer(); Button { s.feuille?.ferme(b.id) } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary).frame(width: 34, height: 34).background(.primary.opacity(0.06), in: .circle) }.buttonStyle(.plain).accessibilityLabel("Fermer") }.padding(.leading, 20).padding(.trailing, 14).frame(width: max(280, b.taille.width * k), height: 56)
-                    if let v = s.vues[b.id] {
-                        VueBoite(v: v).frame(width: b.taille.width * k, height: b.taille.height * k)
-                            .overlay(alignment: .topLeading) { ForEach(s.boites.filter { !$0.haute && $0.vue && $0.parent == b.id }) { c in if let w = s.vues[c.id] { VueBoite(v: w).frame(width: c.taille.width * k, height: c.taille.height * k).shadow(color: .black.opacity(0.18), radius: 8, y: 3).offset(x: c.lieu.x * k, y: c.lieu.y * k) } } }
-                    }
-                }
-                .padding(.bottom, 10).accessibilityIdentifier("boite").background(.white, in: .rect(cornerRadius: 18, style: .continuous)).clipShape(.rect(cornerRadius: 18, style: .continuous)).environment(\.colorScheme, .light)
-                .shadow(color: .black.opacity(0.22), radius: 26, y: 10).position(x: g.size.width / 2, y: clavier > 0 ? max((b.taille.height * k + 66) / 2 - 150, (g.size.height - clavier) / 2) : g.size.height / 2)
-                .animation(.easeOut(duration: 0.22), value: clavier)
+                Fiche(s: s, b: b, place: g.size, clavier: clavier)
             }
             ForEach(s.boites.filter { x in !x.haute && x.vue && !s.boites.contains { $0.id == x.parent } }) { c in if let w = s.vues[c.id] { let p = s.page.surEcran(CGRect(x: c.lieu.x * 15, y: c.lieu.y * 15, width: 1, height: 1)); VueBoite(v: w).frame(width: c.taille.width, height: c.taille.height).shadow(radius: 8).offset(x: p.minX, y: p.minY + 100) } }
         }
@@ -248,6 +238,31 @@ private struct Boites: View {
             let r = (n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect) ?? .zero, h = UIScreen.main.bounds.height; clavier = r.height > 120 ? max(0, h - r.minY) : 0
         }
         .onReceive(NotificationCenter.default.publisher(for: UIResponder.keyboardWillHideNotification)) { _ in clavier = 0 }
+    }
+}
+/// Une fenêtre du moteur, dans notre cadre, à sa taille.
+private struct Fiche: View {
+    @ObservedObject var s: Seance; let b: Boite; let place: CGSize; let clavier: CGFloat
+    private var k: CGFloat { min(1.35, (place.width - 60) / max(1, b.taille.width), (place.height - 110) / max(1, b.taille.height)) }
+    private var large: CGFloat { b.taille.width * k }
+    private var haut: CGFloat { b.taille.height * k }
+    private var milieu: CGFloat { clavier > 0 ? max((haut + 66) / 2 - 150, (place.height - clavier) / 2) : place.height / 2 }
+    var body: some View {
+        VStack(spacing: 0) {
+            HStack {
+                Text(b.titre).font(.system(size: 16, weight: .semibold)).lineLimit(1); Spacer()
+                Button { s.feuille?.ferme(b.id) } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary).frame(width: 34, height: 34).background(.primary.opacity(0.06), in: .circle) }.buttonStyle(.plain).accessibilityLabel("Fermer")
+            }
+            .padding(.leading, 20).padding(.trailing, 14).frame(width: max(280, large), height: 56)
+            if let v = s.vues[b.id] { VueBoite(v: v).frame(width: large, height: haut).overlay(alignment: .topLeading) { ForEach(s.boites.filter { !$0.haute && $0.vue && $0.parent == b.id }) { liste($0) } } }
+        }
+        .padding(.bottom, 10).accessibilityIdentifier("boite")
+        .background(.white, in: .rect(cornerRadius: 18, style: .continuous)).clipShape(.rect(cornerRadius: 18, style: .continuous)).environment(\.colorScheme, .light)
+        .shadow(color: .black.opacity(0.22), radius: 26, y: 10)
+        .position(x: place.width / 2, y: milieu).animation(.easeOut(duration: 0.22), value: clavier)
+    }
+    @ViewBuilder private func liste(_ c: Boite) -> some View {
+        if let w = s.vues[c.id] { VueBoite(v: w).frame(width: c.taille.width * k, height: c.taille.height * k).shadow(color: .black.opacity(0.18), radius: 8, y: 3).offset(x: c.lieu.x * k, y: c.lieu.y * k) }
     }
 }
 private struct VueBoite: UIViewRepresentable { let v: VueDialogue; func makeUIView(context: Context) -> VueDialogue { v }; func updateUIView(_ x: VueDialogue, context: Context) {} }
