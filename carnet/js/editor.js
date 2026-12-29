@@ -1,6 +1,6 @@
 // Éditeur : pages, zoom, stylet, outils, sélection, annulation.
 const E = { d: null, k: '', z: 1, tool: 'pen', pages: [], gap: 24, un: [], re: [], act: null, sel: null, size: [794, 1123], minPages: () => 1, setPages: () => { }, lastPen: 0 };
-const sc = $('scroll'), world = $('world'), wet = $('wet'), tail = $('tail'), wx = wet.getContext('2d'), tl = tail.getContext('2d');
+const sc = $('scroll'), world = $('world'), wund = $('under'), over = $('over'), wtop = $('wtop'), wet = $('wet'), tail = $('tail'), wx = wet.getContext('2d'), tl = tail.getContext('2d');
 const dpr = () => Math.min(window.devicePixelRatio || 1, 3);
 let clip = null, stageR = { left: 0, top: 0, width: 1, height: 1 };
 
@@ -8,7 +8,7 @@ let clip = null, stageR = { left: 0, top: 0, width: 1, height: 1 };
 async function openDoc(k, page = 0, quiet) {
   const d = DB.docs.get(k); if (!d || d.del) return; if (d.lock && !await unlock(k)) return; if (E.d && !quiet && E.k !== k) navMark(); if (E.d) TB.pos[E.k] = pageNow()?.i || 0;
   await closeDoc(true);
-  E.k = k; E.d = d; E.un = []; E.re = []; E.pages = []; world.replaceChildren(); E.gap = 24;
+  E.k = k; E.d = d; E.un = []; E.re = []; E.pages = []; for (const x of [wund, world, over, wtop]) x.replaceChildren(); E.gap = 24;
   $('lib').hidden = true; $('edt').hidden = false; try { localStorage.pcOpen = k; } catch { }
   E.size = d.kind === 'doc' ? d.set.size.slice() : [Math.max(...d.pages.map(p => p.sz[0])), 0];
   E.vm = d.kind === 'doc' ? 'c' : d.vm || S.vm || 'c'; E.one = page; floatBar(); buildBars(); tabsBar(); navBtn(); applyHs(); auLoad(k); measure();
@@ -31,7 +31,7 @@ async function openDoc(k, page = 0, quiet) {
 async function closeDoc(stay) {
   if (!E.d) return; if (AU.r) await auStop(); if (!E.d) return; const k = E.k, d = E.d; AU.el.pause(); AU.l = []; AU.cur = AU.src = null; $('aupl').hidden = true; blurText(); flushText(); await Promise.all(E.pages.map(p => savePage(p, true)));
   if (!d.lock) try { d.th = await coverThumb(); } catch { } if (d.chg) { delete d.chg; d.m = Date.now(); await putMeta(k, d); } snap(k); if (!stay) KEYS.clear();
-  clearSel(); E.pages.forEach(unmount); E.d = null; E.k = ''; E.pages = []; world.replaceChildren(); $('find').hidden = true; $('mpan').hidden = true; $('rib').hidden = true; $('side').hidden = true; svR = null; closePop();
+  clearSel(); E.pages.forEach(unmount); E.d = null; E.k = ''; E.pages = []; for (const x of [wund, world, over, wtop]) x.replaceChildren(); $('find').hidden = true; $('mpan').hidden = true; $('rib').hidden = true; $('side').hidden = true; svR = null; closePop();
   if (!stay) { $('edt').hidden = true; $('edt').classList.remove('full'); $('fullx').hidden = true; $('lib').hidden = false; pks = null; try { delete localStorage.pcOpen; } catch { } renderLib(); }
 }
 function measure() {
@@ -50,28 +50,38 @@ function layout(quiet) {
   E.pages = d.pages.map((m, i) => {
     const [w, hh] = psize(m), P = old.get(m.id) || { id: m.id, s: [], o: [], on: false }; old.delete(m.id);
     const { x, y, hid } = q0.at[i]; Object.assign(P, { m, i, w, h: hh, x, y, hid });
-    if (!P.el) { P.el = h('div', { class: 'pg' }); P.ov = h('div', { class: 'ov' }); P.ov.P = P; }
-    const [pt, bg] = ppaper(m); Object.assign(P.el.style, { left: P.x + 'px', top: y + 'px', width: w + 'px', height: hh + 'px', background: paperBg(pt, w, hh, bg) }); const rp = P.bg !== undefined && P.bg !== bg && P.on && P.ok; P.bg = bg; const pk = [pt, bg, w, hh, m.img].join(); if (P.pk !== pk) { P.pk = pk; if (P.pap) { P.pap.width = 0; P.pap.remove(); P.pap = null; } P.pw = null; if (P.on && P.ok && !rp) paintPap(P); }
-    Object.assign(P.ov.style, { left: P.x + 'px', top: y + 'px', width: w + 'px', height: hh + 'px' }); P.ov.classList.toggle('dk', lum(bg) < .2); P.el.classList.toggle('dk', lum(bg) < .2); if (rp) { paintPage(P); P.ov.querySelectorAll('.ob').forEach(x => x.remove()); drawObjs(P); }
-    if (!P.el.parentNode) world.append(P.el); if (!P.ov.parentNode) world.append(P.ov);
+    if (!P.el) { P.el = h('div', { class: 'pg' }); P.ov = h('div', { class: 'ov' }); P.ov.P = P; P.tv = h('div', { class: 'tv' }); P.q = s => [...P.ov.querySelectorAll(s), ...P.tv.querySelectorAll(s)]; }
+    const [pt, bg] = ppaper(m); P.el.style.background = pap(pt).k === 'blanc' ? bg : paperURL(pt, w, hh, bg) + ' 0 0/100% 100%, ' + bg; const rp = P.bg !== undefined && P.bg !== bg && P.on && P.ok; P.bg = bg; const pk = [pt, bg, w, hh, m.img].join(); if (P.pk !== pk) { P.pk = pk; if (P.pap) { P.pap.width = 0; P.pap.remove(); P.pap = null; } P.pw = null; if (P.on && P.ok && !rp) paintPap(P); }
+    for (const e of [P.ov, P.tv]) Object.assign(e.style, { left: P.x + 'px', top: y + 'px', width: w + 'px', height: hh + 'px' }); P.ov.classList.toggle('dk', lum(bg) < .2);  if (rp) { paintPage(P); P.ov.querySelectorAll('.ob').forEach(x => x.remove()); drawObjs(P); }
+    if (!P.el.parentNode) wund.append(P.el); if (!P.ov.parentNode) world.append(P.ov); if (!P.tv.parentNode) wtop.append(P.tv);
     if (P.on && fpEl(P)) fpDress(P, fpOf(P), fpEl(P));
-    P.el.style.display = P.ov.style.display = hid ? 'none' : ''; headFoot(P); return P;
+    P.ov.style.display = P.tv.style.display = hid ? 'none' : ''; placePg(P); headFoot(P); return P;
   });
-  for (const P of old.values()) { unmount(P); P.el.remove(); P.ov.remove(); }
+  for (const P of old.values()) { unmount(P); P.el.remove(); P.ov.remove(); P.tv.remove(); }
   applyZ(); requestAnimationFrame(update); if (!$('side').hidden && !quiet) buildSide();
 }
 function headFoot(P) {
-  P.el.querySelectorAll('.hf').forEach(x => x.remove()); const m = E.d.set; if (E.d.kind !== 'doc') return;
-  for (const q of hfList(P)) P.el.append(h('div', { class: 'hf', style: { left: m.ml + 'px', right: m.mr + 'px', top: q.y + 'px', textAlign: q.al } }, q.t));
+  P.ov.querySelectorAll('.hf').forEach(x => x.remove()); const m = E.d.set; if (E.d.kind !== 'doc') return;
+  for (const q of hfList(P)) P.ov.append(h('div', { class: 'hf', style: { left: m.ml + 'px', right: m.mr + 'px', top: q.y + 'px', textAlign: q.al } }, q.t));
 }
 function hfList(P) { const m = E.d.set, o = [], n = `${P.i + 1}`; if (m.head) o.push({ t: m.head, y: Math.max(12, m.mt / 2 - 8), al: 'left' }); const y = P.h - Math.max(28, m.mb / 2 + 8); if (m.foot) o.push({ t: m.foot, y, al: 'left' }); if (m.num) o.push({ t: m.num === 2 ? `${n} / ${E.pages.length || E.d.pages.length}` : n, y, al: m.foot ? 'right' : 'center' }); return o; }
 
 // ---- zoom ----
-function applyZ() { world.style.transform = `scale(${E.z})`; world.style.width = E.W + 'px'; world.style.height = E.H + 'px'; world.style.setProperty('--iz', 1 / E.z); const H = $('hold'); { const w = E.W * E.z, D = dpr(), g = sc.clientWidth - w; H.style.width = (g > 0 ? sc.clientWidth - 2 * Math.round(g / 2 * D) / D : w) + 'px'; } H.style.height = E.H * E.z + 'px'; H.style.marginTop = (E.d.kind === 'doc' ? 68 : 16) + 'px'; H.style.marginBottom = Math.round(stageR.height * .5) + 'px'; }
+// Le papier et l'encre sont posés en taille réelle, hors du bloc agrandi : le système n'a jamais à les étirer.
+// Ordre : #under (papier) < #world (texte, images) < #over (encre) < #wtop (caches, commentaires, sélection).
+function placeCv(P, k) {
+  const c = P[k], w = k === 'pap' ? P.pw : P.win; if (!c || !w) return; const D = dpr(), x = c.w || w, s = E.z / x.R, one = Math.abs(s * D - 1) < 1e-4, q = v => one ? Math.round(v * D) / D : v;
+  Object.assign(c.style, { left: q((P.x + x.b[0]) * E.z) + 'px', top: q((P.y + x.b[1]) * E.z) + 'px', width: (one ? c.width / D : c.width * s) + 'px', height: (one ? c.height / D : c.height * s) + 'px', display: P.hid ? 'none' : '' });
+}
+function placePg(P) {
+  const on = P.on && !P.hid; P.el.style.display = on ? '' : 'none'; if (on) Object.assign(P.el.style, { left: P.x * E.z + 'px', top: P.y * E.z + 'px', width: P.w * E.z + 'px', height: P.h * E.z + 'px' });
+  for (const k of ['pap', 'hlc', 'ink']) placeCv(P, k);
+}
+function applyZ() { for (const x of [world, wtop]) { x.style.transform = `scale(${E.z})`; x.style.width = E.W + 'px'; x.style.height = E.H + 'px'; } for (const P of E.pages) if (P.on) placePg(P); const H = $('hold'); H.style.setProperty('--iz', 1 / E.z); { const w = E.W * E.z, D = dpr(), g = sc.clientWidth - w; H.style.width = (g > 0 ? sc.clientWidth - 2 * Math.round(g / 2 * D) / D : w) + 'px'; } H.style.height = E.H * E.z + 'px'; H.style.marginTop = (E.d.kind === 'doc' ? 68 : 16) + 'px'; H.style.marginBottom = Math.round(stageR.height * .5) + 'px'; }
 let zt; function zoomTo(z, cx, cy) {
   z = clamp(z, .3, 5); const r = world.getBoundingClientRect(), wxp = (cx - r.left) / E.z, wy = (cy - r.top) / E.z; E.z = z; applyZ();
   const q = world.getBoundingClientRect(); sc.scrollLeft += q.left + wxp * z - cx; sc.scrollTop += q.top + wy * z - cy;
-  const t = $('zoomtag'); t.textContent = Math.round(z / fitZ() * 100) + ' %'; t.classList.add('on'); clearTimeout(zt); zt = setTimeout(() => { t.classList.remove('on'); rerender(); }, 120); sharp();
+  const t = $('zoomtag'); t.textContent = Math.round(z / fitZ() * 100) + ' %'; t.classList.add('on'); clearTimeout(zt); zt = setTimeout(() => { t.classList.remove('on'); rerender(1); }, 120); sharp();
 }
 const fitZ = () => Math.min((stageR.width - (stageR.width > 700 ? 56 : 12)) / E.W, 1.6);
 function fitWidth() { const y = sc.scrollTop / E.z; E.z = fitZ(); applyZ(); sc.scrollTop = y * E.z; rerender(); }
@@ -92,10 +102,10 @@ function load(P) {
   return P.ld ||= getPage(E.k, P.id).then(r => { P.s = (r?.s || []).map(unpack); P.o = r?.o || []; P.tx = r?.tx; P.oc = r?.oc; P.ocn = r?.ocn; P.ok = true; }).catch(e => { P.ld = null; throw e; });
 }
 async function mount(P) {
-  P.on = true; if (P.m.img && !P.el.querySelector('img')) { const u = await assetURL(P.m.img, E.d); if (P.on) P.el.prepend(h('img', { src: u, alt: '' })); }
+  P.on = true; placePg(P); if (P.m.img && !P.el.querySelector('img')) { const u = await assetURL(P.m.img, E.d); if (P.on) P.el.prepend(h('img', { src: u, alt: '' })); }
   const k = E.k; await load(P); if (P.on && E.k === k) { paintPage(P); drawObjs(P); auBadge(P); }
 }
-function unmount(P) { P.on = false; for (const c of ['ink', 'hlc', 'pap']) if (P[c]) { P[c].width = P[c].height = 0; P[c].remove(); P[c] = null; } P.win = P.pw = null; P.ov.querySelectorAll('.ob,.tp,.cmk,.cxs,.aub,.aus').forEach(x => x.remove()); P.el.querySelector('img')?.remove(); }
+function unmount(P) { P.on = false; P.el.style.display = 'none'; for (const c of ['ink', 'hlc', 'pap']) if (P[c]) { P[c].width = P[c].height = 0; P[c].remove(); P[c] = null; } P.win = P.pw = null; P.q('.ob,.tp,.cmk,.cxs,.aub,.aus').forEach(x => x.remove()); P.el.querySelector('img')?.remove(); }
 // Fenêtre dessinée d'une page, calée sur les pixels de l'écran : un point du canevas = un point de l'écran, donc rien n'est flou.
 function wantWin(P, live) {
   const D = dpr(); let R = E.z * D, x0 = 0, y0 = 0, x1 = P.w, y1 = P.h;
@@ -107,9 +117,9 @@ function wantWin(P, live) {
   const fl = (v, o) => Math.floor((v + o) * R + .01) / R - o, ce = (v, o) => Math.ceil((v + o) * R - .01) / R - o;
   return { b: [fl(x0, P.x), fl(y0, P.y), ce(x1, P.x), ce(y1, P.y)], R };
 }
-function covers(P, w = P.win) { if (!w) return false; const R = wantWin(P); if (Math.abs(R.R / w.R - 1) > .003) return false; return seen(P, w); }
+function covers(P, w = P.win) { if (!w) return false; const R = wantWin(P); if (Math.abs(R.R / w.R - 1) > 1e-5) return false; return seen(P, w); }
 function seen(P, w) { const v = view(), c = [clamp(v[0] - P.x, 0, P.w), clamp(v[1] - P.y, 0, P.h), clamp(v[0] - P.x + v[2], 0, P.w), clamp(v[1] - P.y + v[3], 0, P.h)]; return c[2] <= c[0] || c[3] <= c[1] || c[0] >= w.b[0] - .5 && c[1] >= w.b[1] - .5 && c[2] <= w.b[2] + .5 && c[3] <= w.b[3] + .5; }
-function rerender() { if (!E.d || E.act || E.pinch) return; for (const P of E.pages) if (P.on && P.ok) { if (!covers(P)) paintPage(P); else if (!covers(P, P.pw)) paintPap(P); } placeSel(); }
+function rerender(f) { if (!E.d || E.act || E.pinch && !f) return; for (const P of E.pages) if (P.on && P.ok) { if (!covers(P)) paintPage(P); else if (!covers(P, P.pw)) paintPap(P); } placeSel(); }
 // Pendant le zoom et le défilement : on redessine au fil du geste, tant que cela reste assez rapide pour ne pas le freiner.
 let shT = 0; function sharp() {
   if (!E.d || E.act || performance.now() < shT) return; const t = performance.now(), R = E.z * dpr(), v = view(); let n = 0;
@@ -120,12 +130,12 @@ let shT = 0; function sharp() {
   }
   if (n) shT = performance.now() + Math.max(50, (performance.now() - t) * 3);
 }
-const sizeCv = (c, w) => { c.width = Math.max(1, Math.round((w.b[2] - w.b[0]) * w.R)); c.height = Math.max(1, Math.round((w.b[3] - w.b[1]) * w.R)); Object.assign(c.style, { left: w.b[0] + 'px', top: w.b[1] + 'px', width: c.width / w.R + 'px', height: c.height / w.R + 'px' }); };
+const sizeCv = (c, w) => { c.w = w; c.width = Math.max(1, Math.round((w.b[2] - w.b[0]) * w.R)); c.height = Math.max(1, Math.round((w.b[3] - w.b[1]) * w.R)); };
 // Papier : dessiné à la définition de l'écran par-dessus le fond, qui ne sert plus que de secours pendant un geste rapide.
 function paintPap(P, live) {
   const w = P.pw = wantWin(P, live), [pt, bg] = ppaper(P.m), p = pap(pt); if (P.m.img) return void pdfSharp(P, w);
   if (p.k === 'blanc' && !p.g) { if (P.pap) { P.pap.width = 0; P.pap.remove(); P.pap = null; } return; }
-  if (!P.pap) P.el.prepend(P.pap = h('canvas', { class: 'pap' })); sizeCv(P.pap, w);
+  if (!P.pap) P.el.after(P.pap = h('canvas', { class: 'pap' })); sizeCv(P.pap, w); placeCv(P, 'pap');
   const x = P.pap.getContext('2d', { alpha: false }); x.setTransform(w.R, 0, 0, w.R, -w.b[0] * w.R, -w.b[1] * w.R); drawPaper(x, pt, P.w, P.h, bg);
 }
 // PDF importé : au-delà de la définition de son image, la partie visible est redessinée depuis le fichier d'origine.
@@ -137,16 +147,16 @@ async function pdfSharp(P, w) {
   P.pt?.cancel(); P.pt = null; const drop = () => { if (P.pap) { P.pap.width = 0; P.pap.remove(); P.pap = null; } }; if (!P.m.pf || w.R <= 2.25 || w.b[2] - w.b[0] < 1 || w.b[3] - w.b[1] < 1) return drop();
   const d = await pdfOf(P.m.pf, E.d); if (!d || P.pw !== w || !P.on) return; const c = h('canvas', { class: 'pap' });
   try { const g = await d.getPage(P.m.pn + 1); if (P.pw !== w || !P.on) return; const v0 = g.getViewport({ scale: 1 }); sizeCv(c, w); const x = c.getContext('2d', { alpha: false }); P.pt = g.render({ canvasContext: x, viewport: g.getViewport({ scale: P.w / v0.width * w.R, offsetX: -w.b[0] * w.R, offsetY: -w.b[1] * w.R }), background: '#fff' }); await P.pt.promise; } catch { c.width = 0; return; }
-  if (P.pw !== w || !P.on) { c.width = 0; return; } P.pt = null; drop(); P.pap = c; const i = P.el.querySelector('img'); i ? i.after(c) : P.el.prepend(c);
+  if (P.pw !== w || !P.on) { c.width = 0; return; } P.pt = null; drop(); P.pap = c; placeCv(P, 'pap'); P.el.after(c);
 }
 function cv(P, k) {
-  if (P[k]) return P[k].getContext('2d'); const c = h('canvas', { class: k }); P[k] = c; const w = P.win;
+  if (P[k]) return P[k].getContext('2d'); const c = h('canvas', { class: k + (dkOf(P) ? ' dk' : '') }); P[k] = c; const w = P.win;
   sizeCv(c, w);
-  const firstTape = P.ov.querySelector('.tp'); if (k === 'hlc') P.ov.insertBefore(c, P.ink || firstTape); else P.ov.insertBefore(c, firstTape);
+  placeCv(P, k); over.append(c);
   const x = c.getContext('2d'); x.dk = dkOf(P); x.setTransform(w.R, 0, 0, w.R, -w.b[0] * w.R, -w.b[1] * w.R); return x;
 }
 function paintPage(P) { paintInk(P); if (!covers(P, P.pw)) paintPap(P); }
-function paintInk(P, live) { const t0 = performance.now(); for (const k of ['ink', 'hlc']) if (P[k]) { P[k].width = 0; P[k].remove(); P[k] = null; } P.win = wantWin(P, live); cv(P, 'ink'); for (const s of P.s) if (!P.hide?.has(s)) drawStroke(cv(P, isHL(s) ? 'hlc' : 'ink'), s); P.ms = performance.now() - t0; }
+function paintInk(P, live) { const t0 = performance.now(); placePg(P); for (const k of ['ink', 'hlc']) if (P[k]) { P[k].width = 0; P[k].remove(); P[k] = null; } P.win = wantWin(P, live); cv(P, 'ink'); for (const s of P.s) if (!P.hide?.has(s)) drawStroke(cv(P, isHL(s) ? 'hlc' : 'ink'), s); P.ms = performance.now() - t0; }
 function repaint(P, bb) {
   if (!P.on || !P.win || !bb) return; const b = [bb[0] - 2, bb[1] - 2, bb[2] + 2, bb[3] + 2];
   for (const k of ['hlc', 'ink']) { if (k === 'hlc' && !P.hlc && !P.s.some(isHL)) continue; const x = cv(P, k); x.save(); x.beginPath(); x.rect(b[0], b[1], b[2] - b[0], b[3] - b[1]); x.clip(); x.clearRect(b[0], b[1], b[2] - b[0], b[3] - b[1]); for (const s of P.s) if ((k === 'hlc') === isHL(s) && hitBB(s.bb, b) && !P.hide?.has(s)) drawStroke(x, s); x.restore(); }
@@ -155,9 +165,8 @@ function repaint(P, bb) {
 // ---- objets : images, blocs de texte, ruban cache ----
 function drawObjs(P) {
   const act = document.activeElement?.closest?.('.ob'), keep = act && act.parentNode === P.ov ? act.dataset.id : null;
-  P.ov.querySelectorAll('.ob,.tp,.cmk').forEach(x => { if (x.dataset.id !== keep || !P.o.some(o => o.id === keep)) x.remove(); });
-  const first = P.hlc || P.ink;
-  for (const o of P.o) { if (o.id === keep || o.k === 'cx') continue; const e = mkObj(P, o); o.k === 'tape' || o.k === 'cm' ? P.ov.append(e) : P.ov.insertBefore(e, first); } cxDraw(P);
+  P.q('.ob,.tp,.cmk').forEach(x => { if (x.dataset.id !== keep || !P.o.some(o => o.id === keep)) x.remove(); });
+  for (const o of P.o) { if (o.id === keep || o.k === 'cx') continue; const e = mkObj(P, o); o.k === 'tape' || o.k === 'cm' ? P.tv.append(e) : P.ov.append(e); } cxDraw(P);
 }
 const place = (e, o) => o.fp ? 0 : Object.assign(e.style, { left: o.x + 'px', top: o.y + 'px', width: o.w + 'px', height: o.k === 'img' ? o.h + 'px' : '', transform: o.r ? `rotate(${o.r}deg)` : '' });
 function mkObj(P, o) {
@@ -212,7 +221,7 @@ async function step(from, to, k) {
   if (E.act) return; flushText(); const x = from.pop(); if (!x) return; to.push(x); clearSel();
   if (x.body) setBody(k ? x.b : x.a); else if (x.fl) await fpUndo(k ? x.b : x.a);
   else if (x.pages) { E.d.pages = (k ? x.b : x.a).slice(); layout(); touchDoc(); }
-  else { const P = E.pages.find(p => p.id === x.P); if (P) { await load(P); const v = view(); if (P.y > v[1] + v[3] || P.y + P.h < v[1]) goPage(P.i, 1); document.activeElement?.closest?.('.ob')?.querySelector('.rt').blur(); P.ov.querySelectorAll('.ob,.cmk').forEach(e => e.remove()); setPage(P, k ? x.s1 : x.s0, k ? x.o1 : x.o0); if (P.on) drawObjs(P); } }
+  else { const P = E.pages.find(p => p.id === x.P); if (P) { await load(P); const v = view(); if (P.y > v[1] + v[3] || P.y + P.h < v[1]) goPage(P.i, 1); document.activeElement?.closest?.('.ob')?.querySelector('.rt').blur(); P.q('.ob,.cmk').forEach(e => e.remove()); setPage(P, k ? x.s1 : x.s0, k ? x.o1 : x.o0); if (P.on) drawObjs(P); } }
   undoState();
 }
 const undo = () => step(E.un, E.re, 0), redo = () => step(E.re, E.un, 1);
@@ -337,7 +346,7 @@ function clearSel() { $('sel')?.remove(); $('selm')?.remove(); if (E.sel) { cons
 function drawSel() {
   $('sel')?.remove(); $('selm')?.remove(); const { P, bb } = E.sel;
   const f = h('div', { id: 'sel', style: `left:${P.x + bb[0] - 6}px;top:${P.y + bb[1] - 6}px;width:${bb[2] - bb[0] + 12}px;height:${bb[3] - bb[1] + 12}px` }, h('div', { class: 'h', 'data-h': 'size', style: 'left:100%;top:100%' }, h('i')), h('div', { class: 'h', 'data-h': 'sx', style: 'left:100%;top:50%' }, h('i')), h('div', { class: 'h', 'data-h': 'sy', style: 'left:0;top:100%' }, h('i')), h('div', { class: 'h', 'data-h': 'rot', style: 'left:50%;top:calc(100% + 28px*var(--iz))' }, h('i', {}, ic('rotate'))));
-  f.addEventListener('pointerdown', selDrag); world.append(f);
+  f.addEventListener('pointerdown', selDrag); wtop.append(f);
   $('stage').append(selBar()); placeSel();
 }
 function placeSel() { const m = $('selm'), f = $('sel'); if (!m || !f) return; const r = f.getBoundingClientRect(), w = m.offsetWidth; m.style.left = clamp(r.left - stageR.left + r.width / 2 - w / 2, 8, Math.max(8, stageR.width - w - 8)) + 'px'; let y = r.top - stageR.top - 62; if (y < 8) y = Math.min(r.bottom - stageR.top + 60, stageR.height - 60); m.style.top = Math.max(8, y) + 'px'; }
@@ -350,7 +359,7 @@ function selDrag(e) {
   e.preventDefault(); e.stopPropagation(); const f = $('sel'), S0 = E.sel, { P, s, o, bb } = S0, k = e.target.closest('.h')?.dataset.h || 'move'; f.setPointerCapture(e.pointerId); $('selm').style.visibility = 'hidden';
   // l'encre choisie est dessinée une fois, puis seul le cadre bouge
   if (s.size) { const R = Math.min(E.z * dpr(), Math.sqrt(9e6 / ((bb[2] - bb[0]) * (bb[3] - bb[1]) + 1))), c = h('canvas', { width: Math.ceil((bb[2] - bb[0]) * R), height: Math.ceil((bb[3] - bb[1]) * R), style: `left:${6}px;top:${6}px;width:${bb[2] - bb[0]}px;height:${bb[3] - bb[1]}px` }), x = c.getContext('2d'); x.dk = dkOf(P); x.setTransform(R, 0, 0, R, -bb[0] * R, -bb[1] * R); for (const q of s) { x.globalAlpha = isHL(q) ? .5 : 1; drawStroke(x, q); } f.prepend(c); P.hide = s; paintPage(P); }
-  const els = P.o.filter(x => o.has(x.id)).map(x => [x, P.ov.querySelector(`[data-id="${x.id}"]`)]), x0 = e.clientX, y0 = e.clientY, w = bb[2] - bb[0], hh = bb[3] - bb[1], cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2; let dx = 0, dy = 0, q = 1, qx = 1, qy = 1, an = 0, moved = false;
+  const els = P.o.filter(x => o.has(x.id)).map(x => [x, P.q(`[data-id="${x.id}"]`)[0]]), x0 = e.clientX, y0 = e.clientY, w = bb[2] - bb[0], hh = bb[3] - bb[1], cx = (bb[0] + bb[2]) / 2, cy = (bb[1] + bb[3]) / 2; let dx = 0, dy = 0, q = 1, qx = 1, qy = 1, an = 0, moved = false;
   const wr = world.getBoundingClientRect(), a0 = Math.atan2(y0 - wr.top - (P.y + cy) * E.z, x0 - wr.left - (P.x + cx) * E.z);
   const fp = (x, y) => k === 'move' ? [x + dx, y + dy] : k[0] === 's' ? [bb[0] + (x - bb[0]) * qx, bb[1] + (y - bb[1]) * qy] : [cx + (x - cx) * Math.cos(an) - (y - cy) * Math.sin(an), cy + (x - cx) * Math.sin(an) + (y - cy) * Math.cos(an)];
   const fo = x => { if (x.k === 'tape') { const [x1, y1] = fp(x.x1, x.y1), [x2, y2] = fp(x.x2, x.y2); return { ...x, x1, y1, x2, y2, w: x.w * q }; } if (x.k === 'cm') { const [a, b] = fp(x.x + 15, x.y + 15); return { ...x, x: a - 15, y: b - 15 }; } const H = oh(P, x), [a, b] = fp(x.x + x.w / 2, x.y + H / 2), n = { ...x, w: x.w * qx, r: ((x.r || 0) + an * 180 / Math.PI) % 360 }; if (x.k === 'img') n.h = x.h * qy; const nh = x.k === 'img' ? n.h : H; n.x = a - n.w / 2; n.y = k[0] === 's' && x.k !== 'img' ? bb[1] + (x.y - bb[1]) * qy : b - nh / 2; return n; };
@@ -358,7 +367,7 @@ function selDrag(e) {
     dx = (m.clientX - x0) / E.z; dy = (m.clientY - y0) / E.z; if (Math.abs(dx) + Math.abs(dy) > 1) moved = true; if (k[0] === 's') { if (k === 'size') q = qx = qy = clamp(Math.max((w + dx) / w, (hh + dy) / hh), .1, 12); else if (k === 'sx') qx = clamp((w + dx) / w, .1, 12); else qy = clamp((hh + dy) / hh, .1, 12); f.style.transformOrigin = '6px 6px'; f.style.transform = `scale(${qx},${qy})`; } else if (k === 'rot') { an = Math.atan2(m.clientY - wr.top - (P.y + cy) * E.z, m.clientX - wr.left - (P.x + cx) * E.z) - a0; const st = Math.round(an / (Math.PI / 4)) * Math.PI / 4; if (Math.abs(an - st) < .05) an = st; f.style.transform = `rotate(${an}rad)`; } else f.style.transform = `translate(${dx}px,${dy}px)`;
     for (const [x, el] of els) if (el) { const n = fo(x); if (x.k === 'tape') el.style.transform = k === 'move' ? `translate(${dx}px,${dy}px) rotate(${Math.atan2(x.y2 - x.y1, x.x2 - x.x1)}rad)` : el.style.transform; else place(el, n); } cxDraw(P);
   };
-  const up = () => { f.removeEventListener('pointermove', mv); if (!moved) { P.hide = null; paintPage(P); drawSel(); return; } const c = fp(cx, cy)[1] + P.y, cX = fp(cx, cy)[0] + P.x, P2 = k === 'move' ? E.pages.find(p => vis1(p) && c >= p.y && c < p.y + p.h && cX >= p.x - E.gap && cX < p.x + p.w + E.gap && p.ok) : P; P.ov.querySelectorAll('.ob,.cmk').forEach(x => o.has(x.dataset.id) && x.remove()); selMap(x => xform(x, fp, q), fo, P2); };
+  const up = () => { f.removeEventListener('pointermove', mv); if (!moved) { P.hide = null; paintPage(P); drawSel(); return; } const c = fp(cx, cy)[1] + P.y, cX = fp(cx, cy)[0] + P.x, P2 = k === 'move' ? E.pages.find(p => vis1(p) && c >= p.y && c < p.y + p.h && cX >= p.x - E.gap && cX < p.x + p.w + E.gap && p.ok) : P; P.q('.ob,.cmk').forEach(x => o.has(x.dataset.id) && x.remove()); selMap(x => xform(x, fp, q), fo, P2); };
   f.addEventListener('pointermove', mv); f.addEventListener('pointerup', up, { once: true }); f.addEventListener('pointercancel', up, { once: true });
 }
 const selData = () => { const { P, s, o, bb } = E.sel; return { s: P.s.filter(x => s.has(x)), o: P.o.filter(x => o.has(x.id) || x.k === 'cx' && o.has(x.a) && o.has(x.b)), bb, as: E.d.as }; };
@@ -402,7 +411,8 @@ sc.addEventListener('click', e => {   // outil Texte : toucher crée un bloc ; l
   if (E.d.kind === 'doc' && !E.box) { if (!e.target.closest('#ed') && document.activeElement !== $('ed')) { const q = document.caretRangeFromPoint?.(e.clientX, e.clientY); $('ed').focus({ preventScroll: true }); if (q && $('ed').contains(q.startContainer)) { getSelection().removeAllRanges(); getSelection().addRange(q); } } return; }
   if (!P.ok) return; if (S.tmode === 'page' && !E.box) return fpOpen(P, e); if (document.querySelector('.ob.act') && !E.box) { blurText(); return; } E.box = false; newText(P, x - 6, Math.max(0, y - 18));
 });
-for (const g of ['gesturestart', 'gesturechange']) document.addEventListener(g, e => e.preventDefault());
+for (const g of ['gesturestart', 'gesturechange', 'gestureend']) document.addEventListener(g, e => e.preventDefault(), { passive: false });
+for (const g of ['touchstart', 'touchmove']) document.addEventListener(g, e => { if (e.touches.length > 1 && e.cancelable) e.preventDefault(); }, { passive: false });   // sinon iPadOS agrandit toute la page, et tout devient flou
 document.addEventListener('dblclick', e => { if (!e.target.closest('.rt,input')) e.preventDefault(); });
 $('stage').addEventListener('wheel', e => { if (e.ctrlKey || e.metaKey) { e.preventDefault(); zoomTo(E.z * Math.exp(-e.deltaY / 300), e.clientX, e.clientY); } }, { passive: false });
 sc.addEventListener('contextmenu', e => { if (!e.target.closest('.rt')) e.preventDefault(); });

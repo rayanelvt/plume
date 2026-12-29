@@ -31,7 +31,7 @@ const SECT = {
 };
 let secN = 'Apparence';
 function draw(g, n) { secN = n; const [, f] = SECT[n]; g.replaceChildren(h('h2', {}, n), ...f(g).filter(Boolean)); g.parentNode?.querySelectorAll('nav button').forEach(b => b.classList.toggle('on', b.dataset.n === n)); }
-function settingsHub(n = secN) { const g = h('div', { class: 'sbody' }), nav = h('nav', { 'aria-label': 'Rubriques des réglages' }, Object.entries(SECT).map(([k, [i]]) => h('button', { 'data-n': k, onclick: () => { draw(g, k); g.scrollTop = 0; } }, ic(i), h('span', {}, k)))); const w = h('div', { class: 'hub' }, nav, g); dialog('Réglages', w); w.closest('.dlg').classList.add('wide'); draw(g, SECT[n] ? n : 'Apparence'); }
+function settingsHub(n = secN) { const g = h('div', { class: 'sbody' }), nav = h('nav', { 'aria-label': 'Rubriques des réglages' }, Object.entries(SECT).map(([k, [i]]) => h('button', { 'data-n': k, onclick: () => { draw(g, k); g.scrollTop = 0; } }, ic(i), h('span', {}, k))), h('small', { class: 'ver' }, 'Version 3')); const w = h('div', { class: 'hub' }, nav, g); dialog('Réglages', w); w.closest('.dlg').classList.add('wide'); draw(g, SECT[n] ? n : 'Apparence'); }
 const settingsDlg = () => settingsHub('Écriture');
 
 addEventListener('keydown', e => {

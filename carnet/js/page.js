@@ -165,5 +165,5 @@ function guides() {
       const mv = m => { const d = V ? (m.clientX - x0) / E.z * (k === 'l' ? 1 : -1) : (m.clientY - y0) / E.z * (k === 't' ? 1 : -1); n = clamp(Math.round((c[k] + d) / CM * 10) / 10 * CM, 0, (V ? P.w : P.h) / 2 - 60); pos(e, k, n); t.textContent = cm(n); t.classList.add('on'); };
       const up = () => { q.removeEventListener('pointermove', mv); t.classList.remove('on'); if (n !== c[k]) mset({ [k]: n }); }; q.addEventListener('pointermove', mv); q.addEventListener('pointerup', up, { once: true }); q.addEventListener('pointercancel', up, { once: true });
     }); g.append(e);
-  } world.append(g);
+  } wtop.append(g);
 }
