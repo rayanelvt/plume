@@ -277,3 +277,4 @@ final class Doigt: XCTestCase {
     func testTourDiapos() { tour("private:factory/simpress", "Couleur du texte") }
 }
 
+
