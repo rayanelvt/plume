@@ -1,6 +1,8 @@
 // Commun au Mac et à l'iPad : parler au moteur, lire l'état d'une commande.
 #include <map>
 #include <exception>
+#include <com/sun/star/drawing/XDrawPage.hpp>
+#include <com/sun/star/drawing/XDrawView.hpp>
 #include <com/sun/star/awt/InvalidateStyle.hpp>
 #include <com/sun/star/awt/XWindowPeer.hpp>
 #include <com/sun/star/awt/XSystemDependentWindowPeer.hpp>

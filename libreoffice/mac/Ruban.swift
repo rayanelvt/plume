@@ -380,7 +380,7 @@ private struct Special: View {
     @State private var ouvert = false
     @State private var teinte = false
     private static let modele: [String: (String, String)] = ["@tableau": ("Tableau", "tablecells"), "@bordures": ("Bordures", "square.split.2x2"), "@transition": ("Transition", "rectangle.2.swap"), "@fond": ("Fond", "paintbrush.pointed"), "@formes": ("Forme", "square.on.circle"), "@marges": ("Marges", "rectangle.inset.filled"), "@orientation": ("Orientation", "rectangle.portrait.rotate"),
-        "@format": ("Format", "doc"), "@colonnes": ("Colonnes", "text.alignleft"), "@entete": ("En-tête, pied", "rectangle.topthird.inset.filled"), "@disposition": ("Disposition", "rectangle.split.2x2"), "@diagramme": ("Diagramme", "chart.bar"), "@theme": ("Thème", "swatchpalette"), "@genre": ("Type", "chart.bar.xaxis"), "@donnees": ("Données", "tablecells"), "@teintes": ("Couleurs", "swatchpalette"), "@zoom": ("Zoom", "magnifyingglass")]
+        "@format": ("Format", "doc"), "@ecran": ("Format", "rectangle.ratio.16.to.9"), "@colonnes": ("Colonnes", "text.alignleft"), "@entete": ("En-tête, pied", "rectangle.topthird.inset.filled"), "@disposition": ("Disposition", "rectangle.split.2x2"), "@diagramme": ("Diagramme", "chart.bar"), "@theme": ("Thème", "swatchpalette"), "@genre": ("Type", "chart.bar.xaxis"), "@donnees": ("Données", "tablecells"), "@teintes": ("Couleurs", "swatchpalette"), "@zoom": ("Zoom", "magnifyingglass")]
     var body: some View {
         let (nom, s) = Self.modele[quoi] ?? (quoi, "")
         Button { if ["@tableau", "@formes", "@diagramme", "@theme", "@genre", "@donnees", "@teintes", "@bordures"].contains(quoi) { ouvert.toggle() } else if quoi == "@fond" { teinte.toggle() } else { menu().montre(sous: a.vue ?? NSView()) } } label: {
@@ -437,6 +437,11 @@ private struct Special: View {
                 m.ajoute(n, coche: egal(p("Width"), Double(x)) && egal(p("Height"), Double(y))) { [vie] in vie.pose(["Width:long": x, "Height:long": y], sur: "page") }
             }
             m.addItem(.separator()); m.ajoute("Autre format…") { [vie] in vie.fais("PageDialog") }
+        case "@ecran": // tout ce qui est sur les diapositives suit la nouvelle taille
+            for (n, l, h) in [("Grand écran, 16:9", 28000, 15750), ("Écran, 16:10", 28000, 17500), ("Standard, 4:3", 28000, 21000), ("A4 paysage", 29700, 21000), ("A4 portrait", 21000, 29700), ("Carré", 21000, 21000)] {
+                m.ajoute(n, coche: egal(p("Width"), Double(l)) && egal(p("Height"), Double(h))) { [vie] in vie.fais("AttributePageSize", ["AttributePageSize.Width:long": l, "AttributePageSize.Height:long": h]) }
+            }
+            m.addItem(.separator()); m.ajoute("Autre format…") { [vie] in vie.fais("SlideSetup") }
         case "@colonnes":
             for (i, n) in ["Une", "Deux", "Trois", "Quatre"].enumerated() { m.ajoute(n, coche: Int(p("colonnes")) == i + 1) { [vie] in vie.pose(["colonnes": i + 1], sur: "page") } }
             m.addItem(.separator()); m.ajoute("Autres colonnes…") { [vie] in vie.fais("FormatColumns") }

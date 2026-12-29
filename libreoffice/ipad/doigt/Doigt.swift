@@ -117,6 +117,9 @@ final class Doigt: XCTestCase {
     }
     /// Écrire dans une diapo, des trois façons : deux touchers, un toucher puis taper, un toucher sur un cadre déjà choisi.
     func essaieDiapo() {
+        func large() -> String { let s = demande("situation"); return s.contains("\"page.Height\" = 21000") ? "4:3" : s.contains("\"page.Height\" = 15750") ? "16:9" : "?" }
+        let d = large(); touche(bouton("Diapositive")); touche(bouton("Format")); dors(1); photo("format diapo"); touche(bouton("Standard, 4:3")); dors(2); juge(d == "16:9" && large() == "4:3", "le format des diapos se change (\(d) puis \(large()))"); photo("diapo 4 3")
+        demande("cmd Undo"); dors(2); touche(bouton("Accueil")); dors(1)
         let titre = app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.32))
         func lu(_ t: String, _ n: String) { dors(1.5); demande("cmd SelectAll"); let r = demande("choix"); juge(r.contains(t), n); if !r.contains(t) { dit("   lu : " + r.suffix(200)) }; photo(n); demande("touche 1281"); demande("touche 1281"); dors(0.5) }
         titre.doubleTap(); dors(1.5); app.typeText("Mon exposé"); lu("Mon exposé", "le titre de la diapo se tape")

@@ -326,6 +326,7 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
             }
         }
         if ([genre isEqual:@"forme"] && self.estDiagramme) genre = @"diagramme";
+        if (uno::Reference<drawing::XDrawView> d(k, uno::UNO_QUERY); d.is()) lit(uno::Reference<beans::XPropertySet>(d->getCurrentPage(), uno::UNO_QUERY), @"page.", {"Width", "Height"});
         r[@"genre"] = genre;
     } catch (const uno::Exception &) {} } @catch (NSException *) {}
     return r;
