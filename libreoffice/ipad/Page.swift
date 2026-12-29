@@ -198,10 +198,13 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
 
     // MARK: Le doigt, le Pencil, la souris
 
-    private var dernier = (Date.distantPast, CGPoint.zero, 0)
+    private var dernier = (Date.distantPast, CGPoint.zero, 0), vise = CGPoint.zero
     @objc private func touche1(_ g: UITapGestureRecognizer) {
-        let p = g.location(in: fond), proche = Date().timeIntervalSince(dernier.0) < 0.35 && hypot(p.x - dernier.1.x, p.y - dernier.1.y) < 24
-        dernier = (Date(), p, proche ? dernier.2 % 3 + 1 : 1); let d = document(p), n = Int32(dernier.2)
+        let p = g.location(in: self), proche = Date().timeIntervalSince(dernier.0) < 0.35 && hypot(p.x - dernier.1.x, p.y - dernier.1.y) < 24
+        dernier = (Date(), p, proche ? dernier.2 % 3 + 1 : 1)
+        // Le clavier qui arrive peut déplacer la page entre deux touchers : le second vise le même endroit que le premier.
+        if !proche { vise = document(g.location(in: fond)) }
+        let d = vise, n = !calc && !objet.isNull && !curseurVisible && !proche && objet.contains(d) ? 2 : Int32(dernier.2) // toucher un cadre déjà choisi : on y écrit
         touchee(); if clavier { becomeFirstResponder() }
         let m: Int32 = g.modifierFlags.contains(.shift) ? 0x1000 : g.modifierFlags.contains(.command) ? 0x2000 : 0
         feuille?.souris(0, a: d, fois: n, bouton: 1, touches: m); feuille?.souris(1, a: d, fois: n, bouton: 1, touches: m)

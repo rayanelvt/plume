@@ -98,6 +98,16 @@ final class Doigt: XCTestCase {
         touche(bouton("Panneau de réglages")); dors(0.8); photo("panneau"); touche(bouton("Panneau de réglages"))
     }
 
+    /// Le doigt tombe-t-il sur ce qu'on voit ? On compare la place annoncée des boutons et la photo.
+    func testVise() {
+        guard lance("private:factory/swriter", "Surligneur") else { return }
+        func gras(_ x: CGFloat, _ y: CGFloat) -> String { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)).tap(); dors(1.2); let r = demande("lis Bold Italic Underline").replacingOccurrences(of: "\n", with: " "); return String(r.suffix(230)) }
+        dit("   écran \(app.frame)"); photo("avant")
+        for n in ["Police", "Taille", "Gras", "Italique", "Souligné", "Couleur du texte", "Surligneur", "Accueil", "Documents", "Rechercher"] { dit("   \(n) \(bouton(n).frame) touchable \(bouton(n).isHittable)") }
+        let f = bouton("Gras").frame
+        for d in [-30, -20, -10, 0, 10, 20] as [CGFloat] { dit("   à \(d) du milieu de Gras : " + gras(f.midX + d, f.midY)); photo("vise") }
+        bouton("Gras").tap(); dors(1.2); dit("   par son nom : " + demande("lis Bold Italic Underline").suffix(230)); photo("nom")
+    }
     /// Un vrai cours, tapé au clavier de l'iPad, puis fermé et rouvert.
     func testCours() {
         let texte = "Cours d'histoire : l'été à Noël, où ça ?"
@@ -118,7 +128,7 @@ final class Doigt: XCTestCase {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)).tap(); dors(1.5); demande("cmd GoToCell ToPoint=A1"); app.typeText("12\n30\n=A1+A2\n"); dors(1.5); demande("cmd GoToCell ToPoint=A3"); let r = demande("choix"); juge(r.contains("42"), "le tableur calcule ce qu'on tape"); if !r.contains("42") { dit("   lu : " + r.suffix(200)) }; photo("calcul"); app.terminate()
         }
         if lance("private:factory/simpress", "Couleur du texte") {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.42)).doubleTap(); dors(1.5); app.typeText("Mon exposé"); dors(1.5); demande("cmd SelectAll"); juge(demande("choix").contains("Mon exposé"), "le titre de la diapo se tape"); photo("diapo tapee")
+            app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.32)).doubleTap(); dors(1.5); app.typeText("Mon exposé"); dors(1.5); demande("cmd SelectAll"); juge(demande("choix").contains("Mon exposé"), "le titre de la diapo se tape"); photo("diapo tapee")
         }
     }
 

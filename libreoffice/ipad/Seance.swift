@@ -131,6 +131,12 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         }
         let l = attendus; attendus = []; if bien { l.forEach { $0() } }
     }
+    /// La croix d'une fenêtre du moteur. Un simple message n'écoute pas la croix : on lui répond « Échap », puis « Entrée ».
+    func renvoie(_ i: UInt32) {
+        guard let f = feuille else { return }
+        f.ferme(i)
+        for (k, d) in [(Int32(1281), 0.5), (1280, 1.0)] { DispatchQueue.main.asyncAfter(deadline: .now() + d) { [self] in if feuille === f, boites.contains(where: { $0.id == i }) { f.touche(k, dans: i) } } }
+    }
     func ferme(_ apres: @escaping () -> Void = {}) {
         guard let f = feuille else { return apres() }
         page.resignFirstResponder(); bulleGestes = nil

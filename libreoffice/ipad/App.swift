@@ -251,7 +251,7 @@ private struct Fiche: View {
         VStack(spacing: 0) {
             HStack {
                 Text(b.titre).font(.system(size: 16, weight: .semibold)).lineLimit(1); Spacer()
-                Button { s.feuille?.ferme(b.id) } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary).frame(width: 34, height: 34).background(Color.primary.opacity(0.06), in: .circle) }.buttonStyle(.plain).accessibilityLabel("Fermer")
+                Button { s.renvoie(b.id) } label: { Image(systemName: "xmark").font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary).frame(width: 34, height: 34).background(Color.primary.opacity(0.06), in: .circle) }.buttonStyle(.plain).accessibilityLabel("Fermer")
             }
             .padding(.leading, 20).padding(.trailing, 14).frame(width: max(280, large), height: 56)
             if let v = s.vues[b.id] { VueBoite(v: v).frame(width: large, height: haut).overlay(alignment: .topLeading) { ForEach(s.boites.filter { !$0.haute && $0.vue && $0.parent == b.id }) { liste($0) } } }
