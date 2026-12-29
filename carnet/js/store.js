@@ -38,28 +38,28 @@ async function putMeta(k, v, keepU) {
   dirty.add(k); await put('rec', k, structuredClone(v)); saveDirty(); kick();
 }
 async function putPage(dk, pid, rec) {
-  const d = DB.docs.get(dk); rec.u = Date.now(); (d.v ||= {})[pid] = rec.u;
-  dirty.add(dk + '/' + pid); await put('rec', dk + '/' + pid, rec);
+  const d = DB.docs.get(dk), key = KEYS.get(dk); rec.u = Date.now(); (d.v ||= {})[pid] = rec.u;
+  const r = await encRec(key, d.lock, rec); dirty.add(dk + '/' + pid); await put('rec', dk + '/' + pid, r);
   await putMeta(dk, d);
 }
 async function getPage(dk, pid) {
-  const k = dk + '/' + pid, d = DB.docs.get(dk), loc = await get('rec', k), want = d?.v?.[pid] || 0;
+  const k = dk + '/' + pid, d = DB.docs.get(dk), loc = await decRec(dk, await get('rec', k)), want = d?.v?.[pid] || 0;
   if (!cloud || !want || (loc && loc.u >= want)) return loc;
-  let r; try { r = await pull(k); } catch { return loc; }
+  let r; try { r = await decRec(dk, await pull(k)); } catch { return loc; }
   if (!r) return loc;
-  if (loc && dirty.has(k)) {
+  if (loc && !r.x && !loc.x && dirty.has(k)) {
     if (pid === 'body') await keepCopy(d, loc);
     else { const seen = new Set(r.s); r.s = r.s.concat(loc.s.filter(x => !seen.has(x))); const ids = new Set(r.o.map(o => o.id)); r.o = r.o.concat(loc.o.filter(o => !ids.has(o.id))); }
   }
-  await put('rec', k, r); return r;
+  await put('rec', k, d.lock && !r.x ? await encRec(KEYS.get(dk), d.lock, r) : r); return r;
 }
 async function keepCopy(d, body) {
   const id = 'n_' + uid(), pid = uid(); const c = { ...structuredClone(d), title: d.title + ' (copie en conflit)', pages: [{ id: pid }], v: {}, th: null };
-  DB.docs.set(id, c); await putPage(id, 'body', { html: body.html });
+  DB.docs.set(id, c); for (const [k, x] of DB.docs) if (x === d && KEYS.has(k)) KEYS.set(id, KEYS.get(k)); await putPage(id, 'body', { html: body.html });
 }
 async function delDoc(k) {
   const d = DB.docs.get(k); if (!d) return;
-  const pids = [...d.pages.map(p => p.id), 'body'];
+  const pids = [...d.pages.map(p => p.id), 'body']; await verDrop(k); KEYS.delete(k);
   for (const p of pids) { dirty.delete(k + '/' + p); await rm('rec', k + '/' + p); }
   for (const a in d.as || {}) if (![...DB.docs].some(([o, x]) => o !== k && x.as && a in x.as) && ![...DB.elems.values()].some(x => x.as && a in x.as)) { await rm('blob', a); const c = d.as[a]; if (c && cloud?.assets) cloud.assets.delete(c).catch(() => { }); }
   if (cloud) for (const p of pids) cloud.doc(k + '/' + p).delete().catch(() => { });
@@ -126,7 +126,7 @@ let caps = {};
 async function connect() {
   if (!window.claude?.use) return;
   const use = n => window.claude.use(n).catch(() => null);
-  use('downloads').then(d => caps.dl = d); use('sample').then(s => caps.ai = s);
+  use('downloads').then(d => caps.dl = d); use('sample').then(s => { caps.ai0 = s; caps.ai = S.noai ? null : s; });
   const [db, user, assets] = await Promise.all([use('db'), use('user'), use('assets')]);
   const id = user && await user.id(); if (!db || !id) return;
   const base = 'data/users/' + id;
@@ -137,7 +137,7 @@ async function connect() {
       const k = c.doc.id, r = c.doc.data(); if (!r?.j || c.type === 'removed') continue;
       const loc = k === 's_main' ? S : mapOf(k)?.get(k); if (loc && (loc.u || 0) >= r.u) continue;
       let v; try { v = JSON.parse(r.j); } catch { continue; }
-      if (k === 's_main') { S = { ...structuredClone(DEF), ...v }; put('rec', k, v); applyBar(); continue; }
+      if (k === 's_main') { S = { ...structuredClone(DEF), ...v }; put('rec', k, v); applyLook(); applyBar(); continue; }
       const m = mapOf(k); if (!m) continue;
       const old = m.get(k); if (old && v.as) for (const a in old.as || {}) if (!v.as[a]) v.as[a] = old.as[a];
       m.set(k, v); put('rec', k, v); onPageRemote(k, old, v);

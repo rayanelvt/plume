@@ -72,10 +72,11 @@ function lum(c) { const n = parseInt(c.slice(1, 7), 16); return [16, 8, 0].map(s
 const onColor = c => lum(c) > .179 ? '#000000' : '#ffffff';
 function swatches(list, val, fn, none) {
   const g = h('div', { class: 'sw' });
-  const mk = c => h('button', { class: (c || '') === (val || '') ? 'on' : '', 'aria-label': c ? 'Couleur ' + c : none, onclick: () => fn(c) }, h('i', { style: { background: c || 'var(--panel)' } }, c ? null : ic('close')));
-  if (none) g.append(mk('')); list.forEach(c => g.append(mk(c)));
-  return h('div', {}, g, h('label', { class: 'ln', style: 'padding:0 12px' }, 'Autre couleur', h('input', { type: 'color', id: 'colorfree', value: /^#[0-9a-f]{6}$/i.test(val) ? val : '#0068d6', onchange: e => fn(e.target.value) })));
+  const mk = c => h('button', { class: (c || '') === (val || '') ? 'on' : '', 'aria-label': c ? 'Couleur ' + c : none, onclick: () => { if (c && !list.includes(c)) colorSeen(c); fn(c); } }, h('i', { style: { background: c || 'var(--panel)' } }, c ? null : ic('close')));
+  if (none) g.append(mk('')); list.forEach(c => g.append(mk(c))); const rec = (S.hist || []).filter(c => !list.includes(c)).slice(0, 7);
+  return h('div', {}, g, rec.length ? h('div', { class: 'sw rec', 'aria-label': 'Couleurs récentes' }, rec.map(mk)) : null, h('label', { class: 'ln', style: 'padding:0 12px' }, 'Autre couleur', h('input', { type: 'color', id: 'colorfree', value: /^#[0-9a-f]{6}$/i.test(val) ? val : '#0068d6', onchange: e => { colorSeen(e.target.value); fn(e.target.value); } })));
 }
+function colorSeen(c) { S.hist = [c, ...(S.hist || []).filter(x => x !== c)].slice(0, 14); saveS(); }   // historique des couleurs libres
 const loaded = {};
 const lib = src => loaded[src] ||= new Promise((ok, no) => { const s = h('script', { src: 'lib/' + src }); s.onload = ok; s.onerror = () => { delete loaded[src]; no(Error('Chargement impossible, vérifie la connexion')); }; document.head.append(s); });
 const fmtDate = t => new Date(t).toLocaleDateString('fr-FR', { day: 'numeric', month: 'short', year: 'numeric' });

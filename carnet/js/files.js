@@ -18,24 +18,13 @@ async function exportSafe(fn) { flushText(); const real = v => { E.real = v; if 
 async function pdfPages(file, d) {
   await lib('pdf.min.js'); pdfjsLib.GlobalWorkerOptions.workerSrc = 'lib/pdf.worker.min.js'; const pg = progress('Import du PDF');
   try {
-    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise, out = [];
+    const pdf = await pdfjsLib.getDocument({ data: await file.arrayBuffer(), isEvalSupported: false }).promise, out = [], src = file.size < 31e6 ? await addAsset(new Blob([await file.arrayBuffer()], { type: 'application/pdf' }), d) : null;
     for (let i = 1; i <= pdf.numPages; i++) {
       pg.set(i, pdf.numPages); const p = await pdf.getPage(i), v0 = p.getViewport({ scale: 1 }), W = v0.width > v0.height ? 1123 : 794, k = W / v0.width, v = p.getViewport({ scale: k * 2.2 }), c = document.createElement('canvas'); c.width = v.width; c.height = v.height;
-      await p.render({ canvasContext: c.getContext('2d'), viewport: v, background: '#fff' }).promise; const a = await addAsset(await toBlob(c, 'image/jpeg', .86), d); c.width = 0; const t = await p.getTextContent(); const n = { id: uid(), p: 'blanc', bg: '#ffffff', sz: [W, Math.round(v0.height * k)], img: a }; const tx = t.items.map(x => x.str).join(' ').replace(/\s+/g, ' ').trim(); if (tx) n.tx = tx; out.push(n); p.cleanup();
+      await p.render({ canvasContext: c.getContext('2d'), viewport: v, background: '#fff' }).promise; const a = await addAsset(await toBlob(c, 'image/jpeg', .86), d); c.width = 0; const t = await p.getTextContent(); const n = { id: uid(), p: 'blanc', bg: '#ffffff', sz: [W, Math.round(v0.height * k)], img: a, ...(src ? { pf: src, pn: i - 1 } : {}) }; const tx = t.items.map(x => x.str).join(' ').replace(/\s+/g, ' ').trim(); if (tx) n.tx = tx; out.push(n); p.cleanup();
     } pdf.destroy(); return out;
   } catch (e) { toast(e?.name === 'PasswordException' ? 'Ce PDF est protégé par un mot de passe' : 'PDF illisible', 5000); console.error(e); return null; } finally { pg.end(); }
 }
-async function exportPDF(only) {
-  const d = E.d; await lib('jspdf.umd.min.js'); const pg = progress('Création du PDF'), l = only || E.pages; let pdf;
-  for (let i = 0; i < l.length; i++) {
-    pg.set(i + 1, l.length); await tick(); const P = l[i], words = [], c = await renderPage(P, 2.4, undefined, { words }), w = P.w * .75, hh = P.h * .75, o = w > hh ? 'l' : 'p';
-    if (!pdf) pdf = new jspdf.jsPDF({ unit: 'pt', format: [w, hh], orientation: o, compress: true }); else pdf.addPage([w, hh], o);
-    pdf.addImage(c.toDataURL('image/jpeg', .9), 'JPEG', 0, 0, w, hh, undefined, 'FAST'); c.width = 0;
-    for (const [t, x, y, s] of words) { pdf.setFontSize(s * .75); try { pdf.text(t, x * .75, y * .75, { renderingMode: 'invisible' }); } catch { } }
-  } pdf.setProperties({ title: d.title }); pg.end(); await saveFile(fname(d.title) + '.pdf', pdf.output('blob'));
-}
-async function exportPNG() { const P = pageNow(), c = await renderPage(P, 2.5); await saveFile(`${fname(E.d.title)} - page ${P.i + 1}.png`, await toBlob(c)); }
-
 // ---- Word ----
 const xe = s => String(s).replace(/[&<>"]/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' })[c]).replace(/[\x00-\x08\x0b\x0c\x0e-\x1f]/g, '');
 const hx = c => { const m = /rgba?\((\d+), (\d+), (\d+)(?:, ([\d.]+))?/.exec(c || ''); return m && m[4] !== '0' ? [1, 2, 3].map(i => (+m[i]).toString(16).padStart(2, '0')).join('') : null; };
@@ -80,15 +69,11 @@ async function exportWord() {
   const CT = 'application/vnd.openxmlformats-officedocument.wordprocessingml.'; files['[Content_Types].xml'] = u8(`<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Default Extension="png" ContentType="image/png"/><Default Extension="jpeg" ContentType="image/jpeg"/><Default Extension="gif" ContentType="image/gif"/><Override PartName="/word/document.xml" ContentType="${CT}document.main+xml"/><Override PartName="/word/styles.xml" ContentType="${CT}styles+xml"/><Override PartName="/word/numbering.xml" ContentType="${CT}numbering+xml"/>${files['word/header1.xml'] ? `<Override PartName="/word/header1.xml" ContentType="${CT}header+xml"/>` : ''}${files['word/footer1.xml'] ? `<Override PartName="/word/footer1.xml" ContentType="${CT}footer+xml"/>` : ''}</Types>`);
   const z = fflate.zipSync({ ...files, ...media }, { level: 6 }); pg.end(); await saveFile(fname(d.title) + '.docx', new Blob([z]));
 }
-function exportMenu(a) {
-  menu(a, [['doc', 'PDF', () => exportSafe(() => exportPDF())], ['page', 'PDF de cette page', () => exportSafe(() => exportPDF([pageNow()]))], ['doc', 'Word (.docx)', () => exportSafe(exportWord)], ['image', 'Image de cette page', () => exportSafe(exportPNG)], '-', ['upload', 'Copie de sauvegarde (.json)', () => exportSafe(() => backup([E.k]))]]);
-}
-
 // ---- sauvegarde et restauration ----
 const b64 = b => new Promise(ok => { const r = new FileReader(); r.onload = () => ok(r.result); r.readAsDataURL(b); });
 async function backup(keys) {
   if (E.d) await Promise.all(E.pages.map(p => savePage(p, true))); const o = { plume: 1, docs: {}, folders: {}, elems: {}, pages: {}, as: {} }, pg = progress('Sauvegarde'); let n = 0;
-  for (const k of keys) { pg.set(++n, keys.length); const d = DB.docs.get(k); if (!d || d.del) continue; o.docs[k] = d; for (const p of [...d.pages.map(x => x.id), 'body']) { const r = await getPage(k, p); if (r) o.pages[k + '/' + p] = r; } for (const a in d.as || {}) { const u = await assetURL(a, d); if (u) try { o.as[a] = await b64(await (await fetch(u)).blob()); } catch { const b = await get('blob', a); if (b) o.as[a] = await b64(b); } } await tick(); }
+  for (const k of keys) { pg.set(++n, keys.length); const d = DB.docs.get(k); if (!d || d.del) continue; o.docs[k] = d; for (const p of [...d.pages.map(x => x.id), 'body']) { const r = await get('rec', k + '/' + p) || await getPage(k, p); if (r) o.pages[k + '/' + p] = r; } for (const a in d.as || {}) { const u = await assetURL(a, d); if (u) try { o.as[a] = await b64(await (await fetch(u)).blob()); } catch { const b = await get('blob', a); if (b) o.as[a] = await b64(b); } } await tick(); }
   if (keys.length > 1) { for (const [k, v] of DB.folders) if (!v.del) o.folders[k] = v; for (const [k, v] of DB.elems) if (!v.del) o.elems[k] = v; }
   pg.end(); await saveFile((keys.length > 1 ? 'Plume Carnet - sauvegarde ' + new Date().toLocaleDateString('fr-CA') : fname(DB.docs.get(keys[0]).title)) + '.json', new Blob([JSON.stringify(o)], { type: 'application/json' }));
 }
@@ -143,10 +128,7 @@ async function selShot() { await exportSafe(async () => saveFile(fname(E.d.title
 
 // ---- réglages de l'éditeur ----
 function moreMenu(a) {
-  const d = E.d; menu(a, [['palette', 'Couleur de la barre du haut', () => barMenu(a)], ['settings', 'Stylet et gestes', settingsDlg], d.kind === 'doc' ? ['page', 'Mise en page', pageSetup] : ['grid', 'Personnaliser le cahier', () => bookDlg(E.k)], ['fit', 'Ajuster à la largeur', fitWidth], ['eye', E.tool === 'read' ? 'Quitter la lecture' : 'Mode lecture', () => setTool(E.tool === 'read' ? E.prev || 'pen' : 'read')], ['addpage', 'Ajouter une page', () => addPageMenu(a)], '-', d.kind === 'doc' ? ['count', 'Statistiques', stats] : null, [d.fav ? 'star' : 'star', d.fav ? 'Retirer des favoris' : 'Ajouter aux favoris', () => { d.fav = !d.fav; touchDoc(); }]].filter(Boolean));
-}
-function settingsDlg() {
-  dialog('Stylet et gestes', h('div', {}, sw('Dessiner aussi avec le doigt', S.finger, v => { S.finger = v; saveS(); }), sw('Anticiper le tracé (latence minimale)', S.predict, v => { S.predict = v; saveS(); }, 'pred'), sw('Maintenir la pointe pour obtenir une forme nette', S.hold, v => { S.hold = v; saveS(); }, 'hold'), sw('Gribouiller pour effacer', S.scribErase, v => { S.scribErase = v; saveS(); }), darkSw(), h('h3', {}, 'Gestes'), h('p', {}, 'Un doigt : faire défiler. Deux doigts : zoomer. Toucher à deux doigts : annuler. À trois doigts : rétablir.'), h('h3', {}, 'Si des traits sautent'), h('p', {}, 'Sur l’iPad, ouvre Réglages, Apple Pencil, puis désactive « Griffonner ». Cette fonction du système peut retenir les premiers traits.'), h('p', { style: 'margin:0' }, 'Le double toucher et la pression sur le corps du Pencil ne sont pas transmis aux pages web.')));
+  const d = E.d, doc = d.kind === 'doc'; menu(a, [doc ? null : h('div', { class: 'pad' }, seg([['c', 'Continu'], ['1', 'Une page'], ['2', 'Deux pages']], E.vm, v => { closePop(); setView(v); })), ['fit', 'Ajuster à la largeur', fitWidth], doc ? null : ['page', 'Voir la page entière', fitPage], ['full', 'Plein écran', () => fullOn()], ['floatb', S.float ? 'Outils en haut' : 'Barre d’outils flottante', () => { S.float = S.float ? 0 : 1; saveS(); floatBar(); measure(); fitWidth(); }], ['eye', E.tool === 'read' ? 'Quitter la lecture' : 'Mode lecture', () => setTool(E.tool === 'read' ? E.prev || 'pen' : 'read')], '-', ['addpage', 'Ajouter une page', () => addPageMenu(a)], doc ? ['page', 'Mise en page', pageSetup] : ['grid', 'Personnaliser le cahier', () => bookDlg(E.k)], doc ? null : ['model', 'Mes modèles de page', tplDlg], doc ? ['count', 'Statistiques', stats] : null, ['hist', 'Versions…', () => versionsDlg(E.k)], ['star', d.fav ? 'Retirer des favoris' : 'Ajouter aux favoris', () => { d.fav = !d.fav; touchDoc(); }], '-', ['palette', 'Couleur de la barre du haut', () => barMenu(a)], ['settings', 'Réglages', () => settingsHub()]].filter(Boolean));
 }
 function pageSetup() {
   const d = E.d, m = d.set, o = { size: m.size.slice(), p: d.paper || 'blanc', bg: d.bg || '#ffffff' }, land = m.size[0] > m.size[1]; let sz = Object.entries(SIZES).find(([, s]) => Math.max(...s) === Math.max(...m.size))?.[0] || 'A4', la = land; const mg = Object.entries({ Étroites: 48, Normales: 84, Larges: 120 }); let mm = null; const m0 = m.ml === m.mr && m.ml === m.mb ? m.ml : null;

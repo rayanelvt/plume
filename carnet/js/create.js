@@ -1,0 +1,32 @@
+// Création et import de documents.
+function newMenu(a) { menu(a, [['book', 'Cahier', newBook], ['doc', 'Document texte', newDoc], '-', ['upload', 'Importer PDF, Word ou image', () => pickFile('.pdf,.docx,image/*,application/pdf', importFiles, true)], '-', ['folder', 'Dossier', newFolder]]); }
+// le texte des PDF va dans les pages, pas dans le sommaire (taille limitée)
+async function pageTexts(k, d) { const l = d.pages.filter(p => p.tx); if (!l.length) return; d.ex = ((d.ex || '') + ' ' + l.map(p => p.tx).join(' ')).slice(0, 20000); for (const p of l) { const tx = p.tx; delete p.tx; await putPage(k, p.id, { s: [], o: [], tx }); } }
+async function create(d, body, go = true) { const k = 'n_' + uid(), t = Date.now(); Object.assign(d, { c: t, m: t, fo: inFolder(), v: {} }); DB.docs.set(k, d); await pageTexts(k, d); if (body != null) await putPage(k, 'body', { html: body }); else await putMeta(k, d); if (go) openDoc(k); return k; }
+function newBook() {
+  const o = { p: 'ligne', bg: '#ffffff', ...(S.npage || {}) }, t = h('input', { class: 'in', id: 'nbt', placeholder: 'Titre du cahier', 'aria-label': 'Titre du cahier' }); let c = COV[alive().length % COV.length], so = { sz: SIZES.A4.slice() };
+  const cv = h('div', {}), dr = () => cv.replaceChildren(swatches(COV, c, v => { c = v; dr(); })); dr();
+  dialog('Nouveau cahier', h('div', {}, t, h('h3', {}, 'Couverture'), cv, h('h3', {}, 'Papier'), paperPick(o), h('h3', {}, 'Format'), sizePick(so)), [['Annuler', null, 'g'], ['Créer', () => { create({ kind: 'cahier', title: t.value.trim() || 'Cahier sans titre', cov: c, pages: [newPage(null, { ...o, sz: so.sz })] }); }]]);
+}
+const SET = () => ({ size: SIZES.A4.slice(), mt: 84, mb: 84, ml: 84, mr: 84, head: '', foot: '', num: 1 });
+const TPL = {
+  Vierge: '<p><br></p>', Lettre: () => `<p>Prénom Nom<br>Adresse<br>Code postal, ville</p><p style="text-align:right">Destinataire<br>Adresse<br>Code postal, ville</p><p style="text-align:right">Le ${new Date().toLocaleDateString('fr-FR', { day: 'numeric', month: 'long', year: 'numeric' })}</p><p><b>Objet :</b> </p><p>Madame, Monsieur,</p><p><br></p><p>Je vous prie d’agréer, Madame, Monsieur, l’expression de mes salutations distinguées.</p>`,
+  'Fiche de cours': '<h1 class="ti">Chapitre</h1><p class="st">Matière</p><h2>À retenir</h2><ul><li><br></li></ul><h2>Définitions</h2><table><tbody><tr><th>Notion</th><th>Définition</th></tr><tr><td><br></td><td><br></td></tr><tr><td><br></td><td><br></td></tr></tbody></table><h2>Exemple</h2><p><br></p><h2>À revoir</h2><ul class="ck"><li><br></li></ul>',
+  'Compte rendu': '<h1 class="ti">Compte rendu</h1><p class="st">Date et lieu</p><p><b>Présents :</b> </p><h2>Points abordés</h2><ol><li><br></li></ol><h2>Décisions</h2><ul><li><br></li></ul><h2>À faire</h2><ul class="ck"><li><br></li></ul>',
+  Exposé: '<h1 class="ti">Titre de l’exposé</h1><p class="st">Nom, classe</p><h1>Introduction</h1><p><br></p><h1>Première partie</h1><h2>Idée 1</h2><p><br></p><h1>Deuxième partie</h1><h2>Idée 1</h2><p><br></p><h1>Conclusion</h1><p><br></p><h1>Sources</h1><ul><li><br></li></ul>'
+};
+function newDoc() {
+  const t = h('input', { class: 'in', id: 'ndt', placeholder: 'Titre du document', 'aria-label': 'Titre du document' }); let m = 'Vierge'; const g = h('div', { style: 'display:grid;gap:8px' }), dr = () => g.replaceChildren(...Object.keys(TPL).map(k => h('button', { class: 'btn ' + (k === m ? '' : 'g'), onclick: () => { m = k; dr(); } }, k))); dr();
+  dialog('Nouveau document', h('div', {}, t, h('h3', {}, 'Modèle'), g), [['Annuler', null, 'g'], ['Créer', () => { const b = TPL[m]; create({ kind: 'doc', title: t.value.trim() || (m === 'Vierge' ? 'Document sans titre' : m), cov: '#0068d6', set: SET(), pages: [{ id: uid() }] }, typeof b === 'function' ? b() : b); }]]);
+}
+async function importFiles(fs) {
+  let last; for (const f of fs) {
+    const t = f.name.replace(/\.\w+$/, '');
+    if (/\.pdf$/i.test(f.name) || f.type === 'application/pdf') { const d = { kind: 'cahier', title: t, cov: '#8b5e3c', as: {}, pages: [] }; const p = await pdfPages(f, d); if (!p) continue; d.pages = p; d.pv = 1; const i = await assetImg(p[0].img, d); if (i) { const c = document.createElement('canvas'); c.width = 300; c.height = 400; const x = c.getContext('2d'); x.fillStyle = '#fff'; x.fillRect(0, 0, 300, 400); x.drawImage(i, 0, 0, 300, 300 * i.naturalHeight / i.naturalWidth); d.th = c.toDataURL('image/jpeg', .6); } last = await create(d, null, false); }
+    else if (/\.docx$/i.test(f.name)) { await lib('mammoth.browser.min.js'); const r = await mammoth.convertToHtml({ arrayBuffer: await f.arrayBuffer() }, { styleMap: ["p[style-name='Title'] => h1.ti:fresh", "p[style-name='Subtitle'] => p.st:fresh", "br[type='page'] => hr.pb"] }); const d = { kind: 'doc', title: t, cov: '#0068d6', set: SET(), pages: [{ id: uid() }], as: {} }, el = sanitize(r.value); el.querySelectorAll('p>hr').forEach(x => x.parentNode.after(x)); el.querySelectorAll('table').forEach(x => x.querySelectorAll('td>p:only-child').forEach(p => p.replaceWith(...p.childNodes))); await hydrate(el, d); const ink = [...el.querySelectorAll('img[alt^=plume-encre]')].map(i => { const n = Math.min(+i.alt.split('-')[2], 300); i.remove(); while (d.pages.length <= n) d.pages.push({ id: uid() }); d.pages[n].n = 1; return [d.pages[n].id, { id: uid(), k: 'img', a: i.dataset.a, x: 0, y: 0, w: d.set.size[0], h: d.set.size[1] }]; }); last = await create(d, cleanHTML(el), false); for (const [p, o] of ink) await putPage(last, p, { s: [], o: [o] }); }
+    else if (/\.doc$/i.test(f.name)) toast('L’ancien format .doc n’est pas lisible : enregistre-le en .docx', 5000);
+    else if (f.type.startsWith('image/')) { const d = { kind: 'cahier', title: t, cov: '#00838f', as: {}, pages: [] }, a = await addAsset(await shrink(f), d), i = await assetImg(a, d); if (!i) continue; d.pages = [{ id: uid(), p: 'blanc', bg: '#ffffff', img: a, sz: [794, Math.round(794 * i.naturalHeight / i.naturalWidth)] }]; last = await create(d, null, false); }
+  } if (last) fs.length === 1 ? openDoc(last) : renderLib();
+}
+async function dupDoc(k) { const d = DB.docs.get(k), n = 'n_' + uid(), c = structuredClone(d); c.title += ' (copie)'; c.c = c.m = Date.now(); c.v = {}; const ids = {}; c.pages.forEach(p => { const i = uid(); ids[p.id] = i; p.id = i; }); DB.docs.set(n, c); if (KEYS.has(k)) KEYS.set(n, KEYS.get(k)); for (const p of [...d.pages.map(x => x.id), 'body']) { const r = await getPage(k, p); if (r) await putPage(n, ids[p] || 'body', structuredClone(r)); } await putMeta(n, c); renderLib(); }
+

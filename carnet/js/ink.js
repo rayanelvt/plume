@@ -10,12 +10,12 @@ function pack(s) {
   const v = n => { n = n < 0 ? -n * 2 - 1 : n * 2; while (n > 127) { by.push(n & 127 | 128); n = Math.floor(n / 128); } by.push(n); };
   for (let i = 0; i < s.p.length; i += 3) { const x = Math.round(s.p[i] * 16), y = Math.round(s.p[i + 1] * 16), f = Math.round(s.p[i + 2] * 40); v(x - a); v(y - b); v(f - c); a = x; b = y; c = f; }
   let t = ''; for (let i = 0; i < by.length; i += 8192) t += String.fromCharCode(...by.slice(i, i + 8192));
-  const r = [s.t, s.c, +s.w.toFixed(2), s.fl || '', s.ds ? 1 : '', btoa(t)].join('|'); enc.set(s, r); return r;
+  const r = [s.t, s.c, +s.w.toFixed(2), s.fl || '', (s.ds ? 1 : 0) + (s.lk ? 2 : 0) || '', btoa(t)].join('|'); enc.set(s, r); return r;
 }
 function unpack(r) {
   const [t, c, w, fl, ds, d] = r.split('|'), by = atob(d), p = []; let i = 0, a = [0, 0, 0], k = 0;
   while (i < by.length) { let n = 0, m = 1, b; do { b = by.charCodeAt(i++); n += (b & 127) * m; m *= 128; } while (b > 127); a[k] += n % 2 ? -(n + 1) / 2 : n / 2; p.push(a[k] / (k < 2 ? 16 : 40)); k = (k + 1) % 3; }
-  const s = { t, c, w: +w, p: Float32Array.from(p) }; if (fl) s.fl = fl; if (ds) s.ds = 1; box(s); enc.set(s, r); return s;
+  const s = { t, c, w: +w, p: Float32Array.from(p) }; if (fl) s.fl = fl; if (ds & 1) s.ds = 1; if (ds & 2) s.lk = 1; box(s); enc.set(s, r); return s;
 }
 function box(s) {
   let a = 1e9, b = 1e9, c = -1e9, d = -1e9, f = 1; const p = s.p;
@@ -42,7 +42,8 @@ function inkC(c, bg) {
   if (!bg) return c; const k = c + bg; if (inkM.has(k)) return inkM.get(k); const L = lum(bg), cr = x => (Math.max(lum(x), L) + .05) / (Math.min(lum(x), L) + .05); let r = c;
   if (cr(c) < 3.2) { const v = [1, 3, 5].map(i => parseInt(c.slice(i, i + 2), 16)); if (Math.max(...v) - Math.min(...v) < 24) r = Math.max(...v) < 70 ? '#ffffff' : mix(c, '#ffffff', .5); else for (let q = .15; q < 1 && cr(r) < 4.5; q += .1) r = mix(c, '#ffffff', q); } inkM.set(k, r); return r;
 }
-function setup(ctx, s) { if (ctx.dk && s.t !== 'h') s = { t: s.t, c: inkC(s.c, ctx.dk) }; ctx.lineCap = ctx.lineJoin = 'round'; ctx.strokeStyle = ctx.fillStyle = s.t === 'p' ? pencilStyle(ctx, s.c) : s.c; }
+function setup(ctx, s) { const c7 = s.c.slice(0, 7); s = { t: s.t, c: ctx.dk && !isHL(s) ? inkC(c7, ctx.dk) : c7 }; ctx.lineCap = s.t === 'k' ? 'butt' : 'round'; ctx.lineJoin = 'round'; ctx.strokeStyle = ctx.fillStyle = s.t === 'p' ? pencilStyle(ctx, s.c) : s.c; }
+const flat = s => s.t === 'h' || s.t === 'k' || s.t === 'b' || s.t === 'm';   // épaisseur constante
 const lw = (s, f) => Math.max(.25, Math.round(s.w * f * 8) / 8);
 // morceau i : du milieu (i-1,i) au milieu (i,i+1), en passant par i
 function piece(ctx, s, i) {
@@ -52,15 +53,20 @@ function piece(ctx, s, i) {
 }
 function drawPieces(ctx, s, from, to) {
   let w = -1;
-  for (let i = from; i < to; i++) { const n = s.t === 'h' || s.t === 'b' ? s.w : lw(s, s.p[i * 3 + 2]); if (n !== w) { if (w >= 0) ctx.stroke(); ctx.beginPath(); ctx.lineWidth = w = n; } piece(ctx, s, i); }
+  for (let i = from; i < to; i++) { const n = flat(s) ? s.w : lw(s, s.p[i * 3 + 2]); if (n !== w) { if (w >= 0) ctx.stroke(); ctx.beginPath(); ctx.lineWidth = w = n; } piece(ctx, s, i); }
   if (w >= 0) ctx.stroke();
 }
 function drawEnd(ctx, s, extra) {   // du dernier milieu à la pointe, plus les points prévus
-  const p = s.p, n = p.length / 3, l = (n - 1) * 3; ctx.beginPath(); ctx.lineWidth = s.t === 'h' || s.t === 'b' ? s.w : lw(s, p[l + 2]);
+  const p = s.p, n = p.length / 3, l = (n - 1) * 3; ctx.beginPath(); ctx.lineWidth = flat(s) ? s.w : lw(s, p[l + 2]);
   if (n < 3) ctx.moveTo(p[0], p[1]); else ctx.moveTo((p[l - 3] + p[l]) / 2, (p[l - 2] + p[l + 1]) / 2);
   ctx.lineTo(p[l], p[l + 1] + (n < 2 && !extra?.length ? .01 : 0)); if (extra) for (const e of extra) ctx.lineTo(e[0], e[1]); ctx.stroke();
 }
+const alOf = c => c.length > 7 ? parseInt(c.slice(7, 9), 16) / 255 : 1, withAl = (c, a) => c.slice(0, 7) + (a < .995 ? Math.round(a * 255).toString(16).padStart(2, '0') : '');
 function drawStroke(ctx, s) {
+  const al = alOf(s.c); if (al < 1 && s.bb) {   // opacité : le trait est composé à part pour ne pas foncer à ses recouvrements
+    const m = ctx.getTransform(), b = s.bb, w = b[2] - b[0], hh = b[3] - b[1], k = Math.min(Math.hypot(m.a, m.b), Math.sqrt(6e6 / (w * hh + 1))), t = document.createElement('canvas'); t.width = Math.ceil(w * k) || 1; t.height = Math.ceil(hh * k) || 1;
+    const y = t.getContext('2d'); y.dk = ctx.dk; y.setTransform(k, 0, 0, k, -b[0] * k, -b[1] * k); drawStroke(y, { ...s, c: s.c.slice(0, 7) }); ctx.save(); ctx.globalAlpha *= al; ctx.drawImage(t, b[0], b[1], t.width / k, t.height / k); ctx.restore(); t.width = 0; return;
+  }
   setup(ctx, s); const p = s.p, n = p.length / 3; if (!n) return;
   if (s.t === 's' || s.t === 'o') {
     ctx.beginPath(); ctx.moveTo(p[0], p[1]);
@@ -71,15 +77,15 @@ function drawStroke(ctx, s) {
   }
   drawPieces(ctx, s, 1, n - 1); drawEnd(ctx, s);
 }
-const isHL = s => s.t === 'h';
+const isHL = s => s.t === 'h' || s.t === 'k';
 
 // ---- papiers ----
 const PAPERS = [['blanc', 'Blanc'], ['ligne', 'Ligné'], ['fin', 'Ligné serré'], ['seyes', 'Grands carreaux'], ['carreau', 'Petits carreaux'], ['c10', 'Carreaux 10 mm'], ['milli', 'Millimétré'], ['iso', 'Isométrique'], ['points', 'Pointillé'], ['cornell', 'Cornell'], ['liste', 'Liste à cocher'], ['semaine', 'Semaine'], ['musique', 'Portées']];
-const PCOL = [['#ffffff', 'Blanc'], ['#fdf8e8', 'Crème'], ['#eef6ff', 'Bleuté'], ['#fff0f3', 'Rosé'], ['#1f2023', 'Sombre'], ['#000000', 'Noir'], ['#1d3b32', 'Tableau vert']];
+const PCOL = [['#ffffff', 'Blanc'], ['#fdf8e8', 'Crème'], ['#eef6ff', 'Bleuté'], ['#f1e4cf', 'Sable'], ['#fff0f3', 'Rosé'], ['#e9eaed', 'Gris'], ['#1f2023', 'Sombre'], ['#000000', 'Noir'], ['#1d3b32', 'Tableau vert']];
 const STEP = { ligne: 30, fin: 23, seyes: 30.24, carreau: 18.9, c10: 37.8, iso: 24, points: 18.9, cornell: 30, liste: 40 };   // pas par défaut, en px
 // un papier personnalisé est écrit « type~pas~couleur~épaisseur~marge » (champ vide : valeur du modèle)
-function pap(t) { const [k, s, c, w, m] = (t || 'blanc').split('~'); return { k, s: +s > 3 ? +s : STEP[k], c: /^#[0-9a-f]{6}$/i.test(c || '') ? c : '', w: +w || 1, m: m === '' || m == null ? 1 : +m, own: !!(s || c || w || m) }; }
-const papStr = o => { const s = [o.k, o.s && Math.abs(o.s - STEP[o.k]) > .05 ? +o.s.toFixed(2) : '', o.c || '', o.w !== 1 ? o.w : '', o.m ? '' : 0]; return s.slice(1).every(x => x === '') ? o.k : s.join('~'); };
+function pap(t) { const [k, s, c, w, m, g] = (t || 'blanc').split('~'); return { k, g: +g || 0, s: +s > 3 ? +s : STEP[k], c: /^#[0-9a-f]{6}$/i.test(c || '') ? c : '', w: +w || 1, m: m === '' || m == null ? 1 : +m, own: !!(s || c || w || m || g) }; }
+const papStr = o => { const s = [o.k, o.s && Math.abs(o.s - STEP[o.k]) > .05 ? +o.s.toFixed(2) : '', o.c || '', o.w !== 1 ? o.w : '', o.m ? '' : 0]; if (o.g) s.push(+o.g.toFixed(2)); return s.slice(1).every(x => x === '') ? o.k : s.join('~'); };
 // lignes d'écriture : première ligne, pas, position du trait de marge
 function ruleOf(t) { const p = pap(t), s = p.s, k = p.k, x = p.m ? { ligne: 84, fin: 84, seyes: 113.4, cornell: 220 }[k] : k === 'cornell' ? 220 : 0; const y = { ligne: 90, fin: 90, seyes: 90, cornell: 120, liste: 118, carreau: s, c10: s, points: 28 }[k]; return k === 'milli' ? { y: 37.8, s: 37.8, x: 0 } : y ? { y, s, x } : null; }
 const mix = (a, b, k) => '#' + [1, 3, 5].map(i => Math.round(parseInt(a.slice(i, i + 2), 16) * (1 - k) + parseInt(b.slice(i, i + 2), 16) * k).toString(16).padStart(2, '0')).join('');
@@ -108,10 +114,16 @@ function paperURL(t, w, hh, bg) {
   if (pap(t).k === 'semaine') DAYS.forEach((d, i) => { const [x, y] = dayPos(i, w, hh); s += `<text x="${x}" y="${y}" font-family="sans-serif" font-size="15" font-weight="600" fill="#7d8796">${d}</text>`; });
   const u = `url("data:image/svg+xml,${encodeURIComponent(s + '</svg>')}")`; svgCache.set(k, u); return u;
 }
+// grain du papier : petite tuile répétée, la même à l'écran et à l'export
+const grC = new Map(); function grainTile(g, bg) {
+  const k = g + '/' + (lum(bg) < .2); if (grC.has(k)) return grC.get(k); const c = document.createElement('canvas'); c.width = c.height = 160; const x = c.getContext('2d'), d = x.createImageData(160, 160), v = lum(bg) < .2 ? 255 : 60; let r = 11; const rnd = () => (r = r * 16807 % 2147483647) / 2147483647, base = Array.from({ length: 160 * 160 }, rnd);
+  for (let i = 0; i < 25600; i++) { const y = i / 160 | 0, X = i % 160, q = (a, b) => base[((y + b + 160) % 160) * 160 + (X + a + 160) % 160], n = (q(0, 0) * 2 + q(1, 0) + q(0, 1) + q(2, 0)) / 5; d.data.set([v, v, v, Math.max(0, n - .42) * 190 * g], i * 4); } x.putImageData(d, 0, 0); c.u = `url(${c.toDataURL()})`; grC.set(k, c); return c;
+}
+const paperBg = (t, w, hh, bg) => { const p = pap(t); return `${p.g ? grainTile(p.g, bg).u + ' 0 0/160px, ' : ''}${p.k === 'blanc' ? '' : paperURL(t, w, hh, bg) + ', '}linear-gradient(${bg}, ${bg})`; };
 function drawPaper(ctx, t, w, hh, bg) {
   ctx.fillStyle = bg; ctx.fillRect(0, 0, w, hh);
   for (const [x1, y1, x2, y2, c, l, d] of paperLines(t, w, hh, bg)) { ctx.strokeStyle = c; ctx.lineWidth = l; ctx.lineCap = d ? 'round' : 'butt'; ctx.setLineDash(d || []); ctx.beginPath(); ctx.moveTo(x1, y1); ctx.lineTo(x2, y2); ctx.stroke(); }
-  ctx.setLineDash([]);
+  ctx.setLineDash([]); const gr = pap(t).g; if (gr) { ctx.fillStyle = ctx.createPattern(grainTile(gr, bg), 'repeat'); ctx.fillRect(0, 0, w, hh); }
   if (pap(t).k === 'semaine') { ctx.fillStyle = '#7d8796'; ctx.font = '600 15px sans-serif'; DAYS.forEach((d, i) => ctx.fillText(d, ...dayPos(i, w, hh))); }
 }
 
@@ -134,11 +146,22 @@ function cutStroke(s, x, y, r) {   // gomme de précision : rend les morceaux re
   end(); return out;
 }
 
+// gomme par segment : enlève la partie comprise entre deux croisements
+const crossSeg = (a, b, c, d, e, f, g, i) => { const o = (x1, y1, x2, y2, x3, y3) => (x2 - x1) * (y3 - y1) - (y2 - y1) * (x3 - x1); return o(a, b, c, d, e, f) * o(a, b, c, d, g, i) < 0 && o(e, f, g, i, a, b) * o(e, f, g, i, c, d) < 0; };
+function segCut(s, x, y, all) {
+  const p = densify(s, 3), n = p.length / 3, ot = all.filter(q => q !== s && hitBB(q.bb, s.bb)); let k = 0, m = 1e9; for (let i = 0; i < n; i++) { const d = Math.hypot(p[i * 3] - x, p[i * 3 + 1] - y); if (d < m) { m = d; k = i; } }
+  const cr = i => { const a = i * 3, x1 = p[a - 3], y1 = p[a - 2], x2 = p[a], y2 = p[a + 1]; return ot.some(q => { const r = q.p; if (Math.max(x1, x2) < q.bb[0] || Math.min(x1, x2) > q.bb[2] || Math.max(y1, y2) < q.bb[1] || Math.min(y1, y2) > q.bb[3]) return false; for (let j = 3; j < r.length; j += 3) if (crossSeg(x1, y1, x2, y2, r[j - 3], r[j - 2], r[j], r[j + 1])) return true; return false; }); };
+  let a = k, b = k + 1; while (a > 0 && !cr(a)) a--; while (b < n && !cr(b)) b++; return [p.slice(0, a * 3), p.slice(b * 3)].filter(q => q.length >= 6).map(q => box({ ...s, fl: undefined, t: s.t === 'o' ? 'b' : s.t, p: Float32Array.from(q) }));
+}
+
 // ---- formes ----
 function shapePts(k, x0, y0, x1, y1) {
   const o = [], P = (...a) => { for (let i = 0; i < a.length; i += 2) o.push(a[i], a[i + 1], 1); };
   if (k === 'line') P(x0, y0, x1, y1);
   if (k === 'arrow') { const a = Math.atan2(y1 - y0, x1 - x0), l = Math.min(22, Math.hypot(x1 - x0, y1 - y0) * .4); P(x0, y0, x1, y1, x1 - l * Math.cos(a - .5), y1 - l * Math.sin(a - .5), x1, y1, x1 - l * Math.cos(a + .5), y1 - l * Math.sin(a + .5)); }
+  if (k === 'dbl') { const a = Math.atan2(y1 - y0, x1 - x0), l = Math.min(22, Math.hypot(x1 - x0, y1 - y0) * .3), q = (x, y, s) => [x + s * l * Math.cos(a - .5), y + s * l * Math.sin(a - .5), x, y, x + s * l * Math.cos(a + .5), y + s * l * Math.sin(a + .5), x, y]; P(...q(x0, y0, 1), ...q(x1, y1, -1)); }
+  if (/^(penta|hexa|star)$/.test(k)) { const n = k === 'hexa' ? 6 : 5, N = k === 'star' ? 10 : n, cx = (x0 + x1) / 2, cy = (y0 + y1) / 2, q = Array.from({ length: N }, (_, i) => { const a = (k === 'hexa' ? 0 : -Math.PI / 2) + i * 2 * Math.PI / N, r = k === 'star' && i % 2 ? .4 : 1; return [Math.cos(a) * r, Math.sin(a) * r]; }), mx = Math.max(...q.map(v => Math.abs(v[0]))), t = Math.min(...q.map(v => v[1])), b = Math.max(...q.map(v => v[1])); for (const v of [...q, q[0]]) P(cx + v[0] / mx * (x1 - x0) / 2, y0 + (v[1] - t) / (b - t) * (y1 - y0)); }
+  if (k === 'bubble') { const W = x1 - x0, H = y1 - y0, yb = y0 + H * .78, r = Math.min(Math.abs(W), Math.abs(H)) * .16, sx = Math.sign(W), sy = Math.sign(H), arc = (x, y, a) => { for (let i = 0; i <= 6; i++) { const t = a + i * Math.PI / 12; P(x + sx * r * Math.cos(t), y + sy * r * Math.sin(t)); } }; arc(x0 + sx * r, y0 + sy * r, Math.PI); arc(x1 - sx * r, y0 + sy * r, -Math.PI / 2); arc(x1 - sx * r, yb - sy * r, 0); P(x0 + W * .42, yb, x0 + W * .2, y1, x0 + W * .24, yb); arc(x0 + sx * r, yb - sy * r, Math.PI / 2); P(x0, y0 + sy * r); }
   if (k === 'rect') P(x0, y0, x1, y0, x1, y1, x0, y1, x0, y0);
   if (k === 'tri') P((x0 + x1) / 2, y0, x1, y1, x0, y1, (x0 + x1) / 2, y0);
   if (k === 'diamond') P((x0 + x1) / 2, y0, x1, (y0 + y1) / 2, (x0 + x1) / 2, y1, x0, (y0 + y1) / 2, (x0 + x1) / 2, y0);

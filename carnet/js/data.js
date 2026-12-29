@@ -1,0 +1,54 @@
+// Sécurité des données : versions, protection par code (chiffrement réel), stockage.
+
+// ---- protection : AES-GCM, clé dérivée du code ; sans le code, le contenu est illisible ----
+const KEYS = new Map(), te = new TextEncoder(), td = new TextDecoder();
+const b6 = u => { let s = ''; for (let i = 0; i < u.length; i += 8192) s += String.fromCharCode(...u.subarray(i, i + 8192)); return btoa(s); }, u6 = s => Uint8Array.from(atob(s), c => c.charCodeAt(0));
+const mkKey = async (code, salt) => crypto.subtle.deriveKey({ name: 'PBKDF2', salt, iterations: 250000, hash: 'SHA-256' }, await crypto.subtle.importKey('raw', te.encode(code), 'PBKDF2', false, ['deriveKey']), { name: 'AES-GCM', length: 256 }, false, ['encrypt', 'decrypt']);
+async function seal(key, o) { const iv = crypto.getRandomValues(new Uint8Array(12)), c = new Uint8Array(await crypto.subtle.encrypt({ name: 'AES-GCM', iv }, key, te.encode(JSON.stringify(o)))), r = new Uint8Array(12 + c.length); r.set(iv); r.set(c, 12); return b6(r); }
+async function unseal(key, s) { const u = u6(s); return JSON.parse(td.decode(await crypto.subtle.decrypt({ name: 'AES-GCM', iv: u.subarray(0, 12) }, key, u.subarray(12)))); }
+const encRec = async (key, lock, r) => !lock || r.x ? r : key ? { u: r.u, x: await seal(key, r) } : Promise.reject(Error('Document verrouillé'));
+const decRec = async (k, r) => { const key = r?.x && KEYS.get(k); return key ? { ...await unseal(key, r.x), u: r.u } : r; };
+function askCode(t, msg, label, twice) { return new Promise(ok => { let done = 0; const i = h('input', { class: 'in', id: 'code1', type: 'password', autocomplete: 'off', placeholder: 'Code', 'aria-label': 'Code' }), j = twice && h('input', { class: 'in', id: 'code2', type: 'password', autocomplete: 'off', placeholder: 'Encore une fois', 'aria-label': 'Répète le code', style: 'margin-top:8px' }), er = h('p', { style: 'color:var(--red);margin:8px 2px 0' }), go = () => { if (twice && i.value.length < 4) { er.textContent = 'Au moins 4 caractères'; return false; } if (j && j.value !== i.value) { er.textContent = 'Les deux codes sont différents'; return false; } done = 1; ok(i.value); }; const c = dialog(t, h('div', {}, h('p', {}, msg), i, j, er), [['Annuler', null, 'g'], [label, go]]); const v = i.closest('.veil'), ob = new MutationObserver(() => { if (!v.isConnected) { ob.disconnect(); if (!done) ok(null); } }); ob.observe(document.body, { childList: true }); (j || i).addEventListener('keydown', e => { if (e.key === 'Enter' && go() !== false) c(); }); setTimeout(() => i.focus(), 60); }); }
+async function unlock(k) {
+  const d = DB.docs.get(k); if (!d.lock || KEYS.has(k)) return true; for (let n = 0; ; n++) { const c = await askCode(`« ${d.title} » est protégé`, n ? 'Code incorrect, réessaie.' : 'Entre le code pour l’ouvrir.', 'Ouvrir'); if (c == null) return false; const key = await mkKey(c, u6(d.lock.s)); try { await unseal(key, d.lock.c); KEYS.set(k, key); return true; } catch { } }
+}
+async function lockDlg(k) {
+  const d = DB.docs.get(k), all = async () => { const o = []; for (const p of [...d.pages.map(x => x.id), 'body']) { const r = await getPage(k, p); if (r) o.push([p, r]); } return o; };
+  if (d.lock) { if (!await unlock(k)) return; const l = await all(); delete d.lock; for (const [p, r] of l) await putPage(k, p, r); KEYS.delete(k); if (d.kind === 'doc') { const b = l.find(x => x[0] === 'body'); if (b) d.ex = recText(b[1]).slice(0, 20000); } await putMeta(k, d); renderLib(); return toast('Code retiré'); }
+  const c = await askCode('Protéger par un code', 'Le texte et l’écriture seront chiffrés sur cet appareil et en ligne. Le titre, les photos et les PDF importés ne le sont pas. Si tu oublies le code, personne ne pourra rouvrir ce document.', 'Protéger', true); if (!c) return;
+  if (E.k === k) await closeDoc(true); const s = crypto.getRandomValues(new Uint8Array(16)), key = await mkKey(c, s), l = await all(); d.lock = { s: b6(s), c: await seal(key, { ok: 1 }) }; KEYS.set(k, key); delete d.ex; delete d.th; for (const [p, r] of l) await putPage(k, p, r); await putMeta(k, d); await verDrop(k); for (const x of [...IX.keys()]) if (x.startsWith(k + '/')) IX.delete(x); KEYS.delete(k); if (!$('edt').hidden) { $('edt').hidden = true; $('lib').hidden = false; } renderLib(); toast('Document protégé');
+}
+
+// ---- versions : gardées sur l'appareil, une page inchangée n'est stockée qu'une fois ----
+const vk = k => 'h_' + k; let snapB = Promise.resolve();
+const verList = async k => await get('rec', vk(k)) || [];
+const snap = (k, name) => snapB = snapB.then(() => snap1(k, name)).catch(e => console.warn('version', e));
+async function snap1(k, name) {
+  const d = DB.docs.get(k); if (!d || d.del || d.demo) return; const l = await verList(k), sig = JSON.stringify([d.pages.map(p => p.id), d.v || {}]), last = l.at(-1); if (last && last.sig === sig && !name) return; if (!name && last && Date.now() - last.t < 6e5) return;
+  const m = structuredClone(d); delete m.th; delete m.ex; const ids = [...d.pages.map(p => p.id), 'body'].filter(p => d.v?.[p]), v = {}; for (const p of ids) { const u = d.v[p], q = `${vk(k)}/${p}@${u}`; v[p] = u; if (!await get('rec', q)) { const r = await get('rec', k + '/' + p); if (r) await put('rec', q, r); else delete v[p]; } }
+  l.push({ t: Date.now(), n: name || '', sig, m, v, pg: d.pages.length }); const named = l.filter(x => x.n), auto = l.filter(x => !x.n), day = new Set(), keep = new Set([...named.slice(-20), ...auto.slice(-10), ...auto.slice(0, -10).filter(x => { const q = new Date(x.t).toDateString(); if (day.has(q)) return false; day.add(q); return true; }).slice(-20)]); await verWrite(k, l.filter(x => keep.has(x)), l);
+}
+async function verWrite(k, l, was) { const use = new Set(l.flatMap(x => Object.entries(x.v).map(([p, u]) => p + '@' + u))); for (const x of was) for (const [p, u] of Object.entries(x.v)) if (!use.has(p + '@' + u)) await rm('rec', `${vk(k)}/${p}@${u}`); await put('rec', vk(k), l); }
+async function verDrop(k) { const l = await verList(k); await verWrite(k, [], l); await rm('rec', vk(k)); }
+async function verRestore(k, x) {
+  const op = E.k === k; if (op) await closeDoc(true); await snap(k, 'Avant restauration'); const d = DB.docs.get(k); let lost = 0;
+  for (const [p, u] of Object.entries(x.v)) { const r = await get('rec', `${vk(k)}/${p}@${u}`); if (r) { r.u = 0; await putPage(k, p, structuredClone(r)); } else lost++; }
+  Object.assign(d, { pages: structuredClone(x.m.pages), m: Date.now() }); for (const q of ['set', 'paper', 'bg', 'fp', 'cov', 'lock', 'min', 'hs']) x.m[q] === undefined ? delete d[q] : d[q] = structuredClone(x.m[q]); d.as = { ...x.m.as, ...d.as }; for (const p of d.pages) if (!x.v[p.id] && d.v?.[p.id]) await putPage(k, p.id, { s: [], o: [] }); if (!d.lock) KEYS.delete(k); await putMeta(k, d); toast(lost ? `${lost} page(s) de cette version n’étaient pas sur cet appareil` : 'Version rétablie'); if (op) openDoc(k); else renderLib();
+}
+async function verCopy(k, x) { const n = 'n_' + uid(), c = structuredClone(x.m); c.title += ' (' + new Date(x.t).toLocaleDateString('fr-FR') + ')'; c.c = c.m = Date.now(); c.v = {}; DB.docs.set(n, c); if (KEYS.has(k)) KEYS.set(n, KEYS.get(k)); for (const [p, u] of Object.entries(x.v)) { const r = await get('rec', `${vk(k)}/${p}@${u}`); if (r) await putPage(n, p, structuredClone(r)); } await putMeta(n, c); renderLib(); openDoc(n); }
+async function versionsDlg(k) {
+  if (E.k === k) { flushText(); await Promise.all(E.pages.map(p => savePage(p, true))); } const g = h('div', {}); let c; const dr = async () => { const l = (await verList(k)).slice().reverse(); g.replaceChildren(...(l.length ? l.map(x => h('div', { class: 'ln ver' }, h('span', {}, h('b', {}, x.n || 'Automatique'), h('small', {}, new Date(x.t).toLocaleString('fr-FR', { day: 'numeric', month: 'long', hour: '2-digit', minute: '2-digit' }) + ` · ${x.pg} page${x.pg > 1 ? 's' : ''}`)), h('button', { class: 'btn g', onclick: () => { c(); verCopy(k, x); } }, 'Ouvrir une copie'), h('button', { class: 'btn', onclick: () => { c(); verRestore(k, x); } }, 'Rétablir'))) : [h('p', {}, 'Aucune version pour l’instant. Une version est gardée quand tu fermes un document modifié.')])); }; await dr();
+  c = dialog('Versions', h('div', {}, h('p', {}, 'Rétablir garde d’abord une copie de l’état actuel. Les versions restent sur cet appareil.'), g), [['Garder l’état actuel…', () => { askText('Nom de la version', 'Version du ' + new Date().toLocaleDateString('fr-FR'), async v => { await snap(k, v || 'Version'); dr(); }); return false; }, 'g'], ['Terminé']]);
+}
+
+// ---- stockage ----
+const mo = n => n < 1e5 ? Math.max(1, Math.round(n / 1000)) + ' ko' : (n / 1e6).toFixed(n < 1e7 ? 1 : 0).replace('.', ',') + ' Mo';
+async function sizes() {   // taille locale de chaque document, versions et fichiers sans propriétaire
+  const R = { docs: new Map(), ver: 0, orph: [], os: 0, tot: 0 }; if (!idb) return R; const own = new Map(); for (const [k, d] of [...DB.docs, ...DB.elems]) for (const a in d.as || {}) own.set(a, k);
+  const ks = await tx('rec', 'readonly', s => s.getAllKeys()); for (const k of ks) { const v = await get('rec', k), n = JSON.stringify(v ?? '').length; R.tot += n; if (k.startsWith('h_')) R.ver += n; else if (/^n_/.test(k)) { const d = k.split('/')[0]; R.docs.set(d, (R.docs.get(d) || 0) + n); } }
+  for (const k of await tx('blob', 'readonly', s => s.getAllKeys())) { const b = await get('blob', k), n = b?.size || 0; R.tot += n; const o = own.get(k); if (o) R.docs.set(o, (R.docs.get(o) || 0) + n); else { R.orph.push(k); R.os += n; } } return R;
+}
+async function storageView(g) {
+  g.replaceChildren(h('p', {}, 'Calcul…')); const r = await sizes(), q = await navigator.storage?.estimate?.().catch(() => null), l = [...r.docs].filter(([k]) => tabOk(k) || DB.docs.get(k)?.bin).sort((a, b) => b[1] - a[1]), bin = alive().filter(([, d]) => d.bin), act = (t, s, f, on = true) => h('div', { class: 'ln' }, h('span', {}, t, h('small', {}, s)), h('button', { class: 'btn g', disabled: !on, onclick: async () => { await f(); storageView(g); } }, 'Libérer'));
+  g.replaceChildren(h('div', { class: 'ln' }, 'Utilisé sur cet appareil', h('output', {}, mo(r.tot) + (q?.quota ? ` sur ${mo(q.quota)} possibles` : ''))), act('Corbeille', `${bin.length} document(s), suppression définitive`, () => new Promise(ok => { confirmDel('Vider la corbeille', `${bin.length} document(s) seront supprimés définitivement.`, 'Vider', async () => { for (const [k] of bin) await delDoc(k); ok(); }); setTimeout(ok, 6e4); }), bin.length), act('Anciennes versions', mo(r.ver) + ', garde les documents', async () => { for (const [k] of alive()) await verDrop(k); }, r.ver), act('Fichiers sans document', mo(r.os), async () => { for (const k of r.orph) await rm('blob', k); }, r.orph.length), h('h3', {}, 'Documents les plus lourds'), ...l.slice(0, 12).map(([k, n]) => h('div', { class: 'ln' }, DB.docs.get(k).title, h('output', {}, mo(n)))));
+}
