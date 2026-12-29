@@ -274,3 +274,4 @@ final class Doigt: XCTestCase {
     func testTourTableur() { tour("private:factory/scalc", "Bordures") }
     func testTourDiapos() { tour("private:factory/simpress", "Couleur du texte") }
 }
+
