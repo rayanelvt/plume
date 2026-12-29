@@ -43,6 +43,20 @@ static std::vector<uno::Reference<beans::XPropertySet>> notes(const uno::Referen
     return r;
 }
 @implementation Fenetre (Reglages)
+/// Pour les essais : les cases de chaque tableau et la couleur de la première.
+- (NSString *)lesTableaux {
+    NSMutableString *r = [NSMutableString new];
+    try {
+        uno::Reference<text::XTextTablesSupplier> s(self.modele, uno::UNO_QUERY); if (!s.is()) return r; auto l = s->getTextTables();
+        for (auto &n : l->getElementNames()) {
+            uno::Reference<text::XTextTable> k; l->getByName(n) >>= k; if (!k.is()) continue;
+            for (auto &o : k->getCellNames()) [r appendFormat:@"%@ ", versNS(o)];
+            uno::Reference<beans::XPropertySet> q(k->getCellByName(OUString("A1")), uno::UNO_QUERY); sal_Int32 c = -1; if (q.is()) q->getPropertyValue(OUString("BackColor")) >>= c;
+            [r appendFormat:@"fond %06X ; ", int(c) & 0xFFFFFF];
+        }
+    } catch (const uno::Exception &) {}
+    return r;
+}
 - (NSArray<NSString *> *)commentaires {
     NSMutableArray *r = [NSMutableArray new];
     try { for (auto &p : notes(self.modele)) { OUString t; p->getPropertyValue(OUString("Content")) >>= t; [r addObject:versNS(t)]; } } catch (const uno::Exception &) {}

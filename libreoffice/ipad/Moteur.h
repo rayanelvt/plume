@@ -78,6 +78,7 @@ NS_SWIFT_NAME(Feuille) @interface Fenetre : NSObject <Doc>
 - (NSArray<NSString *> *)synonymes:(NSString *)mot NS_SWIFT_NAME(synonymes(_:));
 - (NSString *)aAnnuler;
 - (NSArray<NSString *> *)commentaires;
+- (NSString *)lesTableaux;
 /// Une commande du moteur, sans passer par « prend ».
 - (void)envoie:(NSString *)cmd NS_SWIFT_NAME(envoie(_:));
 - (void)enregistre:(BOOL)termine NS_SWIFT_NAME(enregistre(_:));

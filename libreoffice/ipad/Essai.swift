@@ -27,6 +27,7 @@ import UIKit
             case "ecris": s.feuille?.ecris(a, fini: true, dans: 0); await dors(1)
             case "touche": s.feuille?.touche(Int32(a) ?? 0, dans: 0); await dors(0.6)
             case "cmd": let q = a.split(separator: " ", maxSplits: 1).map(String.init); var d: [String: Any] = [:]; if q.count > 1 { for x in q[1].split(separator: ",") { let k = x.split(separator: "=", maxSplits: 1).map(String.init); d[k[0]] = Double(k[1]).map { $0 as Any } ?? k[1] } }; s.feuille?.lance(q[0], avec: d); await dors(1.2)
+            case "tableaux": NSLog("ESSAI tableaux %@", s.feuille?.lesTableaux() ?? "")
             case "onglet": s.ruban?.va(a); await dors(0.8)
             case "volet": s.ruban?.bascule(); await dors(0.8)
             case "tape": for g: Int32 in [0, 1] { s.feuille?.souris(g, a: CGPoint(x: n[0], y: n[1]), fois: n.count > 2 ? Int32(n[2]) : 1, bouton: 1, touches: 0) }; await dors(0.8)

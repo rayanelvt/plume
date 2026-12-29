@@ -223,7 +223,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
             choix("Tableau", allures.map { ($0.0, ["allure": $0.1] as [String: Any]) })
         case "SplitCell" where texte:
             let a = UIAlertController(title: "Scinder la cellule", message: nil, preferredStyle: .alert)
-            for (n, v) in [("En deux colonnes", true), ("En deux lignes", false)] { a.addAction(UIAlertAction(title: n, style: .default) { [self] _ in feuille?.lance("SplitCell", avec: ["Amount:long": 2, "Vertical:bool": v]) }) }
+            for (n, v) in [("En deux colonnes", true), ("En deux lignes", false)] { a.addAction(UIAlertAction(title: n, style: .default) { [self] _ in feuille?.lance("SplitCell", avec: ["Amount:long": 2, "Horizontal:bool": !v]) }) }
             a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); presente(a)
         // Une forme ou une image choisie : le panneau montre ses réglages.
         case "TransformDialog" where texte, "GraphicDialog" where texte, "FrameDialog" where texte, "FormatLine" where texte, "FormatArea" where texte, "ColorSettings" where texte: ruban?.montreVolet("Texte")
