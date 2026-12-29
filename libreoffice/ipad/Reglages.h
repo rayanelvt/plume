@@ -24,6 +24,7 @@
 #include <com/sun/star/text/SetVariableType.hpp>
 #include <com/sun/star/text/XDependentTextField.hpp>
 #include <com/sun/star/text/XFootnotesSupplier.hpp>
+#include <com/sun/star/text/TableColumnSeparator.hpp>
 #include <com/sun/star/text/XTextTable.hpp>
 
 static uno::Sequence<beans::PropertyValue> suite(std::initializer_list<std::pair<const char *, uno::Any>> l) {
@@ -97,6 +98,29 @@ static uno::Sequence<beans::PropertyValue> suite(std::initializer_list<std::pair
             } else if ([quoi isEqual:@"Notes de bas de page"]) {
                 uno::Reference<text::XFootnotesSupplier> s(m, uno::UNO_QUERY); auto p = s->getFootnoteSettings();
                 p->setPropertyValue(OUString("NumberingType"), uno::Any(sal_Int16([a[@"genre"] intValue]))); p->setPropertyValue(OUString("FootnoteCounting"), uno::Any(sal_Int16([a[@"compte"] intValue])));
+            } else if ([quoi isEqual:@"Tableau"]) {
+                uno::Reference<text::XTextTable> k; c->getPropertyValue(OUString("TextTable")) >>= k; uno::Reference<beans::XPropertySet> t(k, uno::UNO_QUERY), l; if (!t.is()) return;
+                if (NSString *n = a[@"allure"]) { t->setPropertyValue(OUString("TableTemplateName"), uno::Any(versUno(n))); return; }
+                l.set(c->getPropertyValue(OUString("Cell")), uno::UNO_QUERY); OUString o; if (!l.is()) return; l->getPropertyValue(OUString("CellName")) >>= o; NSString *nom = versNS(o);
+                int col = 0, i = 0; for (; i < int(nom.length) && isupper([nom characterAtIndex:i]); i++) col = col * 26 + [nom characterAtIndex:i] - 'A' + 1; int ligne = [nom substringFromIndex:i].intValue; double cm = [a[@"cm"] doubleValue];
+                if ([a[@"hauteur"] boolValue]) {
+                    uno::Reference<beans::XPropertySet> h; k->getRows()->getByIndex(ligne - 1) >>= h; h->setPropertyValue(OUString("IsAutoHeight"), uno::Any(false)); h->setPropertyValue(OUString("Height"), uno::Any(sal_Int32(cm * 1000))); return;
+                }
+                // La largeur vraie : celle du texte de la page quand le tableau la remplit.
+                sal_Int32 total = 0; sal_Int16 pose = 0, somme = 0; t->getPropertyValue(OUString("Width")) >>= total; t->getPropertyValue(OUString("HoriOrient")) >>= pose; t->getPropertyValue(OUString("TableColumnRelativeSum")) >>= somme;
+                if (auto p = self.page; pose == 6 && p.is()) { sal_Int32 x = 0, g = 0, d = 0; p->getPropertyValue(OUString("Width")) >>= x; p->getPropertyValue(OUString("LeftMargin")) >>= g; p->getPropertyValue(OUString("RightMargin")) >>= d; total = x - g - d; }
+                uno::Sequence<text::TableColumnSeparator> s; t->getPropertyValue(OUString("TableColumnSeparators")) >>= s; int n = s.getLength(); if (!n || total <= 0 || col > n + 1) return;
+                auto *q = s.getArray(); int veut = std::max(200, int(cm * 1000 / total * somme)), avant = col > 1 ? q[col - 2].Position : 0, apres = col <= n ? q[col - 1].Position : somme;
+                // Les colonnes suivantes se partagent la place qui reste ; la dernière prend sur celle d'avant.
+                if (col <= n) {
+                    int place = somme - avant - 200 * (n + 1 - col), fin = avant + std::min(veut, place); double k2 = double(somme - fin) / std::max(1, somme - apres);
+                    for (int j = col - 1; j < n; j++) q[j].Position = sal_Int16(fin + (q[j].Position - apres) * k2);
+                } else { int mini = n > 1 ? q[n - 2].Position + 200 : 200; q[n - 1].Position = sal_Int16(std::max(mini, int(somme) - veut)); }
+                t->setPropertyValue(OUString("TableColumnSeparators"), uno::Any(s));
+            } else if ([quoi isEqual:@"Description"]) {
+                auto o = m->getCurrentSelection(); uno::Reference<beans::XPropertySet> p(o, uno::UNO_QUERY); uno::Reference<container::XIndexAccess> l(o, uno::UNO_QUERY);
+                if (l.is() && l->getCount()) l->getByIndex(0) >>= p; // une forme arrive dans une liste, une image seule
+                if (p.is()) p->setPropertyValue(OUString("Description"), uno::Any(versUno(a[@"texte"])));
             } else if ([quoi isEqual:@"Légende"]) [self poseLegende:a[@"texte"]];
             else if ([quoi isEqual:@"Renvoi"]) {
                 auto l = self.titres; size_t i = [a[@"titre"] intValue]; uno::Reference<text::XTextRange> ici(c, uno::UNO_QUERY); uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY); if (i >= l.size() || !ici.is()) return;

@@ -212,6 +212,17 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
                 for (n, p) in [("Écrire le titre", false), ("Écrire le numéro de page", true)] { a.addAction(UIAlertAction(title: n, style: .default) { [self] _ in feuille?.regle("Renvoi", avec: ["titre": i, "page": p]) }) }
                 a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); presente(a)
             } })
+        case "TableDialog" where texte: actions("Réglages du tableau", [("Largeur de la colonne", "SetColumnWidth"), ("Hauteur de la ligne", "SetRowHeight"), ("Colonnes de même largeur", "DistributeColumns"), ("Lignes de même hauteur", "DistributeRows"), ("Ajuster au contenu", "SetOptimalColumnWidth")])
+        case "SetColumnWidth" where texte, "SetRowHeight" where texte:
+            let h = c == "SetRowHeight"; Self.demande(h ? "Hauteur de la ligne, en cm" : "Largeur de la colonne, en cm", h ? "1" : "4") { [self] t in if let x = Double((t ?? "").replacingOccurrences(of: ",", with: ".").trimmingCharacters(in: .whitespaces)), x > 0.1, x < 60 { feuille?.regle("Tableau", avec: ["cm": x, "hauteur": h]) } }
+        case "AutoFormat" where texte: choix("Tableau", [("Simple", ["allure": "Default Style"]), ("Classique", ["allure": "Academic"]), ("Bleu", ["allure": "Box List Blue"]), ("Vert", ["allure": "Box List Green"]), ("Rouge", ["allure": "Box List Red"]), ("Jaune", ["allure": "Box List Yellow"]), ("Élégant", ["allure": "Elegant"]), ("Lignes grisées", ["allure": "Simple List Shaded"])])
+        case "SplitCell" where texte:
+            let a = UIAlertController(title: "Scinder la cellule", message: nil, preferredStyle: .alert)
+            for (n, v) in [("En deux colonnes", true), ("En deux lignes", false)] { a.addAction(UIAlertAction(title: n, style: .default) { [self] _ in feuille?.lance("SplitCell", avec: ["Amount:long": 2, "Vertical:bool": v]) }) }
+            a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); presente(a)
+        // Une forme ou une image choisie : le panneau montre ses réglages.
+        case "TransformDialog" where texte, "GraphicDialog" where texte, "FrameDialog" where texte, "FormatLine" where texte, "FormatArea" where texte, "ColorSettings" where texte: ruban?.montreVolet("Texte")
+        case "ObjectTitleDescription" where texte: Self.demande("Description de l'image ou de la forme", "") { [self] t in if let t { feuille?.regle("Description", avec: ["texte": t]) } }
         case "InsertBreak" where texte: actions("Insérer un saut", [("Nouvelle page", "InsertPagebreak"), ("Nouvelle colonne", "InsertColumnBreak"), ("Nouvelle ligne", "InsertLinebreak")])
         case "FormatColumns" where texte:
             let a = UIAlertController(title: "Colonnes", message: nil, preferredStyle: .alert)
@@ -275,7 +286,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
     }
     private func actions(_ titre: String, _ l: [(String, String)]) {
         let a = UIAlertController(title: titre, message: nil, preferredStyle: .alert)
-        for (n, c) in l { a.addAction(UIAlertAction(title: n, style: .default) { [self] _ in feuille?.envoie(c) }) }
+        for (n, c) in l { a.addAction(UIAlertAction(title: n, style: .default) { [self] _ in commande(".uno:" + c) }) }
         a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); presente(a)
     }
     private static func qr(_ t: String) -> URL? {
