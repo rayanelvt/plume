@@ -33,7 +33,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
     let page = Page(frame: .zero)
     private(set) var vues: [UInt32: VueDialogue] = [:]
     private(set) var fichier: URL?
-    private var dehors: URL?, modifie = false, attendus: [() -> Void] = [], pret = false, copie = -1
+    private var dehors: URL?, plaint = false, repos = UIBackgroundTaskIdentifier.invalid, attendus: [() -> Void] = [], pret = false, copie = -1
     private let file = DispatchQueue(label: "app.plume.moteur", qos: .userInitiated)
     var texte: Bool { feuille?.module?.hasSuffix("TextDocument") ?? false }
     var calc: Bool { feuille?.module?.hasSuffix("SpreadsheetDocument") ?? false }
@@ -108,19 +108,23 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         return u
     }
     private func installe(_ f: Feuille) {
-        f.ecran = self; feuille = f; ruban = PlumeRuban(doc: f); modifie = false; volet = false; boites = []; vues = [:]; vignettes = [:]
+        f.ecran = self; feuille = f; ruban = PlumeRuban(doc: f); plaint = false; volet = false; boites = []; vues = [:]; vignettes = [:]
         page.feuille = f; page.calc = calc; page.vide(); parties = Int(f.parties); partie = Int(f.partie)
         page.mesure(); page.ajuste(); ruban?.actualise(); relitVignettes()
         DispatchQueue.main.asyncAfter(deadline: .now() + 1.5) { ListePolices.prepare() }
     }
     func enregistre(_ apres: (() -> Void)? = nil) {
         guard let f = feuille else { apres?(); return }
-        if !modifie { apres?(); return }
-        if let apres { attendus.append(apres); let n = attendus.count; DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [self] in if attendus.count >= n { enregistreFini(true) } } }
+        if !f.change { apres?(); return }
+        // L'app peut passer à l'arrière-plan juste après : iPadOS nous laisse le temps de finir.
+        if repos == .invalid { repos = UIApplication.shared.beginBackgroundTask { [self] in rendors() } }
+        if let apres { attendus.append(apres); let n = attendus.count; DispatchQueue.main.asyncAfter(deadline: .now() + 15) { [self] in if !attendus.isEmpty, attendus.count >= n, feuille === f { enregistreFini(!f.change) } } }
         f.enregistre()
     }
+    private func rendors() { if repos != .invalid { UIApplication.shared.endBackgroundTask(repos); repos = .invalid } }
     private func enregistreFini(_ bien: Bool) {
-        if bien { modifie = false } else { Self.dis("Enregistrement impossible", "Le document reste ouvert.") }
+        defer { rendors() }
+        if bien { plaint = false } else if !plaint || !attendus.isEmpty { plaint = true; Self.dis("Enregistrement impossible", "Le document reste ouvert. Touchez Partager pour en garder une copie.") }
         if bien, let d = dehors, let c = fichier {
             let a = d.startAccessingSecurityScopedResource(); defer { if a { d.stopAccessingSecurityScopedResource() } }
             var e: NSError?; NSFileCoordinator().coordinate(writingItemAt: d, options: .forReplacing, error: &e) { u in do { try Data(contentsOf: c).write(to: u) } catch { Self.dis("Enregistrement impossible", error.localizedDescription) } }
@@ -141,7 +145,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         guard let u = fichier else { return }
         Self.demande("Nom du document", titre) { [self] n in
             guard let n = n?.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "/", with: "-"), !n.isEmpty, n != titre, dehors == nil else { return }
-            let v = Self.libre(n, u.pathExtension); modifie = true
+            let v = Self.libre(n, u.pathExtension)
             ferme { [self] in try? FileManager.default.moveItem(at: u, to: v); ouvre(v.absoluteString, modele: false) }
         }
     }
@@ -249,7 +253,6 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         page.nouvelle(g, t)
         switch g {
         case 0: relitVignettes()
-        case 8: if t.hasPrefix(".uno:ModifiedStatus=") { modifie = t.hasSuffix("true") }
         case 14: if let i = Int(t) { partie = i }
         case 16: let j = Self.json(t); if j["commandName"] as? String == ".uno:Save" { enregistreFini(j["success"] as? Bool ?? true) }
         case 19: formule = t.hasPrefix("{") ? Self.json(t)["formula"] as? String ?? t : t

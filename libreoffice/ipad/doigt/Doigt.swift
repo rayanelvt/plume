@@ -107,7 +107,9 @@ final class Doigt: XCTestCase {
             touche(bouton("Gras")); app.typeText("Important"); touche(bouton("Gras")); app.typeText(" : à retenir"); dors(1.5); photo("cours tape")
             demande("cmd SelectAll"); let r = demande("choix").replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "\u{a0}", with: " ").replacingOccurrences(of: "\u{202f}", with: " ")
             juge(r.contains(texte), "la première ligne tapée est exacte"); juge(r.contains("française commence en 1789."), "la deuxième ligne tapée est exacte"); juge(r.contains("Important : à retenir"), "le gras au milieu d'une phrase"); if !r.contains(texte) { dit("   lu : " + r.suffix(400)) }
-            demande("touche 1029"); let nom = app.buttons.allElementsBoundByIndex.map(\.label).first { $0.hasPrefix("Document") && $0 != "Documents" } ?? "Document"
+            demande("touche 1029"); var nom = app.buttons.allElementsBoundByIndex.map(\.label).first { $0.hasPrefix("Document") && $0 != "Documents" } ?? "Document"
+            touche(bouton(nom)); let champ = app.alerts.textFields.firstMatch
+            if champ.waitForExistence(timeout: 5) { app.typeText(" histoire"); touche(app.alerts.buttons["OK"]); dors(6); photo("renomme"); juge(bouton(nom + " histoire").waitForExistence(timeout: 20) && !app.alerts.firstMatch.exists, "le document se renomme"); nom += " histoire" } else { juge(false, "le nom ne s'ouvre pas") }
             touche(bouton("Documents")); dors(5); photo("accueil apres"); juge(!bouton("Surligneur").exists, "le document se ferme"); app.terminate()
             if lance(docs + "/" + nom + ".odt", "Surligneur") { demande("cmd SelectAll"); juge(demande("choix").contains("1789"), "le cours est là quand on le rouvre"); photo("rouvert") }
             app.terminate()

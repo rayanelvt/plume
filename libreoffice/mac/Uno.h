@@ -26,6 +26,7 @@
 #include <com/sun/star/lang/XMultiServiceFactory.hpp>
 #include <com/sun/star/uno/XComponentContext.hpp>
 #include <com/sun/star/util/XURLTransformer.hpp>
+#include <com/sun/star/util/XModifiable.hpp>
 
 #if !TARGET_OS_OSX
 namespace comphelper { const com::sun::star::uno::Reference<com::sun::star::uno::XComponentContext> &getProcessComponentContext(); }
