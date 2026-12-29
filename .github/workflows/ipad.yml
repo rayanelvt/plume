@@ -24,6 +24,7 @@ jobs:
         run: ESSAI=1 bash libreoffice/ipad/assemble.sh simulateur ${{ steps.q.outputs.mode }}
       - name: Essayer et photographier
         run: bash libreoffice/ipad/essai.sh ${{ steps.q.outputs.mode || 'moteur' }}
+      # Fabriquer l'app ne coupe pas les essais en cours : ce travail a son propre groupe.
       - name: Assembler pour l'iPad
         if: contains(github.event.head_commit.message, '[ipa]') && steps.q.outputs.mode == ''
         run: |
