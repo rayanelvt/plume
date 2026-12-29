@@ -53,6 +53,8 @@ NS_SWIFT_NAME(Feuille) @interface Fenetre : NSObject <Doc>
 - (void)tire:(int)genre a:(CGPoint)p NS_SWIFT_NAME(tire(_:a:));
 /// fenêtre 0 : le document ; sinon une boîte de dialogue.
 - (void)ecris:(NSString *)t fini:(BOOL)f dans:(unsigned)fenetre NS_SWIFT_NAME(ecris(_:fini:dans:));
+/// Dans une diapo : un cadre qui accepte du texte est choisi, mais on n'écrit pas encore dedans.
+@property (readonly) BOOL cadreChoisi;
 - (void)touche:(int)code dans:(unsigned)fenetre NS_SWIFT_NAME(touche(_:dans:));
 - (nullable UIImage *)imageDe:(unsigned)fenetre taille:(CGSize)t echelle:(double)e NS_SWIFT_NAME(image(de:taille:echelle:));
 - (void)souris:(int)genre dans:(unsigned)fenetre a:(CGPoint)p fois:(int)n NS_SWIFT_NAME(souris(_:dans:a:fois:));

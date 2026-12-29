@@ -155,8 +155,25 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
 - (void)souris:(int)g a:(CGPoint)p fois:(int)n bouton:(int)b touches:(int)m { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->postMouseEvent(d, g, p.x, p.y, n, b, m); }]; if (g == 1) [self bientot]; }
 - (void)choisis:(int)g a:(CGPoint)p { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->setTextSelection(d, g, p.x, p.y); }]; }
 - (void)tire:(int)g a:(CGPoint)p { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->setGraphicSelection(d, g, p.x, p.y); }]; }
-- (void)ecris:(NSString *)t fini:(BOOL)f dans:(unsigned)w {
+- (BOOL)cadreChoisi {
+    if (![self.module hasSuffix:@"PresentationDocument"]) return NO;
+    try {
+        auto k = cadre.is() ? cadre->getController() : uno::Reference<frame::XController>(); auto m = k.is() ? k->getModel() : uno::Reference<frame::XModel>(); if (!m.is()) return NO;
+        uno::Reference<uno::XInterface> s = m->getCurrentSelection(); uno::Reference<drawing::XShapes> l(s, uno::UNO_QUERY); // pendant qu'on écrit, c'est du texte et non des formes
+        if (!l.is() || l->getCount() != 1) return NO;
+        uno::Reference<text::XText> t; l->getByIndex(0) >>= t; return t.is();
+    } catch (const uno::Exception &) { return NO; }
+}
+- (void)ecris:(NSString *)tout fini:(BOOL)f dans:(unsigned)w {
     [self fais:^(LibreOfficeKitDocument *d) {
+        NSString *t = tout;
+        // Un cadre choisi : la première lettre l'ouvre, comme au clavier d'un ordinateur ; la suite attend qu'il soit prêt.
+        if (!w && self.cadreChoisi) {
+            if (!f || !t.length) return; // un accent en cours de composition : on attend la lettre finie
+            for (int g : {LOK_KEYEVENT_KEYINPUT, LOK_KEYEVENT_KEYUP}) d->pClass->postKeyEvent(d, g, [t characterAtIndex:0], 0);
+            for (int i = 0; i < 80 && self.cadreChoisi; i++) usleep(10000);
+            t = [t substringFromIndex:1]; if (!t.length) { [self bientot]; return; }
+        }
         d->pClass->postWindowExtTextInputEvent(d, w, LOK_EXT_TEXTINPUT, t.UTF8String);
         if (f) d->pClass->postWindowExtTextInputEvent(d, w, LOK_EXT_TEXTINPUT_END, t.UTF8String);
     }];

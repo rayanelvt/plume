@@ -108,11 +108,20 @@ final class Doigt: XCTestCase {
             let a = paires.map { coche($0.1) }; pique(f, x); let b = paires.map { coche($0.1) }, r = zip(paires, zip(a, b)).filter { $0.1.0 != $0.1.1 }.map(\.0.0)
             juge(r == [n], "toucher « \(n) » à \(Int(x)) sur \(Int(f.width))"); if r != [n] { dit("   a changé : \(r)") }
         } }
-        for (n, c) in [("Centrer", "CenterPara"), ("Aligner à droite", "RightPara"), ("Justifier", "JustifyPara"), ("Aligner à gauche", "LeftPara")] { let f = bouton(n).frame; for x in [f.width - 3, f.width / 2] { pique(f, x); juge(coche(c), "toucher « \(n) » à \(Int(x))") } }
-        for n in ["Style Titre 1", "Style Titre 2", "Style Titre 3", "Style Normal"] { let f = bouton(n).frame; for x in [4, f.width - 4] { pique(f, x); let l = demande("lis StyleApply"); juge(l.contains("\"valeur\": " + n.dropFirst(6) + ","  ) || l.contains("\"valeur\": " + n.dropFirst(6) + "]"), "toucher « \(n) » à \(Int(x))") } }
+        for (n, c) in [("Centrer", "CenterPara"), ("Aligner à droite", "EndPara"), ("Justifier", "JustifyPara"), ("Aligner à gauche", "StartPara")] { let f = bouton(n).frame; for x in [f.width - 3, f.width / 2] { pique(f, x); juge(coche(c), "toucher « \(n) » à \(Int(x))") } }
+        for n in ["Style Titre 1", "Style Titre 2", "Style Titre 3", "Style Normal"] { let f = bouton(n).frame; for x in [4, f.width - 4] { pique(f, x); let l = demande("lis StyleApply"); if n == "Style Normal" { juge(bouton(n).isSelected, "toucher « \(n) » à \(Int(x))"); continue }; juge(l.contains("\"valeur\": " + n.dropFirst(6) + ","  ) || l.contains("\"valeur\": " + n.dropFirst(6) + "]"), "toucher « \(n) » à \(Int(x))") } }
         let f = bouton("Style Titre 1").frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 1); juge(attends(5), "l'appui long sur un style"); photo("appui long"); ferme()
+        app.terminate(); if lance("private:factory/simpress", "Couleur du texte") { essaieDiapo() }
         app.terminate(); guard lance("private:factory/scalc", "Couleur du texte") else { return }
         for (n, _) in paires { let a = paires.map { coche($0.1) }; let f = bouton(n).frame; pique(f, f.width - 3); let b = paires.map { coche($0.1) }; juge(zip(paires, zip(a, b)).filter { $0.1.0 != $0.1.1 }.map(\.0.0) == [n], "tableur, le bord droit de « \(n) »") }
+    }
+    /// Écrire dans une diapo, des trois façons : deux touchers, un toucher puis taper, un toucher sur un cadre déjà choisi.
+    func essaieDiapo() {
+        let titre = app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.32))
+        func lu(_ t: String, _ n: String) { dors(1.5); demande("cmd SelectAll"); let r = demande("choix"); juge(r.contains(t), n); if !r.contains(t) { dit("   lu : " + r.suffix(200)) }; photo(n); demande("touche 1281"); demande("touche 1281"); dors(0.5) }
+        titre.doubleTap(); dors(1.5); app.typeText("Mon exposé"); lu("Mon exposé", "le titre de la diapo se tape")
+        demande("cmd InsertPage"); dors(2); titre.tap(); dors(1.5); app.typeText("Été 1789"); lu("Été 1789", "un cadre touché une fois se remplit en tapant")
+        demande("cmd InsertPage"); dors(2); titre.tap(); dors(2); titre.tap(); dors(1.5); app.typeText("Trois ordres"); lu("Trois ordres", "toucher un cadre déjà choisi ouvre son texte")
     }
     /// Un vrai cours, tapé au clavier de l'iPad, puis fermé et rouvert.
     func testCours() {
@@ -134,7 +143,7 @@ final class Doigt: XCTestCase {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.3, dy: 0.4)).tap(); dors(1.5); demande("cmd GoToCell ToPoint=A1"); app.typeText("12\n30\n=A1+A2\n"); dors(1.5); demande("cmd GoToCell ToPoint=A3"); let r = demande("choix"); juge(r.contains("42"), "le tableur calcule ce qu'on tape"); if !r.contains("42") { dit("   lu : " + r.suffix(200)) }; photo("calcul"); app.terminate()
         }
         if lance("private:factory/simpress", "Couleur du texte") {
-            app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.32)).doubleTap(); dors(1.5); app.typeText("Mon exposé"); dors(1.5); demande("cmd SelectAll"); juge(demande("choix").contains("Mon exposé"), "le titre de la diapo se tape"); photo("diapo tapee")
+            essaieDiapo()
         }
     }
 
