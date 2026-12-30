@@ -26,6 +26,10 @@ private struct Racine: View {
         #endif
     }
 }
+/// Dans une petite fenêtre, l'iPad pose ses trois boutons en haut à gauche : la barre leur laisse la place.
+private struct CoinLibre: ViewModifier {
+    func body(content: Content) -> some View { if #available(iOS 26.0, *) { content.containerCornerOffset(.leading, sizeToFit: true) } else { content } }
+}
 private struct Apparence: View {
     @ObservedObject var s: Seance
     var body: some View { Rond("paintpalette", "Apparence") { s.palette.toggle() }.fenetre($s.palette) { PlumeVues.palette.frame(width: 460, height: 560) } }
@@ -62,7 +66,7 @@ private struct Bureau: View {
                             Rond("square.and.arrow.up", "Partager") { Partage.formats(s) }
                             Rond("sidebar.right", "Panneau de réglages") { r.bascule() }
                         }
-                        .padding(.horizontal, 10).frame(height: 50)
+                        .padding(.horizontal, 10).frame(height: 50).modifier(CoinLibre())
                         if large <= 1050 { onglets(p.onglets).frame(height: 44) } // en vertical, les onglets ont leur propre rangée
                         p.ruban.frame(height: doigt(40))
                     }

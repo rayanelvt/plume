@@ -338,13 +338,16 @@ final class Doigt: XCTestCase {
         a = e(); app.typeText("Bonjour à tous "); dors(2); fixe(a, "écrire"); let p = e(); dit("   carrés dessinés pour 15 lettres : \((p["peints"] ?? 0) - (a["peints"] ?? 0))")
         a = e(); for _ in 0..<8 { app.typeText("\n") }; dors(2); let b = e(); visible("huit lignes"); juge((b["curseur"] ?? 0) >= (b["bas"] ?? 0) - 80, "huit lignes : la page suit du strict nécessaire (curseur à \((b["bas"] ?? 0) - (b["curseur"] ?? 0)) points du bas)"); photo("lignes")
         descend(3); a = e(); ici(0.36).tap(); dors(2); fixe(a, "toucher après avoir défilé")
-        descend(1); a = e(); ici(0.33).doubleTap(); dors(2); fixe(a, "choisir un mot"); photo("mot")
+        descend(1); a = e(); for y in [0.33, 0.25, 0.41] { ici(y).doubleTap(); dors(2); if !ouvert { break }; ferme(); dors(1) }; fixe(a, "choisir un mot"); photo("mot")
         a = e(); juge(a["choisi"] == 1, "le mot est choisi"); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: a["finx"] ?? 0, dy: a["finy"] ?? 0)).press(forDuration: 0.1, thenDragTo: app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: (a["finx"] ?? 0) + 120, dy: (a["finy"] ?? 0) + 24))); dors(2); fixe(a, "agrandir la sélection"); photo("agrandi")
         a = e(); touche(bouton("Gras")); dors(1.5); fixe(a, "mettre en gras")
         a = e(); touche(bouton("Taille")); dors(2); ferme(); dors(2); fixe(a, "ouvrir et fermer un menu")
         descend(1); a = e(); ici(0.34).press(forDuration: 1); dors(2); ferme(); dors(1.5); fixe(a, "appui long")
         demande("range"); a = e(); ici(0.8).tap(); dors(3); visible("toucher sous le clavier"); photo("sous le clavier")
-        descend(4); app.typeText("a"); dors(2); visible("écrire après avoir défilé"); photo("retour")
+        descend(4); app.typeText("a"); dors(2); visible("écrire après avoir défilé"); photo("retour"); demande("range")
+        // Plume dans une petite fenêtre : les boutons de l'iPad ne cachent pas la flèche de retour.
+        let z = app.windows.firstMatch.frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: z.width - 6, dy: z.height - 6)).press(forDuration: 0.2, thenDragTo: app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: z.width * 0.8, dy: z.height * 0.9))); dors(4); photo("petite fenetre")
+        let f = app.windows.firstMatch.frame, r = bouton("Documents").frame; if f.width < z.width - 40 { juge(r.minX - f.minX > 50, "la flèche de retour se voit à côté des boutons de l'iPad (\(Int(r.minX - f.minX)))") } else { dit("   la fenêtre n'a pas changé de taille") }
     }
     func releve() -> [String: Int] { var r: [String: Int] = [:]; for m in demande("releve").components(separatedBy: "ESSAI releve ").last?.split(separator: " ") ?? [] { let k = m.split(separator: "="); if k.count == 2 { r[String(k[0])] = Int(k[1]) } }; return r }
     func point(_ x: Int, _ y: Int) -> XCUICoordinate { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: x, dy: y)) }

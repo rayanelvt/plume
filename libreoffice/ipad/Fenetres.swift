@@ -120,11 +120,11 @@ final class ListePolices: UIFontPickerViewController, UIFontPickerViewController
     var ferme: () -> Void = {}
     private var clavier = false
     func adaptivePresentationStyle(for c: UIPresentationController, traitCollection t: UITraitCollection) -> UIModalPresentationStyle { .none }
-    func montre(_ v: any Passagere, sous a: UIView?, _ r: CGRect? = nil) {
+    func montre(_ v: any Passagere, sous a: UIView?, _ r: CGRect? = nil, sens: UIPopoverArrowDirection = [.up, .down]) {
         let p = Seance.seule.page; clavier = p.isFirstResponder; if clavier { p.resignFirstResponder() } // sans quoi le clavier l'écrase
         ecran = v; v.modalPresentationStyle = .popover
         v.partie = { [weak self] in guard let self else { return }; ecran = nil; ferme(); if clavier, dessus()?.presentingViewController == nil { Seance.seule.page.becomeFirstResponder() } }
-        if let c = v.popoverPresentationController { c.delegate = self; c.sourceView = a; c.sourceRect = r ?? a?.bounds ?? .zero; c.permittedArrowDirections = [.up, .down]; c.backgroundColor = UIColor(Ambiance.seule.theme.fond) }
+        if let c = v.popoverPresentationController { c.delegate = self; c.sourceView = a; c.sourceRect = r ?? a?.bounds ?? .zero; c.permittedArrowDirections = sens; c.backgroundColor = UIColor(Ambiance.seule.theme.fond) }
         #if ESSAI
         NSLog("ESSAI TOUCHER fenetre demandée")
         #endif
@@ -437,7 +437,7 @@ struct Defilable: ViewModifier { // toujours la même vue : changer de vue quand
         let p = Seance.seule.page; if p.sousClavier { p.resignFirstResponder(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { entete(f, haut: haut, ou) }; return }
         let e = f.entete(haut: haut), t = { (k: String) in e[k] as? String ?? "" }, o = { (k: String) in e[k] as? Bool ?? false }; weak var ici: Bulle?
         let b = Bulle(rootView: AnyView(FicheEntete(feuille: f, haut: haut, ferme: { ici?.presentingViewController?.dismiss(animated: true) }, g: t("gauche"), c: t("centre"), d: t("droite"), premiere: o("premiere"), filet: o("filet"), la: o("la"))))
-        ici = b; b.sizingOptions = .preferredContentSize; garde.montre(b, sous: ou?.0, ou?.1)
+        ici = b; b.sizingOptions = .preferredContentSize; garde.montre(b, sous: ou?.0, ou?.1, sens: ou.map { v, r in r.midY > v.bounds.height * 0.3 && r.midY < v.bounds.height * 0.75 } == true ? [.left, .right] : [.up, .down]) // au milieu de l'écran : à côté, où elle tient en entier
     }
     private static func montre<V: View>(_ f: (@escaping () -> Void) -> V) { weak var ici: Bulle?; let b = Bulle(rootView: AnyView(f { ici?.presentingViewController?.dismiss(animated: true) })); ici = b; b.sizingOptions = .preferredContentSize; garde.montre(b, sous: nil) }
     static func listes(_ f: Feuille) { montre { FicheListe(feuille: f, ferme: $0) } }
