@@ -959,7 +959,7 @@ private struct RangeeStyles: View {
                 ScrollView(.horizontal) { Galerie(vie: vie).padding(.leading, 12).padding(.trailing, 8).frame(maxHeight: .infinity) }.scrollIndicators(.never)
                     .onChange(of: vie.courant) { withAnimation(.easeOut(duration: 0.2)) { r.scrollTo(vie.courant) } }
             }
-            .frame(width: min(380, max(180, large * 0.235)))
+            .frame(width: min(380, max(180, large * 0.222)))
             .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.94), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
             BoutonTitres(vie: vie); BoutonStyles(vie: vie)
         }

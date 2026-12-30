@@ -362,12 +362,12 @@ struct FicheListe: View {
                 }
                 } else {
                 LazyVGrid(columns: g, spacing: 10) { ForEach(Self.etages, id: \.0) { n, l, x in carte(n, l, decale: true) { feuille.regle("Liste", avec: ["niveaux": x]) } } }
-                Text("La touche Tab descend d'un étage, Maj + Tab remonte.").font(.system(size: 13)).foregroundStyle(.secondary)
+                Text("Tab descend d'un étage, Maj + Tab remonte.").font(.system(size: 13)).foregroundStyle(.secondary)
                 }
             }
             .padding(20)
         }
-        .scrollBounceBehavior(.basedOnSize).frame(width: 372, height: 620)
+        .scrollBounceBehavior(.basedOnSize).frame(width: 372, height: [620, 500, 250][page])
         .safeAreaInset(edge: .bottom, spacing: 0) { Button { feuille.envoie("RemoveBullets"); ferme() } label: { Text("Enlever la liste").frame(maxWidth: .infinity).frame(height: 46).background(.bar).contentShape(.rect) }.buttonStyle(.plain).foregroundStyle(.tint) }
     }
 }
