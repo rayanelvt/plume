@@ -143,7 +143,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     #if ESSAI
     /// Où en est la page : défilement, curseur et poignée à l'écran, haut du clavier.
     var releve: String { let c = surEcran(place), w = fin.superview?.convert(fin.center, to: nil) ?? .zero, d = debut.superview?.convert(debut.center, to: nil) ?? .zero, z = convert(bounds, to: nil)
-        return "y=\(Int(defile.contentOffset.y)) x=\(Int(defile.contentOffset.x)) curseur=\(Int(c.minY)) bas=\(Int(bounds.height - defile.contentInset.bottom)) choisi=\(selection.isEmpty ? 0 : 1) finx=\(Int(w.x)) finy=\(Int(w.y)) debx=\(Int(d.x)) deby=\(Int(d.y)) haut=\(Int(z.minY)) peints=\(peints) objet=\(objet.isNull ? 0 : 1) ox=\(Int(fond.convert(ecran(objet.isNull ? .zero : objet), to: nil).midX)) oy=\(Int(fond.convert(ecran(objet.isNull ? .zero : objet), to: nil).midY)) ol=\(objet.isNull ? 0 : Int(objet.width)) oh=\(objet.isNull ? 0 : Int(objet.height)) prises=\(prises.count) formes=\(Feuille.formesVues) nuit=\(nuit ? 1 : 0) ;" }
+        return "clavier=\(isFirstResponder ? 1 : 0) cle=\(window?.isKeyWindow == true ? 1 : 0) y=\(Int(defile.contentOffset.y)) x=\(Int(defile.contentOffset.x)) curseur=\(Int(c.minY)) bas=\(Int(bounds.height - defile.contentInset.bottom)) choisi=\(selection.isEmpty ? 0 : 1) finx=\(Int(w.x)) finy=\(Int(w.y)) debx=\(Int(d.x)) deby=\(Int(d.y)) haut=\(Int(z.minY)) peints=\(peints) objet=\(objet.isNull ? 0 : 1) ox=\(Int(fond.convert(ecran(objet.isNull ? .zero : objet), to: nil).midX)) oy=\(Int(fond.convert(ecran(objet.isNull ? .zero : objet), to: nil).midY)) ol=\(objet.isNull ? 0 : Int(objet.width)) oh=\(objet.isNull ? 0 : Int(objet.height)) prises=\(prises.count) formes=\(Feuille.formesVues) nuit=\(nuit ? 1 : 0) ;" }
     #endif
 
     // MARK: Les carrés
@@ -218,6 +218,9 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     private var doigt = -Double.infinity { didSet { attend = doigt > 0; Saisie.dernier = Date() } }
     private var attend = false
     private var auDoigt: Bool { CACurrentMediaTime() - doigt < 1.5 }
+    #if ESSAI
+    @discardableResult override func resignFirstResponder() -> Bool { let o = isFirstResponder, r = super.resignFirstResponder(); if o { NSLog("ESSAI clavier rendu %@", Thread.callStackSymbols.dropFirst().prefix(9).map { $0.split(separator: " ").dropFirst(3).joined(separator: " ").prefix(60) }.joined(separator: " < ")) }; return r }
+    #endif
     override func insertText(_ t: String) { doigt = -.infinity; super.insertText(t) }
     override func setMarkedText(_ t: String?, selectedRange r: NSRange) { doigt = -.infinity; super.setMarkedText(t, selectedRange: r) }
     override func touche(_ c: Int32) { doigt = -.infinity; super.touche(c) }
@@ -315,8 +318,8 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     private var pose = CGPoint.zero
     /// Les boutons posés sur la page, pour VoiceOver.
     override var accessibilityElements: [Any]? {
-        get { var l: [Any] = []; if !objet.isNull, outils.alpha > 0 { if !tourne.isHidden { l.append(tourne) }; l.append(jette) }; if dessine != nil { l.append(ruban) }; return l }
-        set {}
+        get { var l: [Any] = []; if !objet.isNull, outils.alpha > 0 { if !tourne.isHidden { l.append(tourne) }; l.append(jette) }; if dessine != nil { l.append(ruban) }; return l.isEmpty ? super.accessibilityElements : l } // sinon la page elle-même, avec son clavier
+        set { super.accessibilityElements = newValue }
     }
     func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { if let v = t.view, v.isDescendant(of: outils) { return false }; if t.phase == .began { quand = t.timestamp }; if g === geste { if g.state == .possible { pose = t.location(in: fond) }; fin1 = t.type != .direct || calc && !cellule.isNull && ecran(cellule).insetBy(dx: -10, dy: -10).contains(t.location(in: fond)) }; return true }
     @objc private func glisse(_ g: UIPanGestureRecognizer) {

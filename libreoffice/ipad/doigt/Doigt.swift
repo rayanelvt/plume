@@ -151,7 +151,7 @@ final class Doigt: XCTestCase {
         let texte = "Cours d'histoire : l'été à Noël, où ça ?"
         if lance("private:factory/swriter", "Surligneur") {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap(); dors(1.5); photo("clavier")
-            approche(bouton("Style Titre 1")); touche(bouton("Style Titre 1")); dors(1); let t0 = Date(); app.typeText(texte + "\nLa Révolution française commence en 1789.\n"); dit("   tapé en \(String(format: "%.1f", Date().timeIntervalSince(t0))) s"); dors(1.5)
+            approche(bouton("Style Titre 1")); touche(bouton("Style Titre 1")); dors(1); garde(); let t0 = Date(); app.typeText(texte + "\nLa Révolution française commence en 1789.\n"); dit("   tapé en \(String(format: "%.1f", Date().timeIntervalSince(t0))) s"); dors(1.5)
             touche(bouton("Gras")); app.typeText("Important"); touche(bouton("Gras")); app.typeText(" : à retenir"); dors(1.5); photo("cours tape")
             demande("cmd SelectAll"); let r = demande("choix").replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "\u{a0}", with: " ").replacingOccurrences(of: "\u{202f}", with: " ")
             juge(r.contains(texte), "la première ligne tapée est exacte"); juge(r.contains("française commence en 1789."), "la deuxième ligne tapée est exacte"); juge(r.contains("Important : à retenir"), "le gras au milieu d'une phrase"); if !r.contains(texte) { dit("   lu : " + r.suffix(400)) }; for l in journal().components(separatedBy: "\n").filter({ $0.contains("fige ") || $0.contains("prépare") || $0.contains("posées") }).suffix(40) { dit("   " + l.suffix(160)) }
@@ -209,7 +209,7 @@ final class Doigt: XCTestCase {
     func testOrthographe() {
         guard lance("private:factory/swriter", "Surligneur") else { return }
         app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap(); dors(1.5); approche(bouton("Style Titre 1")); touche(bouton("Style Titre 1")); dors(1)
-        app.typeText("Les plantes\nLa maizon est belle et le jardinn pousse.\n"); dors(3); photo("fautes soulignees")
+        garde(); app.typeText("Les plantes\nLa maizon est belle et le jardinn pousse.\n"); dors(3); photo("fautes soulignees")
         func tout() -> String { demande("cmd SelectAll"); let t = demande("choix"); demande("touche 9221"); return t }
         demande("cmd SpellingAndGrammarDialog"); let m = bouton("maison"); if m.waitForExistence(timeout: 12) { photo("ecran orthographe"); touche(m); dors(2.5) } else { juge(false, "l'orthographe ne propose pas « maison »"); photo("sans orthographe"); ferme() }
         let j = bouton("jardin"); if j.waitForExistence(timeout: 8) { touche(j); dors(2.5) } else { juge(false, "l'orthographe ne propose pas « jardin »"); photo("sans orthographe 2"); ferme() }
@@ -367,6 +367,11 @@ final class Doigt: XCTestCase {
         pose("Trait"); a = releve(); juge(a["objet"] == 1, "le trait posé est choisi"); juge(a["prises"] == 2, "un trait a deux poignées (\(a["prises"] ?? 0))"); photo("trait"); if bouton("Supprimer la forme").exists { touche(bouton("Supprimer la forme")); dors(1.5) }
         pose("À main levée"); photo("dessin pret"); a = releve(); app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.62))); dors(2.5); juge(releve()["y"] == a["y"], "dessiner ne fait pas défiler la page"); photo("dessin")
         touche(bouton("Terminer le dessin")); dors(1.5); juge(!bouton("Terminer le dessin").exists, "le dessin se termine"); demande("tape \((a["ox"] ?? 0)) 0"); app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.56)).tap(); dors(2); juge(releve()["objet"] == 1, "le dessin est dans le document, on peut le choisir"); photo("dessin choisi")
+    }
+    /// Après un bouton de la barre, on doit pouvoir continuer à écrire sans retoucher la page.
+    func garde() {
+        let r = releve(); let ok = r["clavier"] == 1 && r["cle"] == 1; juge(ok, "la page garde le clavier après un bouton")
+        if !ok { dit("   \(r)"); for l in journal().components(separatedBy: "\n").filter({ $0.contains("clavier rendu") || $0.contains("prépare") || $0.contains("fige ") }).suffix(12) { dit("   " + l.suffix(700)) }; app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap(); dors(1.5) }
     }
     /// L'onglet de la fenêtre des listes où se trouve ce modèle.
     func modele(_ n: String) { let o = bouton(n.hasPrefix("Numéros") || n.hasPrefix("Liste") ? "Numéros" : n.hasPrefix("Puce ") && !n.hasPrefix("Puces") ? "Puces" : n.hasPrefix("Enlever") ? "Puces" : "Étages"); if o.waitForExistence(timeout: 6) { touche(o); dors(0.6) } }

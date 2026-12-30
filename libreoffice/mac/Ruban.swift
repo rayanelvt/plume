@@ -242,7 +242,12 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
     func dispo(_ c: String) -> Bool { tableur && ["FontDialog", "EditHeaderAndFooter"].contains(c) || etats[c]?["dispo"] as? Bool ?? true }
     func valeur<T>(_ c: String) -> T? { etats[c]?["valeur"] as? T }
     func nombre(_ k: String) -> Double? { (situation[k] as? NSNumber)?.doubleValue }
-    func fais(_ c: String, _ a: [String: Any] = [:]) { doc?.lance(ici(c), avec: a) }
+    func fais(_ c: String, _ a: [String: Any] = [:]) {
+        #if !os(macOS)
+        Saisie.dernier = Date()
+        #endif
+        doc?.lance(ici(c), avec: a)
+    }
     private var tableur: Bool { module.hasSuffix("SpreadsheetDocument") }
     /// Dans un tableur, ces commandes n'existent que pendant la saisie : on ouvre la fenêtre qui règle la même chose.
     private func ici(_ c: String) -> String {

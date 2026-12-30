@@ -59,6 +59,8 @@ final class CadrePolices: UIViewController, Passagere {
     override func viewDidLoad() { super.viewDidLoad(); addChild(liste); liste.view.frame = view.bounds; liste.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]; view.addSubview(liste.view); liste.didMove(toParent: self) }
     override func viewDidDisappear(_ a: Bool) { super.viewDidDisappear(a); guard isBeingDismissed else { return }; if liste.parent === self { liste.willMove(toParent: nil); liste.view.removeFromSuperview(); liste.removeFromParent() }; partie() }
 }
+/// Une fenêtre qui ne prend jamais le clavier à la page.
+private final class FenetreMuette: UIWindow { override var canBecomeKey: Bool { false } }
 final class ListePolices: UIFontPickerViewController, UIFontPickerViewControllerDelegate {
     private var choisis: (String) -> Void = { _ in }
     /// La liste d'Apple est longue à fabriquer : une seule, prête d'avance et gardée d'une ouverture à l'autre.
@@ -67,7 +69,7 @@ final class ListePolices: UIFontPickerViewController, UIFontPickerViewController
     /// Un coin d'un point, dans une fenêtre à part : ces listes ne se remplissent qu'à l'écran, et rien ne doit déranger la page ni les boutons pendant ce temps.
     private static func coin(_ v: UIViewController, _ t: CGSize) -> UIWindow? {
         guard let s = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }) else { return nil }
-        let f = UIWindow(windowScene: s), r = UIViewController(); f.frame = CGRect(x: 0, y: 0, width: 1, height: 1); f.windowLevel = .normal + 1; f.isUserInteractionEnabled = false; f.accessibilityElementsHidden = true; f.clipsToBounds = true; f.backgroundColor = .clear
+        let f = FenetreMuette(windowScene: s), r = UIViewController(); f.frame = CGRect(x: 0, y: 0, width: 1, height: 1); f.windowLevel = .normal + 1; f.isUserInteractionEnabled = false; f.accessibilityElementsHidden = true; f.clipsToBounds = true; f.backgroundColor = .clear
         f.rootViewController = r; r.view.clipsToBounds = true; r.view.backgroundColor = .clear; r.addChild(v); v.view.autoresizingMask = []; v.view.frame = CGRect(origin: .zero, size: t); r.view.addSubview(v.view); v.didMove(toParent: r); f.isHidden = false; return f
     }
     private static func quitte(_ v: UIViewController, _ f: UIWindow) { v.willMove(toParent: nil); v.view.removeFromSuperview(); v.removeFromParent(); f.isHidden = true; f.rootViewController = nil }
