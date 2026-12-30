@@ -54,9 +54,12 @@ static NSString *(^motDePasse)(void);
 @interface Fenetre (Document)
 - (BOOL)peint:(int)couleur;
 @end
+// Chaque bouton passe après les lettres déjà tapées, dans la même file (voir « ensuite »).
+#define surMoteur(...) [self ensuite:__VA_ARGS__]
 #import "../mac/Document.h"
 #import "../mac/Objets.h"
 #import "Reglages.h"
+#undef surMoteur
 
 static void rappel(int genre, const char *t, void *d) {
     NSString *s = t ? [NSString stringWithUTF8String:t] ?: @"" : @"";
