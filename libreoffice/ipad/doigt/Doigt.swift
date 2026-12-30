@@ -159,7 +159,7 @@ final class Doigt: XCTestCase {
             touche(bouton(nom)); let champ = app.alerts.textFields.firstMatch
             if champ.waitForExistence(timeout: 5) { app.typeText(" histoire"); touche(app.alerts.buttons["OK"]); dors(6); photo("renomme"); juge(bouton(nom + " histoire").waitForExistence(timeout: 20) && !app.alerts.firstMatch.exists, "le document se renomme"); nom += " histoire" } else { juge(false, "le nom ne s'ouvre pas") }
             touche(bouton("Documents")); dors(5); photo("accueil apres"); juge(!bouton("Surligneur").exists, "le document se ferme"); app.terminate()
-            if lance(docs + "/" + nom + ".odt", "Surligneur") { demande("cmd SelectAll"); juge(demande("choix").contains("1789"), "le cours est là quand on le rouvre"); photo("rouvert") }
+            if lance(docs + "/" + nom + ".odt", "Surligneur") { demande("cmd SelectAll"); juge(demande("choix").contains("1789"), "le cours est là quand on le rouvre"); let e = releve(); juge((e["finy"] ?? 0) > (e["deby"] ?? 0) + 60, "les poignées sont au début et à la fin de la sélection (\(e["debx"] ?? 0), \(e["deby"] ?? 0) → \(e["finx"] ?? 0), \(e["finy"] ?? 0))"); photo("rouvert") }
             app.terminate()
         }
     }

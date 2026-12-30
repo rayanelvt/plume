@@ -186,7 +186,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         switch g {
         case 0: salis(t.hasPrefix("EMPTY") ? nil : Self.rects(t).first)
         case 1: if let r = Self.rects(t).first { let bouge = r != place; place = r; attend = false; decore(); if bouge { suis(r) } }
-        case 2: selection = Self.rects(t); decore()
+        case 2: selection = Self.rects(t).sorted { ($0.minY, $0.minX) < ($1.minY, $1.minX) }; decore() // le moteur les donne dans le désordre
         case 5: curseurVisible = t == "true"; decore()
         case 6:
             let avant = objet; objet = Self.rects(t).first ?? .null; prises = objet.isNull ? [] : Self.poignees(t, objet); retireFantome(); decore()
@@ -210,7 +210,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         curseur.isHidden = !curseurVisible || !isFirstResponder && !selection.isEmpty || place.height < 1; let c = ecran(place); curseur.frame = CGRect(x: c.minX - 1, y: c.minY, width: 2, height: max(4, c.height)); endroit = fond.convert(curseur.frame, to: self)
         CATransaction.commit()
         debut.isHidden = selection.isEmpty || calc; fin.isHidden = debut.isHidden
-        if let a = selection.first, let b = selection.last { let x = ecran(a), y = ecran(b); if debut.gestureRecognizers?.first?.state != .changed { debut.center = CGPoint(x: x.minX, y: x.minY - 5) }; if fin.gestureRecognizers?.first?.state != .changed { fin.center = CGPoint(x: y.maxX, y: y.maxY + 5) } }
+        if let a = selection.first, let b = selection.max(by: { ($0.maxY, $0.maxX) < ($1.maxY, $1.maxX) }) { let x = ecran(a), y = ecran(b); if debut.gestureRecognizers?.first?.state != .changed { debut.center = CGPoint(x: x.minX, y: x.minY - 5) }; if fin.gestureRecognizers?.first?.state != .changed { fin.center = CGPoint(x: y.maxX, y: y.maxY + 5) } }
     }
     private static func coins(_ r: CGRect) -> [CGPoint] { [r.minX, r.midX, r.maxX].flatMap { x in [r.minY, r.midY, r.maxY].compactMap { y in x == r.midX && y == r.midY ? nil : CGPoint(x: x, y: y) } } }
     /// Quand le doigt vient de toucher la page : elle reste là, on regarde déjà le bon endroit.
