@@ -149,10 +149,10 @@ final class Doigt: XCTestCase {
         let texte = "Cours d'histoire : l'été à Noël, où ça ?"
         if lance("private:factory/swriter", "Surligneur") {
             app.coordinate(withNormalizedOffset: CGVector(dx: 0.5, dy: 0.4)).tap(); dors(1.5); photo("clavier")
-            approche(bouton("Style Titre 1")); touche(bouton("Style Titre 1")); dors(1); app.typeText(texte + "\nLa Révolution française commence en 1789.\n"); dors(1.5)
+            approche(bouton("Style Titre 1")); touche(bouton("Style Titre 1")); dors(1); let t0 = Date(); app.typeText(texte + "\nLa Révolution française commence en 1789.\n"); dit("   tapé en \(String(format: "%.1f", Date().timeIntervalSince(t0))) s"); dors(1.5)
             touche(bouton("Gras")); app.typeText("Important"); touche(bouton("Gras")); app.typeText(" : à retenir"); dors(1.5); photo("cours tape")
             demande("cmd SelectAll"); let r = demande("choix").replacingOccurrences(of: "’", with: "'").replacingOccurrences(of: "\u{a0}", with: " ").replacingOccurrences(of: "\u{202f}", with: " ")
-            juge(r.contains(texte), "la première ligne tapée est exacte"); juge(r.contains("française commence en 1789."), "la deuxième ligne tapée est exacte"); juge(r.contains("Important : à retenir"), "le gras au milieu d'une phrase"); if !r.contains(texte) { dit("   lu : " + r.suffix(400)) }
+            juge(r.contains(texte), "la première ligne tapée est exacte"); juge(r.contains("française commence en 1789."), "la deuxième ligne tapée est exacte"); juge(r.contains("Important : à retenir"), "le gras au milieu d'une phrase"); if !r.contains(texte) { dit("   lu : " + r.suffix(400)) }; for l in journal().components(separatedBy: "\n").filter({ $0.contains("fige ") || $0.contains("prépare") || $0.contains("posées") }).suffix(40) { dit("   " + l.suffix(160)) }
             demande("touche 1029"); var nom = app.buttons.allElementsBoundByIndex.map(\.label).first { $0.hasPrefix("Document") && $0 != "Documents" } ?? "Document"
             touche(bouton(nom)); let champ = app.alerts.textFields.firstMatch
             if champ.waitForExistence(timeout: 5) { app.typeText(" histoire"); touche(app.alerts.buttons["OK"]); dors(6); photo("renomme"); juge(bouton(nom + " histoire").waitForExistence(timeout: 20) && !app.alerts.firstMatch.exists, "le document se renomme"); nom += " histoire" } else { juge(false, "le nom ne s'ouvre pas") }
@@ -385,7 +385,7 @@ final class Doigt: XCTestCase {
     /// La liste des polices, les surligneurs, les modèles de titre, la page noire.
     func testTitres() {
         guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
-        dors(4); let px = bouton("Police").frame.midX; demande("tape 2308 2308 2"); for i in 1...4 { let a = journal().count, t = Date(); touche(bouton("Police")); while Date().timeIntervalSince(t) < 10 { if journal().dropFirst(a).contains("fenetre là") { break }; dors(0.05) }
+        dors(4); let px = bouton("Police").frame.midX; demande("tape 2308 2308 2"); dors(9); for i in 1...4 { let a = journal().count, t = Date(); touche(bouton("Police")); while Date().timeIntervalSince(t) < 10 { if journal().dropFirst(a).contains("fenetre là") { break }; dors(0.05) }
             // Le temps vu par l'app, du doigt posé à la liste affichée : le robot, lui, attend que tout soit calme avant de toucher.
             let l = journal().dropFirst(a).components(separatedBy: "\n"); func h(_ q: String) -> Double? { l.first { $0.contains(q) }.flatMap { x in let p = x.split(separator: " "); guard p.count > 1 else { return nil }; let c = p[1].split(separator: ":").compactMap { Double($0) }; return c.count == 3 ? c[0] * 3600 + c[1] * 60 + c[2] : nil } }
             let s = h("fenetre là").flatMap { b in h("ESSAI TOUCHER").map { b - $0 } } ?? 99; dit("   robot : \(String(format: "%.1f", Date().timeIntervalSince(t))) s"); if s > 1 { for x in l.filter({ $0.contains("TOUCHER") }).prefix(8) { dit("   " + x.suffix(200)) } }

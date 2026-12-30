@@ -7,6 +7,8 @@ import UIKit.UIGestureRecognizerSubclass
     static func va() async {
         guard !fait, let t = ProcessInfo.processInfo.environment["PLUME_ESSAI"] else { return }
         fait = true; freopen(NSHomeDirectory() + "/Documents/.journal", "w", stderr); setvbuf(stderr, nil, _IONBF, 0)
+        // Qui se fige, et combien de temps.
+        Thread.detachNewThread { while true { let a = Date(), s = DispatchSemaphore(value: 0); DispatchQueue.main.async { s.signal() }; s.wait(); let d = Date().timeIntervalSince(a); if d > 0.4 { NSLog("ESSAI fige écran %.1f s", d) }; usleep(50000) } }
         await joue(t); NSLog("ESSAI FINI")
         // Le robot (doigt/Doigt.swift) pose ses questions dans un fichier ; la réponse va au journal.
         let o = NSHomeDirectory() + "/Documents/.ordre"

@@ -49,7 +49,7 @@ f=(-target $triple -isysroot "$S" -O2 -fobjc-arc -Iipad -Imac); rate=0
 if [ -z "$vide" ]; then
   u=(); for d in "$M"/uno/*; do u+=(-I"$d/comprehensive" -I"$d/normal" -I"$d"); done
   c=(-DDISABLE_DYNLOADING -DIOS -DUNX -DUNIX -DCPPU_ENV=gcc3 -DSAL_UNX -I"$M/config_host" -I"$M/include" "${u[@]}")
-  xcrun --sdk $sdk clang++ -c -std=c++20 "${f[@]}" "${c[@]}" -o "$W/o/Moteur.o" ipad/Moteur.mm || rate=1
+  xcrun --sdk $sdk clang++ -c -std=c++20 "${f[@]}" "${c[@]}" ${ESSAI:+-DESSAI} -o "$W/o/Moteur.o" ipad/Moteur.mm || rate=1
   xcrun --sdk $sdk clang -c -target $triple -isysroot "$S" -O1 -std=gnu2x "${c[@]}" -include stddef.h -o "$W/o/natif.o" -x c "$M/ios/native-code.h" || rate=1
   # Sur iPad le moteur prépare l'affichage avant d'entrer dans son programme principal ; cette version de LibreOffice
   # croit alors avoir fini et repart aussitôt, et l'ouverture attend sans fin. On refait cette seule pièce.

@@ -215,7 +215,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     private static func coins(_ r: CGRect) -> [CGPoint] { [r.minX, r.midX, r.maxX].flatMap { x in [r.minY, r.midY, r.maxY].compactMap { y in x == r.midX && y == r.midY ? nil : CGPoint(x: x, y: y) } } }
     /// Quand le doigt vient de toucher la page : elle reste là, on regarde déjà le bon endroit.
     /// L'heure du dernier toucher ; tant que le moteur n'a pas répondu où est le nouveau curseur, « place » est encore l'ancien.
-    private var doigt = -Double.infinity { didSet { attend = doigt > 0 } }
+    private var doigt = -Double.infinity { didSet { attend = doigt > 0; Saisie.dernier = Date() } }
     private var attend = false
     private var auDoigt: Bool { CACurrentMediaTime() - doigt < 1.5 }
     override func insertText(_ t: String) { doigt = -.infinity; super.insertText(t) }

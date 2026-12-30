@@ -5,6 +5,9 @@ class Saisie: UIView, UITextInput {
     var feuille: Feuille?
     var cible: UInt32 = 0
     private var marque = ""
+    /// Le dernier geste : rien de lourd ne se prépare pendant qu'on écrit ou qu'on touche la page.
+    static var dernier = Date.distantPast
+    static var occupe: Bool { dernier.timeIntervalSinceNow > -4 }
     override var canBecomeFirstResponder: Bool { true }
     var hasText: Bool { true }
     var autocorrectionType: UITextAutocorrectionType = .no
@@ -14,14 +17,15 @@ class Saisie: UIView, UITextInput {
     var autocapitalizationType: UITextAutocapitalizationType = .sentences
 
     func insertText(_ t: String) {
+        Self.dernier = Date()
         if t == "\n" { return touche(1280) }
         if t == "\t" { return touche(1282) }
         marque = ""; feuille?.ecris(t, fini: true, dans: cible)
     }
     func deleteBackward() { if marque.isEmpty { touche(1283) } else { setMarkedText("", selectedRange: NSRange()) } }
-    func touche(_ c: Int32) { feuille?.touche(c, dans: cible) }
+    func touche(_ c: Int32) { Self.dernier = Date(); feuille?.touche(c, dans: cible) }
 
-    func setMarkedText(_ t: String?, selectedRange: NSRange) { marque = t ?? ""; feuille?.ecris(marque, fini: marque.isEmpty, dans: cible) }
+    func setMarkedText(_ t: String?, selectedRange: NSRange) { Self.dernier = Date(); marque = t ?? ""; feuille?.ecris(marque, fini: marque.isEmpty, dans: cible) }
     func unmarkText() { if !marque.isEmpty { let m = marque; marque = ""; feuille?.ecris(m, fini: true, dans: cible) } }
 
     // Les touches d'un clavier relié à l'iPad : flèches, raccourcis.

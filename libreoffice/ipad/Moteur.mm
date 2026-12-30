@@ -192,8 +192,14 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
             if (!f || !t.length) return; // un accent en cours de composition : on attend la lettre finie
             [self entre:d];
         }
+#ifdef ESSAI
+        double t0 = CACurrentMediaTime();
+#endif
         d->pClass->postWindowExtTextInputEvent(d, w, LOK_EXT_TEXTINPUT, t.UTF8String);
         if (f) d->pClass->postWindowExtTextInputEvent(d, w, LOK_EXT_TEXTINPUT_END, t.UTF8String);
+#ifdef ESSAI
+        t0 = CACurrentMediaTime() - t0; if (t0 > 0.3) NSLog(@"ESSAI fige moteur %.1f s sur « %@ »", t0, t);
+#endif
     }];
     [self bientot];
 }

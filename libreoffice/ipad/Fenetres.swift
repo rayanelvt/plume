@@ -73,6 +73,10 @@ final class ListePolices: UIFontPickerViewController, UIFontPickerViewController
     private static func quitte(_ v: UIViewController, _ f: UIWindow) { v.willMove(toParent: nil); v.view.removeFromSuperview(); v.removeFromParent(); f.isHidden = true; f.rootViewController = nil }
     private static func reveille(_ essais: Int) {
         guard !reveillee else { return }
+        if Saisie.occupe { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { reveille(essais) }; return }
+        #if ESSAI
+        NSLog("ESSAI prépare les polices"); defer { NSLog("ESSAI polices posées") }
+        #endif
         let v = prete ?? fabrique(); prete = v; guard v.presentingViewController == nil, v.parent == nil else { return }
         guard let f = coin(v, mesure) else { if essais > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reveille(essais - 1) } }; return }
         reveillee = true; cache = f; DispatchQueue.main.asyncAfter(deadline: .now() + 2) { libere() }
@@ -87,6 +91,10 @@ final class ListePolices: UIFontPickerViewController, UIFontPickerViewController
     /// Le nuancier vit dans un autre programme de l'iPad, qui ne démarre qu'une fois à l'écran : on l'y pose, invisible, pour que la première ouverture ne soit pas vide.
     private static func reveillePalette(_ essais: Int) {
         guard !chaud, palette.parent == nil else { return }
+        if Saisie.occupe { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { reveillePalette(essais) }; return }
+        #if ESSAI
+        NSLog("ESSAI prépare les couleurs"); defer { NSLog("ESSAI couleurs posées") }
+        #endif
         guard let f = coin(palette, CGSize(width: 380, height: 640)) else { if essais > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reveillePalette(essais - 1) } }; return }
         DispatchQueue.main.asyncAfter(deadline: .now() + 3) { quitte(palette, f); chaud = true }
     }
