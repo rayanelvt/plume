@@ -11,7 +11,7 @@ static void NSBeep(void) { dispatch_async(dispatch_get_main_queue(), ^{ [[UINoti
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 
 extern "C" LibreOfficeKit *libreofficekit_hook_2(const char *, const char *);
-extern "C" void plumeAllure(); extern "C" int plumeCadre(); extern "C" int plumeFormesVues(); extern "C" void plumeNuit(bool);
+extern "C" void plumeAllure(); extern "C" int plumeCadre(); extern "C" int plumeFormesVues(); extern "C" void plumeNuit(bool); extern "C" void plumePolices();
 struct ImplSVEvent;
 class Application { public: static ImplSVEvent *PostUserEvent(const Link<void *, void> &, void * = nullptr, bool = false); };
 
@@ -101,6 +101,7 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
     lok->pClass->setOptionalFeatures(lok, LOK_FEATURE_DOCUMENT_PASSWORD | LOK_FEATURE_DOCUMENT_PASSWORD_TO_MODIFY | LOK_FEATURE_PART_IN_INVALIDATION_CALLBACK);
     return nil;
 }
++ (void)relisPolices { if (lok) surMoteur(^{ plumePolices(); }); }
 + (Fenetre *)ouvre:(NSString *)url cible:(NSURL *)c format:(NSString *)f rate:(NSString **)rate {
     LibreOfficeKitDocument *d = lok->pClass->documentLoadWithOptions(lok, url.UTF8String, "Language=fr-FR");
     if (!d) { char *e = lok->pClass->getError(lok); if (rate) *rate = e ? @(e) : @""; if (e) lok->pClass->freeError(e); return nil; }

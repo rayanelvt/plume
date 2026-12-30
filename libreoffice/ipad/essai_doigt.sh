@@ -1,5 +1,5 @@
 # Suite de essai.sh : un doigt touche les boutons (doigt/Doigt.swift).
-cp ../Tests/exemple.fodt "$C/Documents/Jardin.fodt"; cp ../Resources/Plume.icns /tmp/i.icns && sips -s format png -Z 400 /tmp/i.icns --out "$C/Documents/image.png" > /dev/null; cp ipad/doigt/photo.jpg "$C/Documents/photo.jpg"; P=$PWD/captures/doigt; rm -rf "$P" /tmp/doigt.txt /tmp/trop; mkdir -p "$P"
+cp ../Tests/exemple.fodt "$C/Documents/Jardin.fodt"; cp ../Resources/Plume.icns /tmp/i.icns && sips -s format png -Z 400 /tmp/i.icns --out "$C/Documents/image.png" > /dev/null; cp ipad/doigt/photo.jpg "$C/Documents/photo.jpg"; case "$SEUL" in testPolices*) mkdir -p "$C/Documents/Polices"; cp ipad/doigt/essai1.ttf "$C/Documents/Polices/"; cp ipad/doigt/essai2.ttf "$C/Documents/";; esac; P=$PWD/captures/doigt; rm -rf "$P" /tmp/doigt.txt /tmp/trop; mkdir -p "$P"
 SEUL=${SEUL%@*}
 for essai in 1 2 3; do which xcodegen > /dev/null && break; HOMEBREW_NO_AUTO_UPDATE=1 brew install -q xcodegen > /dev/null || sleep 10; done
 which xcodegen > /dev/null || { mkdir -p /tmp/xg && curl -sSfL --retry 4 -o /tmp/xg/x.zip https://github.com/yonaskolb/XcodeGen/releases/latest/download/xcodegen.zip && unzip -qo /tmp/xg/x.zip -d /tmp/xg && export PATH="/tmp/xg/xcodegen/bin:$PATH"; }

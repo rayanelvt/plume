@@ -97,7 +97,7 @@ final class Doigt: XCTestCase {
         choisis("Alignement", "Accueil", "Centrer", "\"coche\": 1", "lis CenterPara"); choisis("Alignement", "Accueil", "Aligner à gauche", "\"coche\": 1", "lis StartPara"); if ouvre("Paragraphe et retraits", "Accueil") { let b = bouton("Plus : Interligne"); if b.waitForExistence(timeout: 4) { touche(b); dors(1) }; let il = demande("situation").components(separatedBy: "interligne = ").last?.prefix(6) ?? ""; juge(il.contains("1.3"), "l'interligne passe de 1,25 à 1,30 (\(il))"); ferme() }
         for b in ["Styles", "Plus d'outils", "Bordures", "Tableau"] { ouvre(b, "Accueil"); ferme() }
         // La police et la couleur : les écrans d'Apple
-        let px = bouton("Police").frame.midX; if police("Accueil") { let avant = demande("lis CharFontName"); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: px, dy: 420)).tap(); dors(2.5); let r = demande("lis CharFontName"), v = { (t: String) in t.components(separatedBy: "\"valeur\": ").last?.prefix(24) ?? "" }; juge(v(avant) != v(r), "la police choisie s'applique"); dit("   " + r.suffix(160)); photo("police mise") }
+        let px = bouton("Police").frame.midX; if police("Accueil") { let avant = demande("lis CharFontName"); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: px, dy: 520)).tap(); dors(2.5); let r = demande("lis CharFontName"), v = { (t: String) in t.components(separatedBy: "\"valeur\": ").last?.prefix(24) ?? "" }; juge(v(avant) != v(r), "la police choisie s'applique"); dit("   " + r.suffix(160)); photo("police mise") }
         if ouvre("Couleur du texte", "Accueil") { let g = app.buttons["Curseurs"].firstMatch, t = Date(), vu = g.waitForExistence(timeout: 15); juge(vu, "le nuancier est rempli dès la première ouverture"); photo("nuancier"); let large = app.popovers.firstMatch.frame.width; juge(large < 480, "le nuancier garde sa taille (\(Int(large)) points)"); dit("   rempli après \(Int(Date().timeIntervalSince(t) * 1000)) ms"); let b = bouton("Couleur du texte").frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: max(150, b.midX), dy: b.maxY + 330)).tap(); dors(1.2); let r = demande("lis Color"); dit("   " + r.suffix(200)); photo("couleur choisie"); ferme(); photo("couleur mise"); if ouvre("Couleur du texte", "Accueil") { let t = Date(), g = app.buttons["Curseurs"].firstMatch; juge(g.waitForExistence(timeout: 15), "le nuancier se rouvre rempli"); dit("   rempli encore après \(Int(Date().timeIntervalSince(t) * 1000)) ms"); photo("nuancier rouvert"); let c = bouton("Couleur du texte").frame, r1 = demande("lis Color"); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: max(150, c.midX) + 90, dy: c.maxY + 330)).tap(); dors(1.2); juge(demande("lis Color").suffix(60) != r1.suffix(60), "une deuxième couleur s'applique"); ferme() } }
         if ouvre("Surligneur", "Accueil") { let b = bouton("Rose"); if b.waitForExistence(timeout: 3) { touche(b) }; dors(1); ferme(); photo("surligne"); dit("   " + demande("lis CharBackColor").suffix(200)) }
         for s in ["Titre 2", "Bloc de citation", "Titre principal"] { let b = bouton("Style " + s); if b.waitForExistence(timeout: 4) { approche(b); touche(b); var r = ""; for _ in 0..<6 { dors(1); r = demande("lis StyleApply"); if r.contains(s) { break } }; if !r.contains(s) { photo("puce " + s); dit("   rangée : \(b.frame)") }; juge(r.contains(s), "la puce « \(s) » change le style"); dit("   " + r.suffix(160)) } else { juge(false, "puce « \(s) » introuvable") } }
@@ -341,6 +341,30 @@ final class Doigt: XCTestCase {
         juge(rates == 0, "le premier geste agit toujours (\(rates) ratés sur 8)")
     }
     /// Une photo : ses couleurs en page noire, rogner, remplacer.
+    /// Mes polices : celles déjà rangées, celle ajoutée en route, la recherche, le défilement, dix ouvertures de suite.
+    func testPolices() {
+        guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
+        func encre() -> Int { Int(demande("encre").components(separatedBy: "ESSAI encre ").last?.prefix { $0.isNumber } ?? "") ?? -1 }
+        func ligne(_ n: String) -> XCUIElement { app.tables.firstMatch.cells.matching(NSPredicate(format: "label == %@", n)).firstMatch }
+        func nom() -> String { demande("lis CharFontName") }
+        dors(3); let a = encre(); demande("cmd SelectAll"); dors(1)
+        guard police("Accueil") else { return }
+        let l = ligne("Zz Plume Essai"); juge(l.waitForExistence(timeout: 6), "ma police est dans « Mes polices »"); touche(l); dors(3)
+        juge(!app.tables.firstMatch.exists, "la liste se ferme après le choix"); juge(nom().contains("Zz Plume Essai"), "ma police est choisie"); let b = encre(); photo("ma police"); juge(b > a + 15, "la page est dessinée avec ma police (\(a) → \(b))")
+        demande("ajoute"); guard police("Ajout") else { return }
+        let m = ligne("Zz Plume Ajout"); juge(m.waitForExistence(timeout: 6), "la police ajoutée apparaît tout de suite"); touche(m); dors(3); juge(nom().contains("Zz Plume Ajout"), "la police ajoutée est choisie"); let c = encre(); photo("police ajoutee"); juge(c > a + 5 && abs(c - b) > 5, "la page est dessinée avec la police ajoutée (\(c))")
+        // La recherche
+        guard police("Recherche") else { return }
+        let q = app.searchFields.firstMatch; q.tap(); q.typeText("georg"); dors(1); photo("recherche police"); let g = ligne("Georgia"); juge(g.exists && app.tables.firstMatch.cells.count < 6, "la recherche trouve Georgia"); touche(g); dors(3); juge(nom().contains("Georgia"), "la police cherchée est choisie"); juge(!fenetre, "la recherche se referme"); photo("georgia")
+        // Le défilement, puis dix ouvertures
+        guard police("Defile") else { return }
+        let z = app.tables.firstMatch, t = Date(); for _ in 0..<4 { z.swipeUp(velocity: .fast) }; dit("   quatre glissements en \(String(format: "%.1f", Date().timeIntervalSince(t))) s"); photo("polices plus bas"); fermePolice()
+        var pire = 0.0; for _ in 0..<10 { let n = journal().count, t = Date(); touche(bouton("Police")); var la = false; while Date().timeIntervalSince(t) < 6 { if journal().dropFirst(n).contains("fenetre là") { la = true; break }; dors(0.05) }; pire = max(pire, la ? Date().timeIntervalSince(t) : 99); dors(0.5); fermePolice() }
+        juge(pire < 3, "dix ouvertures de suite, la plus longue \(String(format: "%.1f", pire)) s")
+        // Les deux ajouts ouvrent bien l'écran d'Apple
+        for (n, q) in [("Ajouter mes polices…", "fichiers"), ("Polices d'une autre app…", "autres")] { guard police("Ajouts " + q) else { return }; touche(ligne(n)); dors(4); photo("ajout " + q); let x = app.buttons.matching(NSPredicate(format: "label IN %@", ["Annuler", "Cancel"])).firstMatch; juge(x.exists, "« \(n) » ouvre l'écran d'Apple"); touche(x); dors(1.5); if fenetre { fermePolice() } }
+        for l in journal().components(separatedBy: "\n").filter({ $0.contains("ESSAI polices") || $0.contains("ESSAI ajout") || $0.contains("fige ") }).suffix(14) { dit("   " + l.suffix(200)) }
+    }
     func testPhotos() {
         guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
         func t() -> [Double] { demande("teinte").components(separatedBy: "ESSAI teinte ").last?.split(whereSeparator: { " \n".contains($0) }).compactMap { Double($0) } ?? [] }
@@ -441,7 +465,7 @@ final class Doigt: XCTestCase {
             let l = journal().dropFirst(a).components(separatedBy: "\n"); func h(_ q: String) -> Double? { l.first { $0.contains(q) }.flatMap { x in let p = x.split(separator: " "); guard p.count > 1 else { return nil }; let c = p[1].split(separator: ":").compactMap { Double($0) }; return c.count == 3 ? c[0] * 3600 + c[1] * 60 + c[2] : nil } }
             let s = h("fenetre là").flatMap { b in h("ESSAI TOUCHER").map { b - $0 } } ?? 99; dit("   robot : \(String(format: "%.1f", Date().timeIntervalSince(t))) s"); if s > 1 { for x in l.filter({ $0.contains("TOUCHER") }).prefix(8) { dit("   " + x.suffix(200)) } }
             juge(s < 1.5, "les polices s'ouvrent vite, fois \(i) (\(String(format: "%.1f", s)) s)"); let zf = app.searchFields.firstMatch.frame; juge(zf.minX > 60 && zf.minY > 100, "la liste s'ouvre sous son bouton, fois \(i) (\(Int(zf.minX)), \(Int(zf.minY)))"); if i == 1 || i == 4 { dors(0.5); photo("polices \(i)") }
-            if i == 4 { let r0 = demande("lis CharFontName"); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: px, dy: 420)).tap(); dors(2.5); juge(demande("lis CharFontName").suffix(60) != r0.suffix(60), "la police choisie s'applique, liste réutilisée"); photo("police choisie") }
+            if i == 4 { let r0 = demande("lis CharFontName"); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: px, dy: 520)).tap(); dors(2.5); juge(demande("lis CharFontName").suffix(60) != r0.suffix(60), "la police choisie s'applique, liste réutilisée"); photo("police choisie") }
             fermePolice() }
         for l in journal().components(separatedBy: "\n").filter({ $0.contains("prépare") || $0.contains("posées") || $0.contains("fige ") || $0.contains("ESSAI ouvert") }).prefix(16) { dit("   " + l.suffix(120)) }
         demande("tape 2308 2308 2"); if ouvre("Surligneur", "Accueil") {

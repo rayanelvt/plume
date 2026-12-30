@@ -54,11 +54,11 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         page.defilement = { [weak self] in guard let self else { return }; if calc { vu = page.vu } }
         Feuille.motDePasse = { let s = DispatchSemaphore(value: 0); var m: String?; DispatchQueue.main.async { Seance.demande("Ce fichier est protégé", "Mot de passe", secret: true) { m = $0; s.signal() } }; s.wait(); return m }
         for n in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] { NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Seance.seule.enregistre() } } }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { ListePolices.prepare() } // dès l'accueil, avant d'en avoir besoin
-        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { ListePolices.oublie() } }
-        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { ListePolices.prepare() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { Nuancier.prepare(); Polices.depart() } // dès l'accueil, avant d'en avoir besoin
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Nuancier.oublie() } }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Nuancier.prepare(); Polices.relis() } }
         Timer.scheduledTimer(withTimeInterval: 12, repeats: true) { _ in MainActor.assumeIsolated { Seance.seule.enregistre() } }
-        file.async { let r = Feuille.demarre(); DispatchQueue.main.async { self.pret = true; if let r { Self.dis("Plume", r) } } }
+        file.async { Polices.charge(); let r = Feuille.demarre(); DispatchQueue.main.async { self.pret = true; if let r { Self.dis("Plume", r) } } }
     }
 
     // MARK: Fichiers

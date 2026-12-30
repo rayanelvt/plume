@@ -2,6 +2,7 @@
 #include <tools/color.hxx>
 #include <vcl/svapp.hxx>
 #include <vcl/settings.hxx>
+#include <vcl/outdev.hxx>
 #include <sfx2/viewsh.hxx>
 #include <svx/svdview.hxx>
 #include <svx/svdotext.hxx>
@@ -18,3 +19,5 @@ extern "C" int plumeCadre() {
     const SdrMarkList &l = v->GetMarkedObjectList(); if (l.GetMarkCount() != 1) return 0;
     SdrObject *o = l.GetMark(0)->GetMarkedSdrObj(); return o && DynCastSdrTextObj(o) && o->HasTextEdit() ? 1 : 0;
 }
+/// Une police ajoutée ou retirée pendant que l'app est ouverte : la liste du moteur se refait.
+extern "C" void plumePolices() { SolarMutexGuard g; OutputDevice::ImplClearAllFontData(true); OutputDevice::ImplRefreshAllFontData(true); }

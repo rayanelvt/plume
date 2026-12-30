@@ -86,6 +86,8 @@ NS_SWIFT_NAME(Feuille) @interface Fenetre : NSObject <Doc>
 - (void)rogne:(NSDictionary<NSString *, NSNumber *> *)a NS_SWIFT_NAME(rogne(_:));
 /// Une autre photo à la même place, à la même largeur.
 - (void)remplacePhoto:(NSURL *)u NS_SWIFT_NAME(remplacePhoto(_:));
+/// L'iPad a gagné ou perdu une police.
++ (void)relisPolices;
 - (NSString *)aAnnuler;
 - (NSArray<NSString *> *)commentaires;
 - (NSString *)lesTableaux;

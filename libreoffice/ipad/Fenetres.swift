@@ -37,7 +37,7 @@ final class RoueCouleur: UINavigationController, Passagere, UIColorPickerViewCon
     override var preferredContentSize: CGSize { get { Self.mesure } set { super.preferredContentSize = Self.mesure } }
     override func preferredContentSizeDidChange(forChildContentContainer c: any UIContentContainer) {}
     static func nouvelle(_ titre: String, _ depart: Int?, _ sans: String, _ f: @escaping (Int) -> Void) -> RoueCouleur {
-        let c = ListePolices.nuancier(); c.supportsAlpha = false; c.navigationItem.title = titre // « title » s'écrirait une deuxième fois dans le nuancier
+        let c = Nuancier.nuancier(); c.supportsAlpha = false; c.navigationItem.title = titre // « title » s'écrirait une deuxième fois dans le nuancier
         if let depart, depart >= 0 { c.selectedColor = UIColor(red: CGFloat(depart >> 16 & 255) / 255, green: CGFloat(depart >> 8 & 255) / 255, blue: CGFloat(depart & 255) / 255, alpha: 1) }
         let n = RoueCouleur(rootViewController: c); n.choisis = f; c.delegate = n; n.preferredContentSize = mesure
         c.navigationItem.leftBarButtonItem = UIBarButtonItem(title: sans, primaryAction: UIAction(title: sans) { [weak n] _ in f(-1); n?.presentingViewController?.dismiss(animated: true) })
@@ -51,35 +51,13 @@ final class RoueCouleur: UINavigationController, Passagere, UIColorPickerViewCon
     // Le nuancier est rendu, tout chaud, pour la prochaine fois.
     override func viewDidDisappear(_ a: Bool) { super.viewDidDisappear(a); if isBeingDismissed { (viewControllers.first as? UIColorPickerViewController)?.delegate = nil; setViewControllers([], animated: false); partie() } }
 }
-/// Une fenêtre neuve autour de la liste gardée : montrée telle quelle, celle-ci gardait la place qu'elle avait en se préparant.
-final class CadrePolices: UIViewController, Passagere {
-    var partie: () -> Void = {}
-    let liste: ListePolices
-    init(_ l: ListePolices) { liste = l; super.init(nibName: nil, bundle: nil); preferredContentSize = l.preferredContentSize }
-    required init?(coder: NSCoder) { nil }
-    override func viewDidLoad() { super.viewDidLoad(); addChild(liste); liste.view.frame = view.bounds; liste.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]; view.addSubview(liste.view); liste.didMove(toParent: self) }
-    override func viewDidDisappear(_ a: Bool) { super.viewDidDisappear(a); guard isBeingDismissed else { return }; if liste.parent === self { liste.willMove(toParent: nil); liste.view.removeFromSuperview(); liste.removeFromParent() }; partie() }
-}
 /// Une fenêtre qui ne prend jamais le clavier à la page.
 private final class FenetreMuette: UIWindow { override var canBecomeKey: Bool { false } }
-final class ListePolices: UIFontPickerViewController, UIFontPickerViewControllerDelegate {
-    private var choisis: (String) -> Void = { _ in }
-    /// La liste d'Apple est longue à fabriquer : une seule, prête d'avance et gardée d'une ouverture à l'autre.
-    private static var prete: ListePolices?, reveillee = false
-    static func prepare() { rechauffe(); reveillePalette(20); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { reveille(20) } }
+/// Le nuancier d'Apple, prêt d'avance et gardé d'une ouverture à l'autre.
+@MainActor enum Nuancier {
+    static func prepare() { reveillePalette(20) }
     /// Jamais sous les yeux de qui travaille : à l'accueil, pendant l'ouverture d'un document, ou après un vrai moment de calme.
     private static var gene: Bool { Seance.seule.feuille != nil && !Seance.seule.charge && Saisie.dernier.timeIntervalSinceNow > -8 }
-    private static var tiede = false
-    /// Le plus long, lire toutes les polices, se fait à côté : l'écran ne l'attend pas.
-    private static func rechauffe() {
-        guard !tiede else { return }; tiede = true
-        DispatchQueue.global(qos: .userInitiated).async {
-            for n in CTFontManagerCopyAvailableFontFamilyNames() as? [String] ?? [] {
-                let f = CTFontCreateWithFontDescriptor(CTFontDescriptorCreateWithAttributes([kCTFontFamilyNameAttribute: n] as CFDictionary), 17, nil)
-                _ = CTFontCopyLocalizedName(f, kCTFontFamilyNameKey, nil); _ = CTLineGetTypographicBounds(CTLineCreateWithAttributedString(NSAttributedString(string: n, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): f])), nil, nil, nil)
-            }
-        }
-    }
     /// L'iPad peut couper le nuancier quand on quitte l'app : on en refait un au retour.
     static func oublie() { guard palette.parent == nil else { perime = true; return }; palette = UIColorPickerViewController(); chaud = false }
     static func nuancier() -> UIColorPickerViewController {
@@ -95,23 +73,6 @@ final class ListePolices: UIFontPickerViewController, UIFontPickerViewController
         f.rootViewController = r; r.view.clipsToBounds = true; r.view.backgroundColor = .clear; r.addChild(v); v.view.autoresizingMask = []; v.view.frame = CGRect(origin: .zero, size: t); r.view.addSubview(v.view); v.didMove(toParent: r); f.isHidden = false; return f
     }
     private static func quitte(_ v: UIViewController, _ f: UIWindow) { v.willMove(toParent: nil); v.view.removeFromSuperview(); v.removeFromParent(); f.isHidden = true; f.rootViewController = nil }
-    private static func reveille(_ essais: Int) {
-        guard !reveillee else { return }
-        if gene { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { reveille(essais) }; return }
-        #if ESSAI
-        NSLog("ESSAI prépare les polices"); defer { NSLog("ESSAI polices posées") }
-        #endif
-        let v = prete ?? fabrique(); prete = v; guard v.presentingViewController == nil, v.parent == nil else { return }
-        guard let f = coin(v, mesure) else { if essais > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reveille(essais - 1) } }; return }
-        reveillee = true; cache = f; DispatchQueue.main.asyncAfter(deadline: .now() + 2) { libere() }
-    }
-    private static var cache: UIWindow?
-    private static func libere() { guard let f = cache, let v = prete else { return }; cache = nil; quitte(v, f) }
-    private static let mesure = CGSize(width: 340, height: 560)
-    private static func fabrique() -> ListePolices {
-        let r = UIFontPickerViewController.Configuration(); r.includeFaces = false; r.displayUsingSystemFont = false
-        let v = ListePolices(configuration: r); v.delegate = v; v.preferredContentSize = mesure; return v
-    }
     /// Le nuancier vit dans un autre programme de l'iPad, qui ne démarre qu'une fois à l'écran : on l'y pose, invisible, pour que la première ouverture ne soit pas vide.
     private static func reveillePalette(_ essais: Int) {
         guard !chaud, palette.parent == nil else { return }
@@ -123,19 +84,169 @@ final class ListePolices: UIFontPickerViewController, UIFontPickerViewController
         froid = f; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if froid === f { froid = nil; quitte(palette, f); chaud = true } }
     }
     private static var chaud = false, perime = false, froid: UIWindow?
-    private static var palette = UIColorPickerViewController() // celle des couleurs aussi
-    static func nouvelle(_ actuelle: String, _ f: @escaping (String) -> Void) -> CadrePolices {
-        libere(); let v: ListePolices
-        if let p = prete, p.presentingViewController == nil, p.parent == nil { v = p } else { v = fabrique(); prete = v }
-        v.choisis = f
-        if !actuelle.isEmpty, v.selectedFontDescriptor?.object(forKey: .family) as? String != actuelle { v.selectedFontDescriptor = UIFontDescriptor(fontAttributes: [.family: actuelle]) }
-        return CadrePolices(v)
+    private static var palette = UIColorPickerViewController()
+}
+
+// MARK: Polices
+
+/// Les polices : celles de l'iPad, et les siennes. Les siennes sont des fichiers dans « Polices », à côté des documents.
+@MainActor enum Polices {
+    nonisolated static var dossier: URL { FileManager.default.urls(for: .documentDirectory, in: .userDomainMask)[0].appending(path: "Polices") }
+    private(set) static var miennes: [String] = [], toutes: [String] = []
+    static var change: () -> Void = {}
+    private static var connues = Set<String>(), lecture = 0
+    static var recentes: [String] {
+        get { (UserDefaults.standard.string(forKey: "plume.polices") ?? "").split(separator: "|").map(String.init) }
+        set { UserDefaults.standard.set(newValue.prefix(5).joined(separator: "|"), forKey: "plume.polices") }
     }
+    /// Celles d'une autre app, déjà accordées : à redemander à chaque départ.
+    private static var demandees: [String] {
+        get { UserDefaults.standard.stringArray(forKey: "plume.polices.demandees") ?? [] }
+        set { UserDefaults.standard.set(newValue, forKey: "plume.polices.demandees") }
+    }
+    nonisolated static func fichiers() -> [URL] { ((try? FileManager.default.contentsOfDirectory(at: dossier, includingPropertiesForKeys: nil, options: .skipsHiddenFiles)) ?? []).filter { ["ttf", "otf", "ttc", "otc"].contains($0.pathExtension.lowercased()) } }
+    nonisolated static func familles(_ u: URL) -> [String] {
+        let l = CTFontManagerCreateFontDescriptorsFromURL(u as CFURL) as? [CTFontDescriptor] ?? []; var r: [String] = []
+        for d in l { if let n = CTFontDescriptorCopyAttribute(d, kCTFontFamilyNameAttribute) as? String, !r.contains(n) { r.append(n) } }
+        return r
+    }
+    /// Avant le moteur : il lit une fois la liste de l'iPad, les nôtres doivent y être.
+    @discardableResult nonisolated static func charge() -> Int { fichiers().filter { CTFontManagerRegisterFontsForURL($0 as CFURL, .process, nil) }.count }
+    static func depart() {
+        relis(); let l = demandees; guard !l.isEmpty else { return }
+        demande(l) { _ in relis() }
+    }
+    private static func demande(_ l: [String], _ f: @escaping ([String]) -> Void) {
+        let d = l.map { CTFontDescriptorCreateWithAttributes([kCTFontFamilyNameAttribute: $0] as CFDictionary) }
+        CTFontManagerRequestFonts(d as CFArray) { non in
+            let r = (non as? [CTFontDescriptor] ?? []).compactMap { CTFontDescriptorCopyAttribute($0, kCTFontFamilyNameAttribute) as? String }
+            DispatchQueue.main.async { f(r) }
+        }
+    }
+    /// Range et trie, à côté : l'écran n'attend pas. Le moteur n'est prévenu que s'il y a du nouveau.
+    static func relis(_ apres: @escaping () -> Void = {}) {
+        lecture += 1; let tour = lecture
+        DispatchQueue.global(qos: .userInitiated).async {
+            charge()
+            var tout: [String] = [], moi: [String] = []; let app = Bundle.main.bundleURL.resolvingSymlinksInPath().path
+            for n in UIFont.familyNames where !n.hasPrefix(".") {
+                let f = CTFontCreateWithFontDescriptor(CTFontDescriptorCreateWithAttributes([kCTFontFamilyNameAttribute: n] as CFDictionary), 17, nil)
+                tout.append(n)
+                if let u = CTFontCopyAttribute(f, kCTFontURLAttribute) as? URL { let p = u.resolvingSymlinksInPath().path; if !p.contains("/System/Library/"), !p.contains("MobileAsset"), !p.hasPrefix(app) { moi.append(n) } }
+            }
+            let ordre = { (a: String, b: String) in a.localizedCaseInsensitiveCompare(b) == .orderedAscending }
+            tout.sort(by: ordre); moi.sort(by: ordre); let t = tout, m = moi
+            DispatchQueue.main.async {
+                guard tour == lecture else { apres(); return }
+                let neuf = Set(t); if !connues.isEmpty, neuf != connues { Feuille.relisPolices() }
+                connues = neuf; toutes = t; miennes = m; change(); apres()
+                #if ESSAI
+                NSLog("ESSAI polices : %d, les miennes : %@", t.count, m.joined(separator: ", "))
+                #endif
+            }
+        }
+    }
+    /// Copie les fichiers choisis et rend les polices qu'ils contiennent.
+    static func ajoute(_ l: [URL], _ apres: @escaping ([String]) -> Void) {
+        let g = FileManager.default; try? g.createDirectory(at: dossier, withIntermediateDirectories: true); var r: [String] = []
+        for u in l {
+            let a = u.startAccessingSecurityScopedResource(); defer { if a { u.stopAccessingSecurityScopedResource() } }
+            let n = familles(u); guard !n.isEmpty else { continue }
+            let c = dossier.appending(path: u.lastPathComponent)
+            if g.fileExists(atPath: c.path) { CTFontManagerUnregisterFontsForURL(c as CFURL, .process, nil); try? g.removeItem(at: c) }
+            if (try? g.copyItem(at: u, to: c)) != nil { r += n.filter { !r.contains($0) } }
+        }
+        relis { apres(r) }
+    }
+    static func aMoi(_ n: String) -> Bool { fichiers().contains { familles($0).contains(n) } }
+    static func retire(_ n: String) {
+        for u in fichiers() where familles(u).contains(n) { CTFontManagerUnregisterFontsForURL(u as CFURL, .process, nil); try? FileManager.default.removeItem(at: u) }
+        recentes.removeAll { $0 == n }; relis()
+    }
+    /// Une police qu'une autre app a installée : l'iPad doit dire oui.
+    static func autorise(_ n: String, _ f: @escaping (Bool) -> Void) {
+        if UIFont.familyNames.contains(n) { return f(true) }
+        demande([n]) { non in relis { let la = non.isEmpty && UIFont.familyNames.contains(n); if la, !demandees.contains(n) { demandees.append(n) }; f(la) } }
+    }
+    static func utilise(_ n: String) { recentes = [n] + recentes.filter { $0 != n } }
+}
+/// La fenêtre des polices : la barre, la recherche, la liste.
+final class CadrePolices: UINavigationController, Passagere {
+    var partie: () -> Void = {}
+    private static let mesure = CGSize(width: 350, height: 580)
+    override var preferredContentSize: CGSize { get { Self.mesure } set { super.preferredContentSize = Self.mesure } }
+    override func preferredContentSizeDidChange(forChildContentContainer c: any UIContentContainer) {}
+    override func viewDidDisappear(_ a: Bool) { super.viewDidDisappear(a); if isBeingDismissed { partie() } }
+}
+final class ListePolices: UITableViewController, UISearchBarDelegate, UIDocumentPickerDelegate, UIFontPickerViewControllerDelegate {
+    static func nouvelle(_ actuelle: String, _ f: @escaping (String) -> Void) -> CadrePolices { let l = ListePolices(style: .plain); l.actuelle = actuelle; l.choisis = f; return CadrePolices(rootViewController: l) }
+    private var actuelle = "", choisis: (String) -> Void = { _ in }, cherche = ""
+    private var parts: [(titre: String, index: String, noms: [String])] = []
+    private static let actions = ["Ajouter mes polices…", "Polices d'une autre app…"]
+    private static var dessins: [String: UIFont] = [:]
+    /// Des signes à la place des lettres : leur nom s'écrit avec la police de l'iPad, sinon on ne peut pas le lire.
+    private static func signes(_ n: String) -> Bool { ["wingding", "webding", "dingbat", "symbol", "emoji", "ornament", "icon"].contains { n.lowercased().contains($0) } }
+    private static func dessin(_ n: String) -> UIFont {
+        if let f = dessins[n] { return f }
+        let s = UIFont.systemFont(ofSize: 17); guard !signes(n) else { return s }
+        let f = UIFont(descriptor: UIFontDescriptor(fontAttributes: [.family: n]), size: 17); dessins[n] = f; return f
+    }
+    override func viewDidLoad() {
+        super.viewDidLoad(); title = "Police"
+        navigationItem.rightBarButtonItem = UIBarButtonItem(systemItem: .add, primaryAction: UIAction { [weak self] _ in self?.fichiers() }); navigationItem.rightBarButtonItem?.accessibilityLabel = "Ajouter une police"
+        let b = UISearchBar(frame: CGRect(x: 0, y: 0, width: 350, height: 52)); b.placeholder = "Rechercher"; b.searchBarStyle = .minimal; b.delegate = self; b.autocorrectionType = .no; b.autocapitalizationType = .none
+        tableView.tableHeaderView = b; tableView.keyboardDismissMode = .onDrag; tableView.rowHeight = 46; tableView.estimatedRowHeight = 46; tableView.sectionHeaderTopPadding = 6; tableView.backgroundColor = .clear; tableView.sectionIndexBackgroundColor = .clear
+        tableView.register(UITableViewCell.self, forCellReuseIdentifier: "p")
+        Polices.change = { [weak self] in self?.range() }; range(); if Polices.toutes.isEmpty { Polices.relis() }
+    }
+    private func range() {
+        let t = Polices.toutes
+        if !cherche.isEmpty { let l = t.filter { $0.localizedStandardContains(cherche) }; parts = [("", "", l.filter { $0.range(of: cherche, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) != nil } + l.filter { $0.range(of: cherche, options: [.anchored, .caseInsensitive, .diacriticInsensitive]) == nil })] }
+        else {
+            var r = Polices.recentes.filter { t.contains($0) }; if !actuelle.isEmpty, t.contains(actuelle) { r = [actuelle] + r.filter { $0 != actuelle } }
+            parts = [("Mes polices", "★", Polices.miennes + Self.actions)]; if !r.isEmpty { parts.append(("Récentes", "◦", r)) }
+            for n in t { let c = n.prefix(1).folding(options: [.diacriticInsensitive, .caseInsensitive], locale: nil).uppercased(), k = c.first?.isLetter == true ? c : "#"; if parts.last?.index == k { parts[parts.count - 1].noms.append(n) } else { parts.append((k, k, [n])) } }
+        }
+        tableView.reloadData()
+    }
+    private func action(_ i: IndexPath) -> Int? { guard cherche.isEmpty, i.section == 0 else { return nil }; let k = i.row - Polices.miennes.count; return k >= 0 ? k : nil }
+    override func numberOfSections(in t: UITableView) -> Int { parts.count }
+    override func tableView(_ t: UITableView, numberOfRowsInSection s: Int) -> Int { parts[s].noms.count }
+    override func tableView(_ t: UITableView, titleForHeaderInSection s: Int) -> String? { parts[s].titre.isEmpty ? nil : parts[s].titre }
+    override func sectionIndexTitles(for t: UITableView) -> [String]? { cherche.isEmpty ? parts.map(\.index) : nil }
+    override func tableView(_ t: UITableView, sectionForSectionIndexTitle s: String, at i: Int) -> Int { i }
+    override func tableView(_ t: UITableView, cellForRowAt i: IndexPath) -> UITableViewCell {
+        let c = t.dequeueReusableCell(withIdentifier: "p", for: i), n = parts[i.section].noms[i.row]; var d = c.defaultContentConfiguration(); d.text = n; d.textProperties.numberOfLines = 1; c.backgroundColor = .clear; c.accessoryType = .none
+        if let a = action(i) { d.image = UIImage(systemName: a == 0 ? "plus.circle" : "square.and.arrow.down"); d.textProperties.color = view.tintColor; d.textProperties.font = .systemFont(ofSize: 16) }
+        else { d.textProperties.font = Self.dessin(n); if n == actuelle { c.accessoryType = .checkmark } }
+        c.contentConfiguration = d; c.accessibilityLabel = n; return c
+    }
+    override func tableView(_ t: UITableView, didSelectRowAt i: IndexPath) {
+        t.deselectRow(at: i, animated: true)
+        switch action(i) {
+        case 0: fichiers()
+        case 1: autres()
+        default: prends(parts[i.section].noms[i.row])
+        }
+    }
+    override func tableView(_ t: UITableView, trailingSwipeActionsConfigurationForRowAt i: IndexPath) -> UISwipeActionsConfiguration? {
+        guard cherche.isEmpty, i.section == 0, action(i) == nil else { return nil }; let n = parts[0].noms[i.row]; guard Polices.aMoi(n) else { return nil }
+        return UISwipeActionsConfiguration(actions: [UIContextualAction(style: .destructive, title: "Retirer") { _, _, fini in Polices.retire(n); fini(true) }])
+    }
+    private func prends(_ n: String) { Polices.utilise(n); choisis(n); navigationController?.presentingViewController?.dismiss(animated: true) }
+    func searchBar(_ b: UISearchBar, textDidChange t: String) { cherche = t.trimmingCharacters(in: .whitespaces); range() }
+    func searchBarSearchButtonClicked(_ b: UISearchBar) { if !cherche.isEmpty, let n = parts.first?.noms.first { prends(n) } else { b.resignFirstResponder() } }
+    // Ajouter
+    private func fichiers() { let v = UIDocumentPickerViewController(forOpeningContentTypes: [.font], asCopy: true); v.allowsMultipleSelection = true; v.delegate = self; present(v, animated: true) }
+    func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt l: [URL]) {
+        Polices.ajoute(l) { [weak self] r in guard let self else { return }; if r.isEmpty { dis("Police illisible", "Choisissez un fichier .ttf ou .otf.") } else { tableView.setContentOffset(CGPoint(x: 0, y: -tableView.adjustedContentInset.top), animated: true) } }
+    }
+    private func autres() { let r = UIFontPickerViewController.Configuration(); r.includeFaces = false; let v = UIFontPickerViewController(configuration: r); v.delegate = self; present(v, animated: true) }
     func fontPickerViewControllerDidPickFont(_ v: UIFontPickerViewController) {
-        guard let d = v.selectedFontDescriptor else { return }
-        choisis(d.object(forKey: .family) as? String ?? UIFont(descriptor: d, size: 12).familyName); presentingViewController?.dismiss(animated: true)
+        guard let d = v.selectedFontDescriptor else { return }; let n = d.object(forKey: .family) as? String ?? UIFont(descriptor: d, size: 12).familyName
+        v.dismiss(animated: true) { Polices.autorise(n) { [weak self] oui in if oui { self?.prends(n) } else { self?.dis("« \(n) » est réservée à l'app qui l'a installée", "Enregistrez son fichier .ttf ou .otf dans Fichiers, puis touchez « Ajouter mes polices… ».") } } }
     }
-    func fontPickerViewControllerDidCancel(_ v: UIFontPickerViewController) { presentingViewController?.dismiss(animated: true) }
+    private func dis(_ t: String, _ m: String) { let a = UIAlertController(title: t, message: m, preferredStyle: .alert); a.addAction(UIAlertAction(title: "OK", style: .default)); present(a, animated: true) }
 }
 
 @MainActor final class Garde: NSObject, UIPopoverPresentationControllerDelegate {
