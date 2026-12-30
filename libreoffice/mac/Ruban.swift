@@ -230,7 +230,12 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
         styles = (doc?.styles ?? []).map { Style(id: $0["id"] as? String ?? "", nom: $0["id"] as? String == "Standard" ? "Normal" : $0["nom"] as? String ?? "", police: $0["police"] as? String ?? "", taille: $0["taille"] as? Double ?? 12,
                                                  gras: $0["gras"] as? Bool ?? false, italique: $0["italique"] as? Bool ?? false, utilise: $0["utilise"] as? Bool ?? false, perso: $0["perso"] as? Bool ?? false, couleur: $0["couleur"] as? Int ?? -1) }
     }
+    #if os(macOS)
     private static let phares = ["Standard", "Title", "Subtitle", "Heading 1", "Heading 2", "Heading 3", "Quotations", "Text body"]
+    #else
+    /// Ceux d'un cours d'abord : la barre de l'iPad n'en montre que quelques-uns sans glisser.
+    private static let phares = ["Standard", "Heading 1", "Heading 2", "Heading 3", "Title", "Subtitle", "Quotations", "Text body"]
+    #endif
     private static let suite = ["Heading 4", "Heading 5", "List", "First line indent", "Hanging indent", "Marginalia", "Preformatted Text", "Caption", "Signature"]
     var principaux: [Style] { Self.phares.compactMap { i in styles.first { $0.id == i } } }
     /// Ceux de la barre : les principaux, puis les styles à soi et ceux du document, puis d'autres utiles.
