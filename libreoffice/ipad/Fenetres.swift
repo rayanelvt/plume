@@ -203,7 +203,7 @@ struct VueMenu: View {
                 }
                 .padding(.vertical, 6)
             }
-            .scrollBounceBehavior(.basedOnSize).frame(height: min(h, 500)).id(pile.count)
+            .scrollBounceBehavior(.basedOnSize).frame(idealHeight: min(h, 500), maxHeight: min(h, 500)).id(pile.count) // moins de place : il défile, rien n'est coupé
         }
         .frame(width: large).tint(ambiance.theme.accent)
     }
@@ -246,7 +246,9 @@ extension View { func appuiLong(_ l: [Ligne2]) -> some View { modifier(AppuiLong
             let f = { if let s = x.action { _ = x.target?.perform(s) } }
             if let p = ici?.presentingViewController { p.dismiss(animated: true, completion: f) } else { f() }
         }))
-        ici = b; b.sizingOptions = .preferredContentSize; garde.montre(b, sous: v, r)
+        // Au milieu de l'écran, il n'y a la hauteur ni au-dessus ni en dessous : le menu s'ouvre à côté.
+        let f = v.convert(r, to: nil), tout = v.window?.bounds.height ?? 0, haut = min(500, CGFloat(m.items.filter { !$0.trait }.count) * 44 + 40) + 30
+        ici = b; b.sizingOptions = .preferredContentSize; garde.montre(b, sous: v, r, sens: tout - f.maxY < haut && f.minY < haut ? [.left, .right] : [.up, .down])
     }
 }
 

@@ -250,6 +250,7 @@ final class Doigt: XCTestCase {
         touche(bouton("Italique")); dors(1.2); juge(demande("lis Italic").contains("\"coche\": 1") && choisi() == m, "l'italique s'applique au mot, qui reste choisi")
         func ligne(_ n: String) -> Bool { let b = bouton(n); guard b.waitForExistence(timeout: 5) else { juge(false, "menu de l'appui long, « \(n) » introuvable"); photo("sans " + n); ferme(); return false }; touche(b); dors(1.5); return true }
         mot.press(forDuration: 1); dors(1); photo("appui long sur le mot"); let q = choisi(); juge(q.count > 2 && !q.contains(" "), "l'appui long choisit un mot (\(q))")
+        let mf = app.popovers.firstMatch.frame, cf = bouton("Couper").frame; juge(cf.minY >= mf.minY - 1 && cf.height > 20 && cf.maxY <= mf.maxY, "le menu s'ouvre sur « Couper », en entier (\(Int(cf.minY - mf.minY)))")
         if ligne("Copier") {
             demande("touche 9221"); dors(0.5); app.typeText("\nCollé : "); dors(1); 
             demande("cmd Paste"); var t = ""; for _ in 0..<5 { dors(2); demande("cmd SelectAll"); t = choisi(); if t.contains("Collé : " + q) { break } }; juge(t.contains("Collé : " + q), "copier puis coller"); if !t.contains("Collé : " + q) { dit("   lu : " + t.suffix(300)) }; photo("colle")
