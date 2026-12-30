@@ -495,7 +495,7 @@ static void formeTitre(const uno::Reference<beans::XPropertySet> &p, NSDictionar
     auto m = self.modele; auto f = [self famille:"ParagraphStyles"]; NSString *nom = t[@"nom"];
     ensemble(m, @"Modèle de titre", ^{
         uno::Reference<container::XNameContainer> c(f, uno::UNO_QUERY); uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY); if (!c.is() || !u.is()) return;
-        if (c->hasByName(versUno(nom))) reteint(c, @[t]); // déjà là : il reprend les couleurs du thème
+        if (c->hasByName(versUno(nom))) reteint(f, @[t]); // déjà là : il reprend les couleurs du thème
         else {
             uno::Reference<style::XStyle> s(u->createInstance(OUString("com.sun.star.style.ParagraphStyle")), uno::UNO_QUERY); if (!s.is()) return;
             c->insertByName(versUno(nom), uno::Any(s)); BOOL petit = [t[@"petit"] boolValue]; s->setParentStyle(petit ? OUString("Heading 2") : OUString("Heading 1"));
