@@ -178,7 +178,7 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
         accueil = UserDefaults.standard.stringArray(forKey: "plume.accueil." + module) ?? d.boutons.filter { $0["niveau"] as? Int == 0 }.compactMap { $0["cmd"] as? String }
         #if !os(macOS)
         // Tableau et Bordures toujours à portée du doigt, tant que la barre n'a pas été réglée à la main.
-        if texte, UserDefaults.standard.stringArray(forKey: "plume.accueil." + module) == nil, !accueil.contains("InsertTable") { accueil = accueil + ["InsertTable", "Strikeout", "SuperScript", "SubScript", "IncrementIndent", "DecrementIndent"]; UserDefaults.standard.removeObject(forKey: "plume.accueil." + module) }
+        if texte, UserDefaults.standard.stringArray(forKey: "plume.accueil." + module) == nil, !accueil.contains("InsertTable") { accueil = accueil.filter { $0 != "LineSpacing" } + ["InsertTable", "IncrementIndent", "DecrementIndent"]; /* l'interligne est dans « Paragraphe » */ UserDefaults.standard.removeObject(forKey: "plume.accueil." + module) }
         #endif
         if ProcessInfo.processInfo.environment["PLUME_ARBRE"] != nil {
             var l: [Outil] = []
@@ -807,12 +807,20 @@ private struct Accueil1: View {
         let c = b.nomCommande, menu = b["menu"] as? String ?? c, nom = b["nom"] as? String ?? c
         switch c {
         case "StyleApply": if vie.texte { EmptyView() } else { bouton(c, menu, nom) }
-        case "CharFontName": BoutonPolice(vie: vie).padding(.trailing, 2)
+        case "CharFontName":
+            #if os(macOS)
+            BoutonPolice(vie: vie).padding(.trailing, 2)
+            #else
+            BoutonPolice(vie: vie, large: vie.texte ? 112 : 132).padding(.trailing, 2)
+            #endif
         case "FontHeight": BoutonTaille(vie: vie).padding(.trailing, 4)
         case "Color": BoutonEncre(vie: vie)
         case "CharBackColor": if vie.texte { BoutonFeutre(vie: vie) } else { teinte(c, nom) }
         case "BackgroundColor", "FrameLineColor", "FillColor", "XLineColor": teinte(c, nom)
         case "LineSpacing": BoutonInterligne(vie: vie)
+        #if !os(macOS)
+        case _ where vie.texte && BoutonAligner.sens.contains { $0.0 == c }: if BoutonAligner.sens.first(where: { vie.accueil.contains($0.0) })?.0 == c { BoutonAligner(vie: vie) }
+        #endif
         case "InsertTable": Special(vie: vie, quoi: "@tableau", ecrit: false); if vie.texte { Special(vie: vie, quoi: "@bordures", ecrit: false) }
         case "SetBorderStyle": Special(vie: vie, quoi: "@bordures", ecrit: false)
         case "InsertDraw", "BasicShapes": Special(vie: vie, quoi: "@formes", ecrit: false)
@@ -835,8 +843,23 @@ private struct BoutonReglages<C: View>: View {
     @ViewBuilder let page: () -> C
     @State private var ouvert = false
     var body: some View {
-        Button { ouvert.toggle() } label: { HStack(spacing: 3) { Image(systemName: symbole).font(.system(size: pt(13))); Chevron() } }
+        Button { ouvert.toggle() } label: { Image(systemName: symbole).font(.system(size: pt(13))) }
             .buttonStyle(Touche(active: ouvert)).help(nom).accessibilityLabel(nom).bulle($ouvert, page)
+    }
+}
+/// Les quatre alignements dans un seul bouton, qui montre celui du paragraphe.
+private struct BoutonAligner: View {
+    @ObservedObject var vie: Vie
+    @State private var a = Attache()
+    static let sens = [("StartPara", "text.alignleft", "Aligner à gauche"), ("CenterPara", "text.aligncenter", "Centrer"), ("EndPara", "text.alignright", "Aligner à droite"), ("JustifyPara", "text.justify", "Justifier")]
+    var body: some View {
+        let ici = Self.sens.first { vie.coche($0.0) } ?? Self.sens[0]
+        Button {
+            guard let v = a.vue else { return }; let m = Carte()
+            for (c, _, n) in Self.sens { m.ajoute(n, coche: c == ici.0) { [vie] in vie.fais(c) } }
+            m.montre(sous: v)
+        } label: { HStack(spacing: 3) { Image(systemName: ici.1).font(.system(size: pt(13))); Chevron() } }
+            .buttonStyle(Touche()).background(Ancre(a: a)).help("Alignement").accessibilityLabel("Alignement").accessibilityValue(ici.2)
     }
 }
 /// La petite flèche à côté des puces : toutes les listes.
@@ -932,7 +955,7 @@ private struct RangeeStyles: View {
                 ScrollView(.horizontal) { Galerie(vie: vie).padding(.leading, 12).padding(.trailing, 8).frame(maxHeight: .infinity) }.scrollIndicators(.never)
                     .onChange(of: vie.courant) { withAnimation(.easeOut(duration: 0.2)) { r.scrollTo(vie.courant) } }
             }
-            .frame(width: min(380, max(190, large * 0.27)))
+            .frame(width: min(380, max(180, large * 0.235)))
             .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.94), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
             BoutonTitres(vie: vie); BoutonStyles(vie: vie)
         }

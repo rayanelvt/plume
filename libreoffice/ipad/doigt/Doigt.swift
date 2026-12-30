@@ -91,7 +91,7 @@ final class Doigt: XCTestCase {
         guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
         demande("tape 2308 2308 2"); photo("mot choisi")
         choisis("Taille", "Accueil", "24", "24", "lis FontHeight")
-        choisis("Interligne", "Accueil", "2", "interligne = 2;")
+        choisis("Alignement", "Accueil", "Centrer", "\"coche\": 1", "lis CenterPara"); choisis("Alignement", "Accueil", "Aligner à gauche", "\"coche\": 1", "lis StartPara"); if ouvre("Paragraphe et retraits", "Accueil") { let b = bouton("Plus : Interligne"); if b.waitForExistence(timeout: 4) { touche(b); dors(1) }; juge(demande("situation").contains("1.05"), "l'interligne change"); ferme() }
         for b in ["Styles", "Plus d'outils", "Bordures", "Tableau"] { ouvre(b, "Accueil"); ferme() }
         // La police et la couleur : les écrans d'Apple
         let px = bouton("Police").frame.midX; if police("Accueil") { let avant = demande("lis CharFontName"); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: px, dy: 420)).tap(); dors(2.5); let r = demande("lis CharFontName"), v = { (t: String) in t.components(separatedBy: "\"valeur\": ").last?.prefix(24) ?? "" }; juge(v(avant) != v(r), "la police choisie s'applique"); dit("   " + r.suffix(160)); photo("police mise") }
@@ -129,7 +129,7 @@ final class Doigt: XCTestCase {
             let a = paires.map { coche($0.1) }; pique(f, x); var b = paires.map { coche($0.1) }; for _ in 0..<4 where a == b { dors(0.7); b = paires.map { coche($0.1) } }; let r = zip(paires, zip(a, b)).filter { $0.1.0 != $0.1.1 }.map(\.0.0)
             juge(r == [n], "toucher « \(n) » à \(Int(x)) sur \(Int(f.width))"); if r != [n] { dit("   a changé : \(r)") }
         } }
-        for (n, c) in [("Centrer", "CenterPara"), ("Aligner à droite", "EndPara"), ("Justifier", "JustifyPara"), ("Aligner à gauche", "StartPara")] { let f = bouton(n).frame; for x in [f.width - 3, f.width / 2] { pique(f, x); juge(coche(c), "toucher « \(n) » à \(Int(x))") } }
+        for (n, c) in [("Centrer", "CenterPara"), ("Aligner à droite", "EndPara"), ("Justifier", "JustifyPara"), ("Aligner à gauche", "StartPara")] { let f = bouton("Alignement").frame; for x in [3, f.width - 3] { pique(f, x); let b = bouton(n); guard b.waitForExistence(timeout: 4) else { juge(false, "« Alignement » s'ouvre à \(Int(x))"); continue }; touche(b); dors(1); juge(coche(c), "« \(n) » (à \(Int(x)))") } }
         for n in ["Style Titre 1", "Style Titre 2", "Style Titre 3", "Style Normal"] { for bout in [false, true] { approche(bouton(n)); let f = bouton(n).frame, x = bout ? f.width - 4 : 4; pique(f, x); let l = demande("lis StyleApply"); if n == "Style Normal" { juge(bouton(n).isSelected, "toucher « \(n) » à \(Int(x))"); continue }; juge(l.contains("\"valeur\": " + n.dropFirst(6) + ","  ) || l.contains("\"valeur\": " + n.dropFirst(6) + "]"), "toucher « \(n) » à \(Int(x))") } }
         approche(bouton("Style Titre 1")); let f = bouton("Style Titre 1").frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 1); juge(attends(5), "l'appui long sur un style"); photo("appui long"); ferme()
     }
@@ -250,7 +250,7 @@ final class Doigt: XCTestCase {
     }
 
     /// Chaque bouton de chaque onglet : il ouvre, il agit, ou on le note.
-    private var doivent: [String] { ["Police", "Taille", "Couleur du texte", "Surligneur", "Interligne", "Tableau", "Image", "Forme", "Thème", "Marges", "Orientation", "Format", "Colonnes", "Plus"] }
+    private var doivent: [String] { ["Police", "Taille", "Couleur du texte", "Surligneur", "Alignement", "Tableau", "Image", "Forme", "Thème", "Marges", "Orientation", "Format", "Colonnes", "Plus"] }
     func visite(_ doc: String, _ repere: String, _ onglets: [String]) {
         guard lance(doc, repere) else { return }
         for o in onglets {
@@ -306,7 +306,7 @@ final class Doigt: XCTestCase {
             }
             for i in 0..<8 {
                 if police("Accueil \(i)") { fermePolice() }
-                for nom in ["Taille", "Interligne", "Tableau", "Bordures", "Surligneur"] { let b = bouton(nom); guard b.waitForExistence(timeout: 4) else { continue }; let a = journal().count, t = Date(); touche(b); var vu = false; while Date().timeIntervalSince(t) < 10 { if ouvert { vu = true; break }; dors(0.1) }; note("\(nom) \(i)", a, vu, t); dors(0.4); ferme() }
+                for nom in ["Taille", "Alignement", "Tableau", "Bordures", "Surligneur"] { let b = bouton(nom); guard b.waitForExistence(timeout: 4) else { continue }; let a = journal().count, t = Date(); touche(b); var vu = false; while Date().timeIntervalSince(t) < 10 { if ouvert { vu = true; break }; dors(0.1) }; note("\(nom) \(i)", a, vu, t); dors(0.4); ferme() }
                 demande("cmd OutlineBullet"); let b = bouton(i % 2 == 0 ? "Puce Tiret" : "Puce Coche"); if b.waitForExistence(timeout: 6) { dors(0.5); let a = journal().count, t = Date(); touche(b); var parti = false; while Date().timeIntervalSince(t) < 10 { if !ouvert { parti = true; break }; dors(0.1) }; note("puce \(i)", a, parti, t) }; ferme()
             }
             app.terminate()
@@ -365,12 +365,12 @@ final class Doigt: XCTestCase {
     }
     /// Les options de texte et de paragraphe de la barre, toutes les listes.
     func testBarre() {
-        guard lance("\(docs)/Jardin.fodt", "Barre") else { return }
+        guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
         demande("tape 2308 2308 2"); dors(1); photo("barre")
         func lu() -> String { demande("cmd Save"); dors(3); return String(decoding: (try? Data(contentsOf: URL(fileURLWithPath: docs + "/Jardin.fodt"))) ?? Data(), as: UTF8.self) }
         func reste(_ n: String) { let b = bouton(n); guard b.waitForExistence(timeout: 5) else { juge(false, "« \(n) » est dans la page"); return }; touche(b); dors(1.2) }
         func ecrit(_ m: String, _ q: String) { let t = lu(); juge(t.contains(m), "\(q) s'écrit dans le document") }
-        for n in ["Barré", "Exposant", "Augmenter le retrait", "Réduire le retrait"] { let b = bouton(n); juge(b.exists, "« \(n) » est dans la barre") }
+        let fin = bouton("Plus d'outils").frame.minX; for n in ["Effets du texte", "Alignement", "Liste à puces", "Toutes les puces", "Liste numérotée", "Augmenter le retrait", "Réduire le retrait", "Paragraphe et retraits"] { let b = bouton(n); juge(b.exists && b.frame.maxX <= fin + 4, "« \(n) » se voit sans glisser (\(b.exists ? Int(b.frame.maxX) : -1) sur \(Int(fin)))") }
         if ouvre("Effets du texte", "Barre") {
             reste("Contour"); reste("Ombre"); reste("Petites capitales"); for _ in 0..<3 { reste("Plus : Espace entre les lettres") }; reste("Plus : Largeur des lettres"); photo("effets poses"); ferme()
             ecrit("style:text-outline=\"true\"", "le contour"); ecrit("fo:text-shadow=\"1pt 1pt\"", "l'ombre"); ecrit("fo:font-variant=\"small-caps\"", "les petites capitales"); ecrit("fo:letter-spacing=\"0.0", "l'espace entre les lettres"); ecrit("style:text-scale=\"110%\"", "la largeur des lettres")
