@@ -64,17 +64,21 @@ final class ListePolices: UIFontPickerViewController, UIFontPickerViewController
     /// La liste d'Apple est longue à fabriquer : une seule, prête d'avance et gardée d'une ouverture à l'autre.
     private static var prete: ListePolices?, reveillee = false
     static func prepare() { reveillePalette(20); DispatchQueue.main.asyncAfter(deadline: .now() + 1) { reveille(20) } }
-    /// Elle ne se remplit qu'une fois à l'écran : on l'y pose un instant, invisible.
+    /// Un coin d'un point, dans une fenêtre à part : ces listes ne se remplissent qu'à l'écran, et rien ne doit déranger la page ni les boutons pendant ce temps.
+    private static func coin(_ v: UIViewController, _ t: CGSize) -> UIWindow? {
+        guard let s = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }) else { return nil }
+        let f = UIWindow(windowScene: s), r = UIViewController(); f.frame = CGRect(x: 0, y: 0, width: 1, height: 1); f.windowLevel = .normal + 1; f.isUserInteractionEnabled = false; f.accessibilityElementsHidden = true; f.clipsToBounds = true; f.backgroundColor = .clear
+        f.rootViewController = r; r.view.clipsToBounds = true; r.view.backgroundColor = .clear; r.addChild(v); v.view.autoresizingMask = []; v.view.frame = CGRect(origin: .zero, size: t); r.view.addSubview(v.view); v.didMove(toParent: r); f.isHidden = false; return f
+    }
+    private static func quitte(_ v: UIViewController, _ f: UIWindow) { v.willMove(toParent: nil); v.view.removeFromSuperview(); v.removeFromParent(); f.isHidden = true; f.rootViewController = nil }
     private static func reveille(_ essais: Int) {
         guard !reveillee else { return }
-        guard let r = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first?.rootViewController }).first, r.viewIfLoaded?.window != nil else { if essais > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reveille(essais - 1) } }; return }
-        reveillee = true; let v = prete ?? fabrique(); prete = v; guard v.presentingViewController == nil, v.parent == nil else { return }
-        let b = r.view.bounds, trou = UIView(frame: CGRect(x: b.maxX - 1, y: b.maxY - 1, width: 1, height: 1)); trou.clipsToBounds = true; trou.isUserInteractionEnabled = false; trou.accessibilityElementsHidden = true
-        r.addChild(v); let w = v.view!; w.frame = CGRect(origin: .zero, size: mesure); w.autoresizingMask = []; trou.addSubview(w); r.view.insertSubview(trou, at: 0); v.didMove(toParent: r); cache = trou
-        DispatchQueue.main.asyncAfter(deadline: .now() + 2) { libere() }
+        let v = prete ?? fabrique(); prete = v; guard v.presentingViewController == nil, v.parent == nil else { return }
+        guard let f = coin(v, mesure) else { if essais > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reveille(essais - 1) } }; return }
+        reveillee = true; cache = f; DispatchQueue.main.asyncAfter(deadline: .now() + 2) { libere() }
     }
-    private static weak var cache: UIView?
-    private static func libere() { guard let c = cache, let v = prete else { return }; v.willMove(toParent: nil); v.view.removeFromSuperview(); v.removeFromParent(); c.removeFromSuperview(); cache = nil }
+    private static var cache: UIWindow?
+    private static func libere() { guard let f = cache, let v = prete else { return }; cache = nil; quitte(v, f) }
     private static let mesure = CGSize(width: 340, height: 560)
     private static func fabrique() -> ListePolices {
         let r = UIFontPickerViewController.Configuration(); r.includeFaces = false; r.displayUsingSystemFont = false
@@ -83,11 +87,8 @@ final class ListePolices: UIFontPickerViewController, UIFontPickerViewController
     /// Le nuancier vit dans un autre programme de l'iPad, qui ne démarre qu'une fois à l'écran : on l'y pose, invisible, pour que la première ouverture ne soit pas vide.
     private static func reveillePalette(_ essais: Int) {
         guard !chaud, palette.parent == nil else { return }
-        guard let r = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first?.rootViewController }).first, r.viewIfLoaded?.window != nil else { if essais > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reveillePalette(essais - 1) } }; return }
-        // Un seul point dans un coin, et quelques secondes : posé en grand, le nuancier prenait les touchers des boutons du dessus.
-        let b = r.view.bounds, trou = UIView(frame: CGRect(x: b.maxX - 1, y: b.maxY - 1, width: 1, height: 1)); trou.clipsToBounds = true; trou.isUserInteractionEnabled = false; trou.accessibilityElementsHidden = true
-        r.addChild(palette); let v = palette.view!; v.frame = CGRect(x: 0, y: 0, width: 380, height: 640); trou.addSubview(v); r.view.insertSubview(trou, at: 0); palette.didMove(toParent: r)
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { palette.willMove(toParent: nil); trou.removeFromSuperview(); palette.removeFromParent(); chaud = true }
+        guard let f = coin(palette, CGSize(width: 380, height: 640)) else { if essais > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reveillePalette(essais - 1) } }; return }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { quitte(palette, f); chaud = true }
     }
     private static var chaud = false
     private static let palette = UIColorPickerViewController() // celle des couleurs aussi
