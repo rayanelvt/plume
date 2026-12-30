@@ -19,6 +19,10 @@
 #include <com/sun/star/container/XIndexReplace.hpp>
 #include <com/sun/star/style/NumberingType.hpp>
 #include <com/sun/star/table/TableSortField.hpp>
+#include <com/sun/star/table/TableSortFieldType.hpp>
+#include <com/sun/star/table/XCellRange.hpp>
+#include <com/sun/star/table/XTableColumns.hpp>
+#include <com/sun/star/table/XTableRows.hpp>
 #include <com/sun/star/table/BorderLine2.hpp>
 #include <com/sun/star/table/XCell.hpp>
 #include <com/sun/star/lang/XServiceInfo.hpp>
@@ -255,6 +259,18 @@ static std::vector<uno::Reference<beans::XPropertySet>> notes(const uno::Referen
                     NSString *lettres = [nom substringToIndex:i];
                     if (!f.length) { if (ligne > 1) f = [NSString stringWithFormat:@"sum <%@1:%@%d>", lettres, lettres, ligne - 1]; else if (col > 1 && col < 28) f = [NSString stringWithFormat:@"sum <A%d:%c%d>", ligne, char('A' + col - 2), ligne]; else return; }
                     uno::Reference<table::XCell> z(l, uno::UNO_QUERY); if (z.is()) z->setFormula(versUno([f hasPrefix:@"="] ? f : [@"=" stringByAppendingString:f])); return;
+                }
+                if (NSNumber *sens = a[@"croissant"]) { // les lignes, d'après la colonne du curseur ; les nombres comme des nombres
+                    int ln = k->getRows()->getCount(), cl = k->getColumns()->getCount(), de = [a[@"tout"] boolValue] ? 1 : 2; uno::Reference<table::XCellRange> tout(k, uno::UNO_QUERY); if (ln <= de || cl > 26 || !tout.is()) return;
+                    bool nombres = true; NSCharacterSet *pas = [NSCharacterSet characterSetWithCharactersInString:@"0123456789.,-+ \u00a0\u202f%€"].invertedSet;
+                    for (int y = de; y <= ln; y++) { uno::Reference<text::XTextRange> z(k->getCellByName(versUno([NSString stringWithFormat:@"%c%d", 'A' + col - 1, y])), uno::UNO_QUERY); if (!z.is()) continue; NSString *s = versNS(z->getString()); if (s.length && [s rangeOfCharacterFromSet:pas].location != NSNotFound) nombres = false; }
+                    uno::Reference<util::XSortable> s(tout->getCellRangeByName(versUno([NSString stringWithFormat:@"A%d:%c%d", de, 'A' + cl - 1, ln])), uno::UNO_QUERY); if (!s.is()) return;
+                    auto d = s->createSortDescriptor();
+                    for (sal_Int32 j = 0; j < d.getLength(); j++) {
+                        auto &p = d.getArray()[j]; uno::Sequence<table::TableSortField> l; if (p.Name != OUString("SortFields") || !(p.Value >>= l) || !l.getLength()) continue;
+                        l.realloc(1); auto &f = l.getArray()[0]; f.Field = col; f.IsAscending = sens.boolValue; f.FieldType = nombres ? table::TableSortFieldType_NUMERIC : table::TableSortFieldType_ALPHANUMERIC; p.Value <<= l;
+                    }
+                    s->sort(d); return;
                 }
                 if ([a[@"hauteur"] boolValue]) {
                     uno::Reference<beans::XPropertySet> h; k->getRows()->getByIndex(ligne - 1) >>= h; h->setPropertyValue(OUString("IsAutoHeight"), uno::Any(false)); h->setPropertyValue(OUString("Height"), uno::Any(sal_Int32(cm * 1000))); return;

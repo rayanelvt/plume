@@ -225,6 +225,10 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
                 a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); presente(a)
             } })
         case "TableDialog" where texte: actions("Réglages du tableau", [("Largeur de la colonne", "SetColumnWidth"), ("Hauteur de la ligne", "SetRowHeight"), ("Colonnes de même largeur", "DistributeColumns"), ("Lignes de même hauteur", "DistributeRows"), ("Ajuster au contenu", "SetOptimalColumnWidth")])
+        case "TableSort" where texte:
+            let a = UIAlertController(title: "Trier le tableau", message: "D'après la colonne où se trouve le curseur.", preferredStyle: .alert)
+            for (n, sens, tout) in [("Croissant, titres gardés en haut", true, false), ("Décroissant, titres gardés en haut", false, false), ("Croissant, toutes les lignes", true, true), ("Décroissant, toutes les lignes", false, true)] { a.addAction(UIAlertAction(title: n, style: .default) { [self] _ in feuille?.regle("Tableau", avec: ["croissant": sens, "tout": tout]) }) }
+            a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); presente(a)
         case "ConvertTableToText" where texte: feuille?.lance("ConvertTableToText", avec: ["Delimiter": "\t", "AsText:bool": true])
         case "AutoSum" where texte && feuille?.situation["case"] as? String == "A1": Self.dis("Somme", "Touche la case où tu veux le total : sous les nombres, ou à leur droite.")
         case "AutoSum" where texte: feuille?.regle("Tableau", avec: ["formule": ""])
