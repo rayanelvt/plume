@@ -306,6 +306,8 @@ struct FicheListe: View {
         ("Plan I, A, 1, a", ["I.", "A.", "1."], [num(2, "."), num(0, "."), num(4, "."), num(1, ")"), num(3, ".")]),
         ("Puces à étages", ["●", "○", "▪"], [w(0xF06C), w(0xF0A1), w(0xF0A7), w(0xF0D8), w(0xF0FC)])]
     private static let teintes: [(Int, String)] = [(-1, "Comme le texte"), (0x1C1C1E, "Noire"), (0xE8505B, "Corail"), (0xF29F4B, "Orange"), (0x4FA872, "Verte"), (0x3478F6, "Bleue"), (0x8E6FD8, "Violette"), (0xE58FB1, "Rose")]
+    private static var derniere = 0
+    @State private var page = FicheListe.derniere
     @State private var teinte = -1
     @State private var taille = 1.0
     @State private var perso = ""
@@ -323,8 +325,14 @@ struct FicheListe: View {
         let g = Array(repeating: GridItem(.fixed(104), spacing: 10), count: 3)
         ScrollView {
             VStack(alignment: .leading, spacing: 12) {
-                rang("Puces")
-                LazyVGrid(columns: g, spacing: 10) { ForEach(Self.puces, id: \.0) { c, n in carte("Puce " + n, [c, c]) { feuille.regle("Liste", avec: ["puce": c]) } } }
+                // Tout se voit d'un coup, sans avoir à chercher plus bas.
+                Picker("Genre de liste", selection: Binding(get: { page }, set: { page = $0; Self.derniere = $0 })) { Text("Puces").tag(0); Text("Numéros").tag(1); Text("Étages").tag(2) }.pickerStyle(.segmented).padding(.bottom, 4)
+                if page == 0 {
+                HStack(spacing: 7) {
+                    ForEach(Self.puces, id: \.0) { c, n in
+                        Button { feuille.regle("Liste", avec: ["puce": c]); ferme() } label: { Text(c + "\u{FE0E}").font(.system(size: 22)).frame(maxWidth: .infinity).frame(height: 48).background(Color.primary.opacity(0.045), in: .rect(cornerRadius: 12)).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("Puce " + n)
+                    }
+                }
                 rang("Wingdings")
                 LazyVGrid(columns: Array(repeating: GridItem(.fixed(39), spacing: 2), count: 8), spacing: 4) {
                     ForEach(Self.wingdings, id: \.0) { c, x, n in
@@ -346,18 +354,20 @@ struct FicheListe: View {
                     Button { nuancier = true } label: { Image(systemName: "eyedropper.halffull").font(.system(size: 15)).frame(width: 30, height: 40).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("Autre couleur de puce").roue($nuancier, "Couleur de la puce", teinte < 0 ? nil : teinte, "Comme le texte") { teinte = $0; allure() }
                 }
                 Picker("Taille de la puce", selection: Binding(get: { taille }, set: { taille = $0; allure() })) { Text("Petite").tag(0.75); Text("Normale").tag(1.0); Text("Grande").tag(1.4); Text("Énorme").tag(1.9) }.pickerStyle(.segmented)
-                rang("Numéros")
+                } else if page == 1 {
                 LazyVGrid(columns: g, spacing: 10) { ForEach(Self.numeros, id: \.0) { a, b, t, p, s in carte("Numéros " + a, [a, b]) { feuille.regle("Liste", avec: ["genre": t, "avant": p, "apres": s]) } } }
                 rang("Pour les cours")
                 LazyVGrid(columns: g, spacing: 10) {
                     ForEach(Self.cours, id: \.0) { n, t, p, s in Button { feuille.regle("Liste", avec: ["genre": t, "avant": p, "apres": s]); ferme() } label: { Text(n).font(.system(size: 14, weight: .medium)).frame(width: 104, height: 46).background(Color.primary.opacity(0.045), in: .rect(cornerRadius: 12)).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("Liste " + n) }
                 }
-                rang("À plusieurs étages (touche Tab pour descendre)")
+                } else {
                 LazyVGrid(columns: g, spacing: 10) { ForEach(Self.etages, id: \.0) { n, l, x in carte(n, l, decale: true) { feuille.regle("Liste", avec: ["niveaux": x]) } } }
+                Text("La touche Tab descend d'un étage, Maj + Tab remonte.").font(.system(size: 13)).foregroundStyle(.secondary)
+                }
             }
             .padding(20)
         }
-        .scrollIndicators(.visible).frame(width: 372, height: 560)
+        .scrollBounceBehavior(.basedOnSize).frame(width: 372, height: 620)
         .safeAreaInset(edge: .bottom, spacing: 0) { Button { feuille.envoie("RemoveBullets"); ferme() } label: { Text("Enlever la liste").frame(maxWidth: .infinity).frame(height: 46).background(.bar).contentShape(.rect) }.buttonStyle(.plain).foregroundStyle(.tint) }
     }
 }

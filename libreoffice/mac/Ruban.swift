@@ -865,7 +865,11 @@ private struct BoutonAligner: View {
 /// La petite flèche à côté des puces : toutes les listes.
 private struct BoutonPuces: View {
     @ObservedObject var vie: Vie
-    var body: some View { Button { vie.fais("OutlineBullet") } label: { Chevron() }.buttonStyle(Touche()).help("Toutes les puces").accessibilityLabel("Toutes les puces") }
+    @State private var ouvert = false
+    var body: some View {
+        Button { ouvert.toggle() } label: { Chevron() }.buttonStyle(Touche(active: ouvert)).help("Toutes les puces").accessibilityLabel("Toutes les puces")
+            .fenetre($ouvert) { if let f = Seance.seule.feuille { FicheListe(feuille: f) { ouvert = false } } }
+    }
 }
 private struct ReglagesTexte: View {
     @ObservedObject var vie: Vie
