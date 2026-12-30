@@ -37,7 +37,7 @@ final class RoueCouleur: UINavigationController, Passagere, UIColorPickerViewCon
     override var preferredContentSize: CGSize { get { Self.mesure } set { super.preferredContentSize = Self.mesure } }
     override func preferredContentSizeDidChange(forChildContentContainer c: any UIContentContainer) {}
     static func nouvelle(_ titre: String, _ depart: Int?, _ sans: String, _ f: @escaping (Int) -> Void) -> RoueCouleur {
-        let c = UIColorPickerViewController(); c.supportsAlpha = false; c.navigationItem.title = titre // « title » s'écrirait une deuxième fois dans le nuancier
+        let c = ListePolices.nuancier(); c.supportsAlpha = false; c.navigationItem.title = titre // « title » s'écrirait une deuxième fois dans le nuancier
         if let depart, depart >= 0 { c.selectedColor = UIColor(red: CGFloat(depart >> 16 & 255) / 255, green: CGFloat(depart >> 8 & 255) / 255, blue: CGFloat(depart & 255) / 255, alpha: 1) }
         let n = RoueCouleur(rootViewController: c); n.choisis = f; c.delegate = n; n.preferredContentSize = mesure
         c.navigationItem.leftBarButtonItem = UIBarButtonItem(title: sans, primaryAction: UIAction(title: sans) { [weak n] _ in f(-1); n?.presentingViewController?.dismiss(animated: true) })
@@ -48,7 +48,8 @@ final class RoueCouleur: UINavigationController, Passagere, UIColorPickerViewCon
         if continuously { return }
         let k = Melange.code(c); if k != dernier { dernier = k; Recentes.ajoute(k, "texte"); choisis(k) }
     }
-    override func viewDidDisappear(_ a: Bool) { super.viewDidDisappear(a); if isBeingDismissed { partie() } }
+    // Le nuancier est rendu, tout chaud, pour la prochaine fois.
+    override func viewDidDisappear(_ a: Bool) { super.viewDidDisappear(a); if isBeingDismissed { (viewControllers.first as? UIColorPickerViewController)?.delegate = nil; setViewControllers([], animated: false); partie() } }
 }
 /// Une fenêtre neuve autour de la liste gardée : montrée telle quelle, celle-ci gardait la place qu'elle avait en se préparant.
 final class CadrePolices: UIViewController, Passagere {
@@ -65,7 +66,28 @@ final class ListePolices: UIFontPickerViewController, UIFontPickerViewController
     private var choisis: (String) -> Void = { _ in }
     /// La liste d'Apple est longue à fabriquer : une seule, prête d'avance et gardée d'une ouverture à l'autre.
     private static var prete: ListePolices?, reveillee = false
-    static func prepare() { reveillePalette(20); DispatchQueue.main.asyncAfter(deadline: .now() + 1) { reveille(20) } }
+    static func prepare() { rechauffe(); reveillePalette(20); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { reveille(20) } }
+    /// Jamais sous les yeux de qui travaille : à l'accueil, pendant l'ouverture d'un document, ou après un vrai moment de calme.
+    private static var gene: Bool { Seance.seule.feuille != nil && !Seance.seule.charge && Saisie.dernier.timeIntervalSinceNow > -8 }
+    private static var tiede = false
+    /// Le plus long, lire toutes les polices, se fait à côté : l'écran ne l'attend pas.
+    private static func rechauffe() {
+        guard !tiede else { return }; tiede = true
+        DispatchQueue.global(qos: .userInitiated).async {
+            for n in CTFontManagerCopyAvailableFontFamilyNames() as? [String] ?? [] {
+                let f = CTFontCreateWithFontDescriptor(CTFontDescriptorCreateWithAttributes([kCTFontFamilyNameAttribute: n] as CFDictionary), 17, nil)
+                _ = CTFontCopyLocalizedName(f, kCTFontFamilyNameKey, nil); _ = CTLineGetTypographicBounds(CTLineCreateWithAttributedString(NSAttributedString(string: n, attributes: [NSAttributedString.Key(kCTFontAttributeName as String): f])), nil, nil, nil)
+            }
+        }
+    }
+    /// L'iPad peut couper le nuancier quand on quitte l'app : on en refait un au retour.
+    static func oublie() { guard palette.parent == nil else { perime = true; return }; palette = UIColorPickerViewController(); chaud = false }
+    static func nuancier() -> UIColorPickerViewController {
+        if let f = froid { froid = nil; quitte(palette, f); chaud = true }
+        if palette.parent != nil { return UIColorPickerViewController() }
+        if perime { perime = false; palette = UIColorPickerViewController() }
+        return palette
+    }
     /// Un coin d'un point, dans une fenêtre à part : ces listes ne se remplissent qu'à l'écran, et rien ne doit déranger la page ni les boutons pendant ce temps.
     private static func coin(_ v: UIViewController, _ t: CGSize) -> UIWindow? {
         guard let s = UIApplication.shared.connectedScenes.compactMap({ $0 as? UIWindowScene }).first(where: { $0.activationState == .foregroundActive }) else { return nil }
@@ -75,7 +97,7 @@ final class ListePolices: UIFontPickerViewController, UIFontPickerViewController
     private static func quitte(_ v: UIViewController, _ f: UIWindow) { v.willMove(toParent: nil); v.view.removeFromSuperview(); v.removeFromParent(); f.isHidden = true; f.rootViewController = nil }
     private static func reveille(_ essais: Int) {
         guard !reveillee else { return }
-        if Saisie.occupe { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { reveille(essais) }; return }
+        if gene { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { reveille(essais) }; return }
         #if ESSAI
         NSLog("ESSAI prépare les polices"); defer { NSLog("ESSAI polices posées") }
         #endif
@@ -93,15 +115,15 @@ final class ListePolices: UIFontPickerViewController, UIFontPickerViewController
     /// Le nuancier vit dans un autre programme de l'iPad, qui ne démarre qu'une fois à l'écran : on l'y pose, invisible, pour que la première ouverture ne soit pas vide.
     private static func reveillePalette(_ essais: Int) {
         guard !chaud, palette.parent == nil else { return }
-        if Saisie.occupe { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { reveillePalette(essais) }; return }
+        if gene { DispatchQueue.main.asyncAfter(deadline: .now() + 1) { reveillePalette(essais) }; return }
         #if ESSAI
         NSLog("ESSAI prépare les couleurs"); defer { NSLog("ESSAI couleurs posées") }
         #endif
         guard let f = coin(palette, CGSize(width: 380, height: 640)) else { if essais > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reveillePalette(essais - 1) } }; return }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 3) { quitte(palette, f); chaud = true }
+        froid = f; DispatchQueue.main.asyncAfter(deadline: .now() + 3) { if froid === f { froid = nil; quitte(palette, f); chaud = true } }
     }
-    private static var chaud = false
-    private static let palette = UIColorPickerViewController() // celle des couleurs aussi
+    private static var chaud = false, perime = false, froid: UIWindow?
+    private static var palette = UIColorPickerViewController() // celle des couleurs aussi
     static func nouvelle(_ actuelle: String, _ f: @escaping (String) -> Void) -> CadrePolices {
         libere(); let v: ListePolices
         if let p = prete, p.presentingViewController == nil, p.parent == nil { v = p } else { v = fabrique(); prete = v }
