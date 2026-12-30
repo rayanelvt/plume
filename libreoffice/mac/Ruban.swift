@@ -139,7 +139,7 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
     /// Les fenêtres d'un autre âge, inutiles pour écrire sur un iPad ou remplacées par nos réglages.
     static let vieilles = Set("RedactDoc AutoRedactDoc AccessibilityCheck LoadStyles InsertSignatureLine InsertEnvelope RubyDialog InsertObject ProtectTraceChangeMode InsertAuthoritiesEntry InsertIndexesEntry FontworkGalleryFloater ThemeDialog TitlePageDialog InsertSection SplitTable InsertRowDialog InsertColumnDialog TableNumberFormatDialog ImageMapDialog ContourDialog ConnectorAttributes TextWrap TextAttributes CompressGraphic GraphicSizeCheck NameGroup GraphicFilterSmooth GraphicFilterSepia GraphicFilterPoster GraphicFilterMosaic GraphicFilterRelief GraphicFilterSolarize InsertFrameInteract Fieldnames EditStyle MergeDocuments CommentChangeTracking ChangeCaseToHalfWidth ChangeCaseToFullWidth ChangeCaseToHiragana ChangeCaseToKatakana".split(separator: " ").map(String.init))
     /// Ne servent qu'en touchant un commentaire, ou attendent une souris ou un module absent de l'iPad : dans la barre, elles ne feraient rien.
-    static let muets = Set("DeleteAuthor ExportToEPUB ChangePicture Crop DeleteComment DeleteCommentThread PromoteComment ReplyComment ResolveComment ResolveCommentThread".split(separator: " ").map(String.init))
+    static let muets = Set("DeleteAuthor ExportToEPUB DeleteComment DeleteCommentThread PromoteComment ReplyComment ResolveComment ResolveCommentThread".split(separator: " ").map(String.init))
     private static func trie(_ l: [[Outil]]) -> [[Outil]] {
         l.map { g in g.compactMap { o in
             if o.id == "SlideChangeWindow" { return Outil("@transition") }
@@ -244,7 +244,7 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
     var courant: String { let i = situation["ParaStyleName"] as? String ?? ""; return i }
 
     func coche(_ c: String) -> Bool { etats[c]?["coche"] as? Bool ?? false }
-    func dispo(_ c: String) -> Bool { tableur && ["FontDialog", "EditHeaderAndFooter"].contains(c) || etats[c]?["dispo"] as? Bool ?? true }
+    func dispo(_ c: String) -> Bool { tableur && ["FontDialog", "EditHeaderAndFooter"].contains(c) || ["Crop", "ChangePicture"].contains(c) && situation["genre"] as? String == "image" || etats[c]?["dispo"] as? Bool ?? true }
     func valeur<T>(_ c: String) -> T? { etats[c]?["valeur"] as? T }
     func nombre(_ k: String) -> Double? { (situation[k] as? NSNumber)?.doubleValue }
     func fais(_ c: String, _ a: [String: Any] = [:]) {

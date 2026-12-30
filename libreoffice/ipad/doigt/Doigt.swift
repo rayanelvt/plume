@@ -340,6 +340,22 @@ final class Doigt: XCTestCase {
         }
         juge(rates == 0, "le premier geste agit toujours (\(rates) ratés sur 8)")
     }
+    /// Une photo : ses couleurs en page noire, rogner, remplacer.
+    func testPhotos() {
+        guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
+        func t() -> [Double] { demande("teinte").components(separatedBy: "ESSAI teinte ").last?.split(whereSeparator: { " \n".contains($0) }).compactMap { Double($0) } ?? [] }
+        demande("photo!"); dors(2); let a = t(); photo("photo"); guard a.count == 5, a[3] > 100 else { juge(false, "la photo est posée et choisie (\(a))"); return }
+        juge(true, "la photo est posée et choisie (\(a))")
+        touche(bouton("Page noire")); dors(3); let b = t(); photo("photo page noire"); juge(b.count == 5 && (0..<3).allSatisfy { abs(a[$0] - b[$0]) < 14 }, "la photo garde ses couleurs en page noire (\(a.prefix(3)) → \(b.prefix(3)))")
+        touche(bouton("Page blanche")); dors(3)
+        touche(bouton("Rogner")); let z = app.otherElements["Partie à garder"].firstMatch; let vu = z.waitForExistence(timeout: 8) || app.images["Partie à garder"].exists; juge(vu, "Rogner s'ouvre"); photo("rogner"); guard vu else { return }
+        let c = z.exists ? z : app.images["Partie à garder"].firstMatch, f = c.frame; func ici(_ x: Double, _ y: Double) -> XCUICoordinate { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.minX + x * f.width, dy: f.minY + y * f.height)) }
+        ici(0.94, 0.5).press(forDuration: 0.1, thenDragTo: ici(0.55, 0.5)); dors(1); photo("rogner tire"); touche(app.buttons["OK"].firstMatch); dors(2.5); let d = t(); photo("rogne")
+        juge(d.count == 5 && d[3] < a[3] * 0.8 && abs(d[4] - a[4]) < a[4] * 0.05, "la photo est rognée à droite (\(a.suffix(2)) → \(d.suffix(2)))")
+        demande("remplace"); let e = t(); photo("remplacee"); juge(e.count == 5 && abs(e[3] - d[3]) < d[3] * 0.05 && abs(e[4] - e[3]) < e[3] * 0.05, "l'image est remplacée, à la même largeur (\(e.suffix(2)))")
+        touche(bouton("Remplacer")); juge(app.alerts.buttons["Photos"].waitForExistence(timeout: 5), "Remplacer propose Photos et Fichiers"); photo("remplacer"); touche(app.alerts.buttons["Annuler"]); dors(1)
+        touche(bouton("Annuler")); dors(1.5); touche(bouton("Annuler")); dors(2); let g = t(); juge(g.count == 5 && abs(g[3] - a[3]) < a[3] * 0.05, "annuler rend la photo entière (\(g.suffix(2)))"); photo("photo rendue")
+    }
     /// Écrire et choisir du texte dans un long document : la page reste où on la regarde.
     func testDefile() {
         let long = longDocument()

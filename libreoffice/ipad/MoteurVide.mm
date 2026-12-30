@@ -73,6 +73,9 @@ static __weak id<Hote> hote; static int feutre = 0xFDE661; static BOOL enMain;
 - (void)vaAuTitre:(NSInteger)i {}
 - (void)fermeBulle {}
 - (void)bordures:(NSDictionary *)b {}
+- (NSDictionary *)photo { return nil; }
+- (void)rogne:(NSDictionary *)a {}
+- (void)remplacePhoto:(NSURL *)u {}
 - (void)sommaire {}
 - (void)reglage:(NSString *)q avec:(NSDictionary *)a {}
 - (NSDictionary *)infos { return @{}; }

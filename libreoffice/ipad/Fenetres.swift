@@ -461,7 +461,86 @@ struct Defilable: ViewModifier { // toujours la même vue : changer de vue quand
     @State private var h: CGFloat = 600
     func body(content: Content) -> some View { ScrollView { content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h = $0 } }.scrollBounceBehavior(.basedOnSize).frame(idealHeight: h, maxHeight: h) }
 }
+/// Rogner : la photo entière, un cadre blanc à tirer par les coins, les côtés ou le milieu, comme dans Photos.
+private struct FicheRogner: View {
+    let image: UIImage, ferme: () -> Void, pose: ([String: NSNumber]) -> Void
+    @State var c: Cadre
+    @State private var prise: (Cadre, Int, Int)?
+    struct Cadre: Equatable { var g = 0.0, h = 0.0, d = 1.0, b = 1.0 }
+    private var taille: CGSize {
+        let s: CGSize = image.size, a: CGFloat = 460 / max(1, s.width), b: CGFloat = 400 / max(1, s.height), k: CGFloat = min(a, b)
+        return CGSize(width: max(60, s.width * k), height: max(60, s.height * k))
+    }
+    private func garde(_ t: CGSize) -> CGRect { let x: CGFloat = c.g * t.width, y: CGFloat = c.h * t.height, l: CGFloat = (c.d - c.g) * t.width, h: CGFloat = (c.b - c.h) * t.height; return CGRect(x: x, y: y, width: l, height: h) }
+    private func ombre(_ t: CGSize) -> Path { var p = Path(); p.addRect(CGRect(origin: .zero, size: t)); p.addRect(garde(t)); return p }
+    private func tiers(_ r: CGRect) -> Path {
+        var p = Path()
+        for i in 1...2 {
+            let q: CGFloat = CGFloat(i) / 3, x: CGFloat = r.minX + r.width * q, y: CGFloat = r.minY + r.height * q
+            p.move(to: CGPoint(x: x, y: r.minY)); p.addLine(to: CGPoint(x: x, y: r.maxY)); p.move(to: CGPoint(x: r.minX, y: y)); p.addLine(to: CGPoint(x: r.maxX, y: y))
+        }
+        return p
+    }
+    private func coins(_ r: CGRect) -> Path {
+        var p = Path(); let m: CGFloat = min(20, r.width / 3), n: CGFloat = min(20, r.height / 3)
+        func coin(_ x: CGFloat, _ y: CGFloat, _ a: CGFloat, _ b: CGFloat) { p.move(to: CGPoint(x: x + a, y: y)); p.addLine(to: CGPoint(x: x, y: y)); p.addLine(to: CGPoint(x: x, y: y + b)) }
+        coin(r.minX, r.minY, m, n); coin(r.maxX, r.minY, -m, n); coin(r.minX, r.maxY, m, -n); coin(r.maxX, r.maxY, -m, -n); return p
+    }
+    private var tete: some View {
+        HStack {
+            Button("Annuler") { ferme() }.contentShape(.rect); Spacer(); Text("Rogner").font(.headline); Spacer()
+            Button("OK") { rends(); ferme() }.fontWeight(.semibold).contentShape(.rect)
+        }
+    }
+    private func rends() { pose(["gauche": NSNumber(value: c.g), "haut": NSNumber(value: c.h), "droite": NSNumber(value: 1 - c.d), "bas": NSNumber(value: 1 - c.b)]) }
+    private func cadre(_ t: CGSize) -> some View {
+        let r = garde(t)
+        return ZStack {
+            ombre(t).fill(Color.black.opacity(0.55), style: FillStyle(eoFill: true))
+            tiers(r).stroke(Color.white.opacity(prise == nil ? 0 : 0.6), lineWidth: 0.5)
+            Path(r).stroke(Color.white, lineWidth: 1)
+            coins(r).stroke(Color.white, style: StrokeStyle(lineWidth: 4, lineCap: .round, lineJoin: .round)).shadow(color: Color.black.opacity(0.4), radius: 2)
+        }
+    }
+    var body: some View {
+        let t = taille
+        VStack(spacing: 16) {
+            tete
+            Image(uiImage: image).resizable().frame(width: t.width, height: t.height).overlay { cadre(t) }
+                .padding(24).contentShape(.rect)
+                .gesture(DragGesture(minimumDistance: 0).onChanged { tire($0, t) }.onEnded { _ in prise = nil })
+                .padding(-20).accessibilityElement().accessibilityLabel("Partie à garder")
+            Button("Photo entière") { withAnimation(.smooth(duration: 0.2)) { c = Cadre() } }.disabled(c == Cadre()).contentShape(.rect)
+        }
+        .padding(20).frame(width: max(340, t.width + 40)).interactiveDismissDisabled()
+    }
+    /// Le côté ou le coin le plus proche du doigt suit ; au milieu, tout le cadre glisse.
+    private func tire(_ e: DragGesture.Value, _ t: CGSize) {
+        if prise == nil {
+            let x: Double = (e.startLocation.x - 24) / t.width, y: Double = (e.startLocation.y - 24) / t.height
+            let m: Double = min(34 / t.width, (c.d - c.g) / 3), n: Double = min(34 / t.height, (c.b - c.h) / 3)
+            let i: Int = x < c.g + m ? -1 : (x > c.d - m ? 1 : 0), j: Int = y < c.h + n ? -1 : (y > c.b - n ? 1 : 0)
+            prise = (c, i, j)
+        }
+        guard let (a, i, j) = prise else { return }
+        let x: Double = e.translation.width / t.width, y: Double = e.translation.height / t.height, l: Double = 0.08; var k = a
+        if i == 0 && j == 0 {
+            let u: Double = min(max(x, -a.g), 1 - a.d), v: Double = min(max(y, -a.h), 1 - a.b)
+            k.g += u; k.d += u; k.h += v; k.b += v
+        }
+        if i < 0 { k.g = min(max(0, a.g + x), a.d - l) }
+        if i > 0 { k.d = max(min(1, a.d + x), a.g + l) }
+        if j < 0 { k.h = min(max(0, a.h + y), a.b - l) }
+        if j > 0 { k.b = max(min(1, a.b + y), a.h + l) }
+        c = k
+    }
+}
 @MainActor enum Fiches {
+    static func rogner(_ f: Feuille) {
+        guard let p = f.photo(), let u = p["chemin"] as? String, let i = UIImage(contentsOfFile: u) else { return Seance.dis("Rogner", "Touchez d'abord une image.") }
+        try? FileManager.default.removeItem(atPath: u); let n = { (k: String) in min(0.9, max(0, p[k] as? Double ?? 0)) }
+        montre { FicheRogner(image: i, ferme: $0, pose: { f.rogne($0) }, c: .init(g: n("gauche"), h: n("haut"), d: 1 - n("droite"), b: 1 - n("bas"))) }
+    }
     private static let garde = Garde()
     static func entete(_ f: Feuille, haut: Bool, _ ou: (UIView, CGRect)?, essais: Int = 12) {
         // Le clavier part d'abord : la fenêtre se mesurait dans la place qu'il laissait.

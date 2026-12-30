@@ -81,6 +81,11 @@ NS_SWIFT_NAME(Feuille) @interface Fenetre : NSObject <Doc>
 /// Accepte ce mot : partout et pour toujours, ou seulement jusqu'à la fermeture.
 - (void)apprends:(NSString *)mot toujours:(BOOL)oui NS_SWIFT_NAME(apprends(_:toujours:));
 - (NSArray<NSString *> *)synonymes:(NSString *)mot NS_SWIFT_NAME(synonymes(_:));
+/// La photo choisie, en entier : chemin d'une copie à montrer, et ce qui en est déjà rogné (haut, bas, gauche, droite, de 0 à 1).
+- (nullable NSDictionary<NSString *, id> *)photo;
+- (void)rogne:(NSDictionary<NSString *, NSNumber *> *)a NS_SWIFT_NAME(rogne(_:));
+/// Une autre photo à la même place, à la même largeur.
+- (void)remplacePhoto:(NSURL *)u NS_SWIFT_NAME(remplacePhoto(_:));
 - (NSString *)aAnnuler;
 - (NSArray<NSString *> *)commentaires;
 - (NSString *)lesTableaux;

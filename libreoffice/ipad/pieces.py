@@ -1,7 +1,8 @@
-"""Sort deux pièces des bibliothèques du moteur et y renomme une fonction, pour que Surligneur.cxx prenne sa place. usage : pieces.py bibliothèques sortie"""
+"""Sort trois pièces des bibliothèques du moteur et y renomme une fonction, pour que Surligneur.cxx et Photos.cxx prennent sa place. usage : pieces.py bibliothèques sortie"""
 import glob, sys
 A = [("inftxt.o", "libswlo.a", b"__ZNK15SwTextPaintInfo13DrawBackBrushERK13SwLinePortion", b"__ZNK15SwTextPaintInfo13DrawBackBrusHERK13SwLinePortion"),
-     ("rect.o", "libvcllo.a", b"__ZN12OutputDevice8DrawRectERKN5tools9RectangleE", b"__ZN12OutputDevice8DrawRecTERKN5tools9RectangleE")]
+     ("rect.o", "libvcllo.a", b"__ZN12OutputDevice8DrawRectERKN5tools9RectangleE", b"__ZN12OutputDevice8DrawRecTERKN5tools9RectangleE"),
+     ("vclprocessor2d.o", "libdrawinglayerlo.a", b"__ZN12drawinglayer11processor2d14VclProcessor2D23RenderBitmapPrimitive2DERKNS_11primitive2d17BitmapPrimitive2DE", b"__ZN12drawinglayer11processor2d14VclProcessor2D23RenderBitmapPrimitiVe2DERKNS_11primitive2d17BitmapPrimitive2DE")]
 def membres(d):
     p = 8
     while p < len(d):

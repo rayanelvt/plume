@@ -69,6 +69,7 @@ P
   # Les formes du surligneur : deux pièces du moteur, dont une fonction change de nom.
   python3 ipad/pieces.py "$L" "$W/o" || rate=1
   xcrun --sdk $sdk clang++ -c -std=c++20 -target $triple -isysroot "$S" -O2 -DNDEBUG -DLIBO_INTERNAL_ONLY "${c[@]}" -I"$B/include" -o "$W/o/Surligneur.o" ipad/Surligneur.cxx || rate=1
+  xcrun --sdk $sdk clang++ -c -std=c++20 -target $triple -isysroot "$S" -O2 -DNDEBUG -DLIBO_INTERNAL_ONLY "${c[@]}" -I"$B/include" -o "$W/o/Photos.o" ipad/Photos.cxx || rate=1
   python3 - "$W/vcl/vcl" <<'P'
 import sys
 def change(f,a,b):

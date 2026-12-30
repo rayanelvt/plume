@@ -11,7 +11,7 @@ static void NSBeep(void) { dispatch_async(dispatch_get_main_queue(), ^{ [[UINoti
 #include <LibreOfficeKit/LibreOfficeKitEnums.h>
 
 extern "C" LibreOfficeKit *libreofficekit_hook_2(const char *, const char *);
-extern "C" void plumeAllure(); extern "C" int plumeCadre(); extern "C" int plumeFormesVues();
+extern "C" void plumeAllure(); extern "C" int plumeCadre(); extern "C" int plumeFormesVues(); extern "C" void plumeNuit(bool);
 struct ImplSVEvent;
 class Application { public: static ImplSVEvent *PostUserEvent(const Link<void *, void> &, void * = nullptr, bool = false); };
 
@@ -145,7 +145,9 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
     int l = p.width, h = p.height; auto *o = (unsigned char *)calloc(size_t(l) * h, 4);
     if (!o || !doc) { free(o); return nil; }
     // Par « partie » : le moteur ne signale ensuite les changements que dans ce qu'il a dessiné ainsi.
+    plumeNuit(self.nuit); // les photos gardent leurs couleurs (Photos.cxx)
     doc->pClass->paintPartTile(doc, o, self.partie, doc->pClass->getEditMode(doc), l, h, r.origin.x, r.origin.y, r.size.width, r.size.height);
+    plumeNuit(false);
     if (self.nuit) for (unsigned char *q = o, *fin = o + size_t(l) * h * 4; q < fin; q += 4) { // la clarté se retourne, la teinte reste
         int a = q[3], d = a - std::max(q[0], std::max(q[1], q[2])) - std::min(q[0], std::min(q[1], q[2]));
         for (int i = 0; i < 3; i++) q[i] = (unsigned char)std::clamp(q[i] + d, 0, a);

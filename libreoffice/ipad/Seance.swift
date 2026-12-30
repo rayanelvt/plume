@@ -179,6 +179,8 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         case "Copy", "Cut": copier(c)
         case "Paste": coller()
         case "InsertGraphic", "InsertObjectImage": Partage.image { [self] u in feuille?.lance("InsertGraphic", avec: ["FileName": u.absoluteString]) }
+        case "ChangePicture": Partage.image("Remplacer l'image") { [self] u in feuille?.remplacePhoto(u) }
+        case "Crop": if let f = feuille { Fiches.rogner(f) }
         case "Presentation", "PresentationCurrentSlide": page.resignFirstResponder(); if c == "Presentation" { partie = 0; feuille?.partie = 0 }; diaporama = true
         case "AddDirect": ouvre("private:factory/swriter", modele: false)
         case "NewDoc": ferme()
@@ -453,8 +455,8 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
     /// Un document à glisser dans celui-ci : on en prend une copie, l'original ne bouge pas.
     static func copie(_ f: @escaping (URL) -> Void) { fichiers(["odt", "docx", "doc", "rtf", "txt"].compactMap { UTType(filenameExtension: $0) }, true, f) }
     private static func fichiers(_ t: [UTType], _ copie: Bool, _ f: @escaping (URL) -> Void) { let p = Partage(f), v = UIDocumentPickerViewController(forOpeningContentTypes: t, asCopy: copie); actif = p; v.delegate = p; presente(v) }
-    static func image(_ f: @escaping (URL) -> Void) {
-        let a = UIAlertController(title: "Insérer une image", message: nil, preferredStyle: .alert)
+    static func image(_ titre: String = "Insérer une image", _ f: @escaping (URL) -> Void) {
+        let a = UIAlertController(title: titre, message: nil, preferredStyle: .alert)
         a.addAction(UIAlertAction(title: "Photos", style: .default) { _ in let p = Partage(f), v = UIImagePickerController(); actif = p; v.delegate = p; presente(v) })
         a.addAction(UIAlertAction(title: "Fichiers", style: .default) { _ in fichiers([.image], true, f) }); a.addAction(UIAlertAction(title: "Annuler", style: .cancel))
         presente(a)

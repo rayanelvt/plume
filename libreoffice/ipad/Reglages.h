@@ -1,5 +1,9 @@
 // Les réglages que l'iPad montre avec ses propres écrans, à la place des grandes boîtes du moteur.
 #include <climits>
+#include <com/sun/star/graphic/GraphicProvider.hpp>
+#include <com/sun/star/graphic/XGraphicProvider.hpp>
+#include <com/sun/star/graphic/XGraphic.hpp>
+#include <com/sun/star/text/GraphicCrop.hpp>
 #include <com/sun/star/drawing/LineCap.hpp>
 #include <com/sun/star/drawing/LineJoint.hpp>
 #include <com/sun/star/drawing/LineStyle.hpp>
@@ -400,6 +404,51 @@ static void morceaux(const uno::Reference<text::XText> &t, std::vector<uno::Refe
         }
     } catch (const uno::Exception &e) { NSLog(@"Plume, orthographe : %@", versNS(e.Message)); }
     return nil;
+}
+// Les photos : rogner et remplacer, sans les fenêtres du moteur.
+static uno::Reference<graphic::XGraphicProvider> photographe() { return graphic::GraphicProvider::create(contexte()); }
+/// La taille naturelle de la photo, en centièmes de millimètre : c'est dans cette mesure que le moteur compte ce qui est rogné.
+static awt::Size entiere(const uno::Reference<graphic::XGraphic> &g) {
+    uno::Reference<beans::XPropertySet> q(g, uno::UNO_QUERY); awt::Size t, x; if (!q.is()) return t;
+    try { q->getPropertyValue(OUString("Size100thMM")) >>= t; } catch (const uno::Exception &) {}
+    if (t.Width < 1 || t.Height < 1) { try { q->getPropertyValue(OUString("SizePixel")) >>= x; } catch (const uno::Exception &) {} t = awt::Size(x.Width * 2540 / 96, x.Height * 2540 / 96); }
+    return t;
+}
+static awt::Size etendue(const Prop &p) { uno::Reference<drawing::XShape> f(p, uno::UNO_QUERY); return f.is() ? f->getSize() : awt::Size(prends(p, "Width", sal_Int32(0)), prends(p, "Height", sal_Int32(0))); }
+static void etends(const Prop &p, awt::Size t) { uno::Reference<drawing::XShape> f(p, uno::UNO_QUERY); if (f.is()) f->setSize(t); else { met(p, "Width", uno::Any(t.Width)); met(p, "Height", uno::Any(t.Height)); } }
+- (NSDictionary *)photo {
+    try {
+        auto l = self.objets; if (l.size() != 1) return nil;
+        uno::Reference<graphic::XGraphic> g; l[0]->getPropertyValue(OUString("Graphic")) >>= g; auto t = entiere(g); if (t.Width < 1 || t.Height < 1) return nil;
+        text::GraphicCrop r; prends(l[0], "GraphicCrop") >>= r;
+        NSString *c = [NSTemporaryDirectory() stringByAppendingPathComponent:[NSUUID.UUID.UUIDString stringByAppendingString:@".png"]];
+        uno::Sequence<beans::PropertyValue> a(2); a.getArray()[0].Name = "URL"; a.getArray()[0].Value <<= versUno([NSURL fileURLWithPath:c].absoluteString); a.getArray()[1].Name = "MimeType"; a.getArray()[1].Value <<= OUString("image/png");
+        photographe()->storeGraphic(g, a); double L = t.Width, H = t.Height;
+        return @{@"chemin": c, @"haut": @(r.Top / H), @"bas": @(r.Bottom / H), @"gauche": @(r.Left / L), @"droite": @(r.Right / L)};
+    } catch (const uno::Exception &e) { NSLog(@"Plume, photo : %@", versNS(e.Message)); return nil; }
+}
+- (void)rogne:(NSDictionary<NSString *, NSNumber *> *)a {
+    [self ensuite:^{
+        ensemble(self.modele, @"Rogner", ^{
+            auto l = self.objets; if (l.size() != 1) return;
+            uno::Reference<graphic::XGraphic> g; l[0]->getPropertyValue(OUString("Graphic")) >>= g; auto t = entiere(g), v = etendue(l[0]); if (t.Width < 1 || t.Height < 1) return;
+            text::GraphicCrop r, n; prends(l[0], "GraphicCrop") >>= r; double L = t.Width, H = t.Height;
+            double el = v.Width / std::max(0.01, 1 - (r.Left + r.Right) / L), eh = v.Height / std::max(0.01, 1 - (r.Top + r.Bottom) / H); // la photo entière, à l'échelle de la page
+            double G = a[@"gauche"].doubleValue, D = a[@"droite"].doubleValue, T = a[@"haut"].doubleValue, B = a[@"bas"].doubleValue;
+            n.Left = G * L; n.Right = D * L; n.Top = T * H; n.Bottom = B * H;
+            met(l[0], "GraphicCrop", uno::Any(n)); etends(l[0], awt::Size(std::max(100.0, el * (1 - G - D)), std::max(100.0, eh * (1 - T - B))));
+        });
+        [self bientot]; }];
+}
+- (void)remplacePhoto:(NSURL *)u {
+    [self ensuite:^{
+        ensemble(self.modele, @"Remplacer l'image", ^{
+            auto l = self.objets; if (l.size() != 1) return;
+            uno::Sequence<beans::PropertyValue> a(1); a.getArray()[0].Name = "URL"; a.getArray()[0].Value <<= versUno(u.absoluteString);
+            auto g = photographe()->queryGraphic(a); auto t = entiere(g), v = etendue(l[0]); if (!g.is() || t.Width < 1 || t.Height < 1) return NSLog(@"Plume, image illisible");
+            met(l[0], "Graphic", uno::Any(g)); met(l[0], "GraphicCrop", uno::Any(text::GraphicCrop())); etends(l[0], awt::Size(v.Width, std::max(100.0, double(v.Width) * t.Height / t.Width)));
+        });
+        [self bientot]; }];
 }
 - (void)remplaceChoix:(NSString *)t { [self ensuite:^{ ensemble(self.modele, @"Remplacer", ^{ auto l = [self choix]; if (l.size()) l[0]->setString(versUno(t)); }); [self bientot]; }]; }
 - (void)apprends:(NSString *)mot toujours:(BOOL)oui {
