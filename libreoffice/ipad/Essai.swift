@@ -43,6 +43,12 @@ import UIKit.UIGestureRecognizerSubclass
             case "theme": if let t = Ambiance.seule.tous.first(where: { $0.id == a }) { Ambiance.seule.choisis(t) }; await dors(0.6)
             case "palette": s.palette.toggle(); await dors(1)
             case "zoom": s.zoome(n[0]); await dors(1)
+            case "photo!": s.feuille?.lance("InsertGraphic", avec: ["FileName": URL(fileURLWithPath: NSHomeDirectory() + "/Documents/photo.jpg").absoluteString]); await dors(2)
+            case "remplace": s.feuille?.remplacePhoto(URL(fileURLWithPath: NSHomeDirectory() + "/Documents/image.png")); await dors(2)
+            case "teinte": // la couleur moyenne au milieu de l'objet choisi, telle que la page la dessine
+                let o = s.page.objet.insetBy(dx: s.page.objet.width * 0.3, dy: s.page.objet.height * 0.3); var k = [UInt8](repeating: 0, count: 4)
+                if let i = s.feuille?.image(o, pixels: CGSize(width: 64, height: 64))?.cgImage, let x = CGContext(data: &k, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) { x.interpolationQuality = .high; x.draw(i, in: CGRect(x: 0, y: 0, width: 1, height: 1)) }
+                NSLog("ESSAI teinte %d %d %d largeur %.0f hauteur %.0f", Int(k[0]), Int(k[1]), Int(k[2]), s.page.objet.width, s.page.objet.height)
             case "lis": NSLog("ESSAI lis %@", "\(s.feuille?.lis(a.split(separator: " ").map(String.init)) ?? [:])".replacingOccurrences(of: "\n", with: " "))
             case "situation": NSLog("ESSAI situation %@", "\((s.feuille?.situation ?? [:]) as NSDictionary)".replacingOccurrences(of: "\n", with: " "))
             case "textes": NSLog("ESSAI textes %@", (s.feuille?.textes ?? []).joined(separator: " | "))
@@ -98,12 +104,6 @@ import UIKit.UIGestureRecognizerSubclass
             switch contexte {
             case "tableau": s.feuille?.lance("InsertTable", avec: ["Columns:long": 3, "Rows:long": 3]); await dors(0.9)
             case "forme": s.feuille?.lance("BasicShapes.rectangle", avec: [:]); await dors(0.9)
-            case "photo!": s.feuille?.lance("InsertGraphic", avec: ["FileName": URL(fileURLWithPath: NSHomeDirectory() + "/Documents/photo.jpg").absoluteString]); await dors(2)
-            case "remplace": s.feuille?.remplacePhoto(URL(fileURLWithPath: NSHomeDirectory() + "/Documents/image.png")); await dors(2)
-            case "teinte": // la couleur moyenne au milieu de l'objet choisi, telle que la page la dessine
-                let o = s.page.objet.insetBy(dx: s.page.objet.width * 0.3, dy: s.page.objet.height * 0.3); var k = [UInt8](repeating: 0, count: 4)
-                if let i = s.feuille?.image(o, pixels: CGSize(width: 64, height: 64))?.cgImage, let x = CGContext(data: &k, width: 1, height: 1, bitsPerComponent: 8, bytesPerRow: 4, space: CGColorSpaceCreateDeviceRGB(), bitmapInfo: CGImageAlphaInfo.premultipliedLast.rawValue) { x.interpolationQuality = .high; x.draw(i, in: CGRect(x: 0, y: 0, width: 1, height: 1)) }
-                NSLog("ESSAI teinte %d %d %d largeur %.0f hauteur %.0f", Int(k[0]), Int(k[1]), Int(k[2]), s.page.objet.width, s.page.objet.height)
             case "image": s.feuille?.lance("InsertGraphic", avec: ["FileName": URL(fileURLWithPath: NSHomeDirectory() + "/Documents/image.png").absoluteString]); await dors(1.1)
             default: break
             }

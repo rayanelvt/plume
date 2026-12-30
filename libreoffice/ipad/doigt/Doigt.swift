@@ -344,7 +344,7 @@ final class Doigt: XCTestCase {
     func testPhotos() {
         guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
         func t() -> [Double] { demande("teinte").components(separatedBy: "ESSAI teinte ").last?.split(whereSeparator: { " \n".contains($0) }).compactMap { Double($0) } ?? [] }
-        demande("photo!"); dors(2); let a = t(); photo("photo"); guard a.count == 5, a[3] > 100 else { juge(false, "la photo est posée et choisie (\(a))"); return }
+        demande("photo!"); dors(2); let a = t(); photo("photo"); guard a.count == 5, a[3] > 100 else { juge(false, "la photo est posée et choisie (\(a))"); for l in journal().components(separatedBy: "\n").suffix(12) { dit("   " + l.suffix(260)) }; return }
         juge(true, "la photo est posée et choisie (\(a))")
         touche(bouton("Page noire")); dors(3); let b = t(); photo("photo page noire"); juge(b.count == 5 && (0..<3).allSatisfy { abs(a[$0] - b[$0]) < 14 }, "la photo garde ses couleurs en page noire (\(a.prefix(3)) → \(b.prefix(3)))")
         touche(bouton("Page blanche")); dors(3)
