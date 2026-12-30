@@ -255,7 +255,11 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         // L'endroit qu'on vient de toucher, pas celui où était le curseur avant.
         UIView.animate(withDuration: n.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25) { [self] in
             if b == 0 { let o = borne(defile.contentOffset); if o != defile.contentOffset { defile.contentOffset = o } }
-            else if isFirstResponder { amene(auDoigt || attend ? CGRect(x: vise.x, y: vise.y - 10 / e, width: 1, height: 20 / e) : place) }
+            else if isFirstResponder {
+                if auDoigt || attend { amene(CGRect(x: vise.x, y: vise.y - 10 / e, width: 1, height: 20 / e)) }
+                // Le clavier revient après un menu : si on lisait ailleurs, on y reste ; écrire ramènera au curseur.
+                else if CGRect(origin: defile.contentOffset, size: defile.bounds.size).intersects(fond.convert(ecran(place), to: defile).insetBy(dx: -1, dy: 0)) { amene(place) }
+            }
         }
     }
     /// Une poignée ou le Pencil au bord de l'écran : la page avance doucement.
