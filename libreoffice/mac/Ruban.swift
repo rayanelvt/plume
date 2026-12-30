@@ -985,27 +985,86 @@ private struct RangeeStyles: View {
 }
 #endif
 /// Des titres tout prêts. Chacun devient un vrai style : il compte dans le sommaire et reste dans la barre.
+/// Leurs couleurs sont des rôles : elles viennent du thème du document, et changent avec lui.
 private struct ModeleTitre: Identifiable {
-    let id, police: String; let taille: Double; var gras = false, italique = false, centre = false, capitales = false
-    let encre: Int; var fond = -1, trait = -1, feutre = -1, espace = 0, traits = [0, 0, 0, 0], marges = [0, 0, 0, 0]
-    static let tous: [ModeleTitre] = [
-        .init(id: "Bandeau", police: "Avenir Next", taille: 22, gras: true, encre: 0xFFFFFF, fond: 0x3478C6, marges: [200, 200, 350, 350]),
-        .init(id: "Pastel", police: "Avenir Next", taille: 22, gras: true, encre: 0x1F4E8C, fond: 0xE8F1FB, trait: 0x3478C6, traits: [0, 0, 140, 0], marges: [180, 180, 350, 300]),
-        .init(id: "Corail", police: "Helvetica Neue", taille: 24, gras: true, encre: 0x1D1D1F, trait: 0xF0705A, traits: [0, 0, 140, 0], marges: [60, 60, 350, 0]),
-        .init(id: "Filet", police: "Avenir Next", taille: 24, gras: true, encre: 0x1D1D1F, trait: 0x3478C6, traits: [0, 53, 0, 0], marges: [0, 140, 0, 0]),
-        .init(id: "Fluo", police: "Avenir Next", taille: 24, gras: true, encre: 0x1D1D1F, feutre: 0xFDE668),
-        .init(id: "Vague rose", police: "Avenir Next", taille: 24, gras: true, encre: 0x1D1D1F, feutre: 0xFD9ECD),
-        .init(id: "Magazine", police: "Didot", taille: 32, centre: true, encre: 0x1D1D1F, trait: 0x1D1D1F, traits: [18, 18, 0, 0], marges: [200, 200, 0, 0]),
-        .init(id: "Chapitre", police: "Avenir Next", taille: 17, centre: true, capitales: true, encre: 0x6E6E73, espace: 140),
-        .init(id: "Élégant", police: "Baskerville", taille: 28, italique: true, encre: 0x7A4B2A, trait: 0xD8BFA5, traits: [0, 18, 0, 0], marges: [0, 160, 0, 0]),
-        .init(id: "Manuscrit", police: "Snell Roundhand", taille: 34, gras: true, encre: 0x6B4FA0),
-        .init(id: "Sauge", police: "Georgia", taille: 24, gras: true, centre: true, encre: 0x2F5D43, fond: 0xE6F1E8, marges: [220, 220, 300, 300]),
-        .init(id: "Poudré", police: "Georgia", taille: 24, italique: true, encre: 0xB23A6B, fond: 0xFCEBF1, marges: [200, 200, 350, 300]),
-        .init(id: "Ardoise", police: "Helvetica Neue", taille: 22, gras: true, encre: 0xFFFFFF, fond: 0x2C2C2E, marges: [200, 200, 350, 350]),
-        .init(id: "Cadre", police: "Avenir Next", taille: 22, gras: true, centre: true, encre: 0x3478C6, trait: 0x3478C6, traits: [35, 35, 35, 35], marges: [180, 180, 300, 300])]
-    func regle(_ petit: Bool) -> [String: Any] {
-        ["nom": (petit ? "Sous-titre " : "Titre ") + id.lowercased(), "petit": petit, "police": police, "taille": (taille * (petit ? 0.7 : 1)).rounded(), "gras": gras, "italique": italique, "centre": centre, "capitales": capitales, "encre": encre, "fond": fond, "trait": max(0, trait), "feutre": feutre,
-         "espace": espace, "traits": traits.map { petit ? $0 * 7 / 10 : $0 }, "marges": marges.map { petit ? $0 * 7 / 10 : $0 }]
+    enum R: Int { case encre, titre, accent, clair, doux, second, blanc, vif, rien = -1 }
+    var id: String; let genre, police: String; let taille: Double; var gras = false, italique = false, centre = false, capitales = false
+    let encre: R; var fond = R.rien, trait = R.rien, feutre = R.rien, stylo = 7, espace = 0, traits = [0, 0, 0, 0], marges = [0, 0, 0, 0], ligne = 0
+    static let genres = ["Tous", "Simples", "Bandeaux", "Lignes", "Cadres", "Surlignés", "Élégants", "Manuscrits"]
+    static let tous: [ModeleTitre] = premiers + series
+    private static let premiers: [ModeleTitre] = [
+        .init(id: "Bandeau", genre: "Bandeaux", police: "Avenir Next", taille: 22, gras: true, encre: .blanc, fond: .accent, marges: [200, 200, 350, 350]),
+        .init(id: "Pastel", genre: "Bandeaux", police: "Avenir Next", taille: 22, gras: true, encre: .titre, fond: .clair, trait: .accent, traits: [0, 0, 140, 0], marges: [180, 180, 350, 300]),
+        .init(id: "Corail", genre: "Lignes", police: "Helvetica Neue", taille: 24, gras: true, encre: .encre, trait: .accent, traits: [0, 0, 140, 0], marges: [60, 60, 350, 0]),
+        .init(id: "Filet", genre: "Lignes", police: "Avenir Next", taille: 24, gras: true, encre: .titre, trait: .accent, traits: [0, 53, 0, 0], marges: [0, 140, 0, 0]),
+        .init(id: "Fluo", genre: "Surlignés", police: "Avenir Next", taille: 24, gras: true, encre: .encre, feutre: .vif, stylo: 8),
+        .init(id: "Vague rose", genre: "Surlignés", police: "Avenir Next", taille: 24, gras: true, encre: .encre, feutre: .vif, stylo: 13),
+        .init(id: "Magazine", genre: "Élégants", police: "Didot", taille: 32, centre: true, encre: .titre, trait: .titre, traits: [18, 18, 0, 0], marges: [200, 200, 0, 0]),
+        .init(id: "Chapitre", genre: "Simples", police: "Avenir Next", taille: 17, centre: true, capitales: true, encre: .second, espace: 140),
+        .init(id: "Élégant", genre: "Élégants", police: "Baskerville", taille: 28, italique: true, encre: .accent, trait: .doux, traits: [0, 18, 0, 0], marges: [0, 160, 0, 0]),
+        .init(id: "Manuscrit", genre: "Manuscrits", police: "Snell Roundhand", taille: 34, gras: true, encre: .accent),
+        .init(id: "Sauge", genre: "Bandeaux", police: "Georgia", taille: 24, gras: true, centre: true, encre: .titre, fond: .clair, marges: [220, 220, 300, 300]),
+        .init(id: "Poudré", genre: "Bandeaux", police: "Georgia", taille: 24, italique: true, encre: .accent, fond: .clair, marges: [200, 200, 350, 300]),
+        .init(id: "Ardoise", genre: "Bandeaux", police: "Helvetica Neue", taille: 22, gras: true, encre: .blanc, fond: .titre, marges: [200, 200, 350, 350]),
+        .init(id: "Cadre", genre: "Cadres", police: "Avenir Next", taille: 22, gras: true, centre: true, encre: .accent, trait: .accent, traits: [35, 35, 35, 35], marges: [180, 180, 300, 300])]
+    /// Une forme, plusieurs écritures.
+    private static func serie(_ m: ModeleTitre, _ polices: [(String, String)]) -> [ModeleTitre] {
+        polices.map { n, p in ModeleTitre(id: m.id + " " + n, genre: m.genre, police: p, taille: m.taille, gras: m.gras, italique: m.italique, centre: m.centre, capitales: m.capitales, encre: m.encre, fond: m.fond, trait: m.trait, feutre: m.feutre, stylo: m.stylo, espace: m.espace, traits: m.traits, marges: m.marges, ligne: m.ligne) }
+    }
+    private static let nets = [("Avenir", "Avenir Next"), ("Futura", "Futura"), ("Gill", "Gill Sans"), ("Optima", "Optima"), ("Condensé", "Avenir Next Condensed"), ("Machine", "American Typewriter")]
+    private static let chics = [("Didot", "Didot"), ("Bodoni", "Bodoni 72"), ("Baskerville", "Baskerville"), ("Cochin", "Cochin"), ("Palatino", "Palatino"), ("Hoefler", "Hoefler Text")]
+    private static let mains = [("Plume", "Snell Roundhand"), ("Cahier", "Noteworthy"), ("Feutre", "Marker Felt"), ("Lettre", "Bradley Hand"), ("Craie", "Chalkduster"), ("Ardoise", "Chalkboard SE")]
+    private static let series: [ModeleTitre] = {
+        var l: [ModeleTitre] = []; let b = [180, 180, 320, 320]
+        func a(_ m: ModeleTitre, _ p: [(String, String)]) { l += serie(m, p) }
+        a(.init(id: "Net", genre: "Simples", police: "", taille: 26, gras: true, encre: .titre), nets)
+        a(.init(id: "Couleur", genre: "Simples", police: "", taille: 26, gras: true, encre: .accent), nets)
+        a(.init(id: "Grand", genre: "Simples", police: "", taille: 38, gras: true, encre: .titre), nets)
+        a(.init(id: "Affiche", genre: "Simples", police: "", taille: 24, gras: true, capitales: true, encre: .accent, espace: 90), nets)
+        a(.init(id: "Discret", genre: "Simples", police: "", taille: 15, capitales: true, encre: .second, espace: 160), nets)
+        a(.init(id: "Plein", genre: "Bandeaux", police: "", taille: 22, gras: true, centre: true, encre: .blanc, fond: .accent, marges: b), nets)
+        a(.init(id: "Nuit", genre: "Bandeaux", police: "", taille: 20, gras: true, capitales: true, encre: .blanc, fond: .titre, espace: 80, marges: b), nets)
+        a(.init(id: "Voile", genre: "Bandeaux", police: "", taille: 23, gras: true, encre: .accent, fond: .clair, marges: b), nets + chics)
+        a(.init(id: "Socle", genre: "Bandeaux", police: "", taille: 23, gras: true, encre: .titre, fond: .clair, trait: .accent, traits: [0, 70, 0, 0], marges: b), nets)
+        a(.init(id: "Marque", genre: "Lignes", police: "", taille: 24, gras: true, encre: .titre, trait: .accent, traits: [0, 0, 210, 0], marges: [40, 40, 320, 0]), nets + chics)
+        a(.init(id: "Souligné", genre: "Lignes", police: "", taille: 24, gras: true, encre: .accent, trait: .doux, traits: [0, 88, 0, 0], marges: [0, 120, 0, 0]), nets)
+        a(.init(id: "Pointillé", genre: "Lignes", police: "", taille: 24, gras: true, encre: .titre, trait: .accent, traits: [0, 53, 0, 0], marges: [0, 140, 0, 0], ligne: 1), nets)
+        a(.init(id: "Tirets", genre: "Lignes", police: "", taille: 24, gras: true, encre: .titre, trait: .accent, traits: [0, 35, 0, 0], marges: [0, 140, 0, 0], ligne: 2), nets)
+        a(.init(id: "Entre deux", genre: "Lignes", police: "", taille: 22, gras: true, centre: true, encre: .accent, trait: .accent, traits: [35, 35, 0, 0], marges: [160, 160, 0, 0]), nets + chics)
+        a(.init(id: "Boîte", genre: "Cadres", police: "", taille: 22, gras: true, encre: .titre, trait: .accent, traits: [35, 35, 35, 35], marges: b), nets)
+        a(.init(id: "Étiquette", genre: "Cadres", police: "", taille: 20, gras: true, centre: true, encre: .accent, fond: .clair, trait: .doux, traits: [35, 35, 35, 35], marges: b), nets)
+        a(.init(id: "Ticket", genre: "Cadres", police: "", taille: 21, gras: true, centre: true, encre: .titre, trait: .accent, traits: [53, 53, 53, 53], marges: b, ligne: 2), nets)
+        a(.init(id: "Invitation", genre: "Cadres", police: "", taille: 25, centre: true, encre: .titre, trait: .accent, traits: [90, 90, 90, 90], marges: [240, 240, 320, 320], ligne: 3), chics)
+        a(.init(id: "Marqueur", genre: "Surlignés", police: "", taille: 24, gras: true, encre: .encre, feutre: .vif, stylo: 1), nets)
+        a(.init(id: "Bas fluo", genre: "Surlignés", police: "", taille: 25, gras: true, encre: .titre, feutre: .vif, stylo: 7), nets + chics)
+        a(.init(id: "Trait", genre: "Surlignés", police: "", taille: 25, gras: true, encre: .titre, feutre: .vif, stylo: 11), nets)
+        a(.init(id: "Vague", genre: "Surlignés", police: "", taille: 25, gras: true, encre: .accent, feutre: .vif, stylo: 14), nets)
+        a(.init(id: "Revue", genre: "Élégants", police: "", taille: 32, centre: true, encre: .titre), chics)
+        a(.init(id: "Roman", genre: "Élégants", police: "", taille: 27, italique: true, encre: .accent), chics)
+        a(.init(id: "Couverture", genre: "Élégants", police: "", taille: 36, centre: true, encre: .accent, trait: .doux, traits: [0, 35, 0, 0], marges: [0, 200, 0, 0]), chics)
+        a(.init(id: "Musée", genre: "Élégants", police: "", taille: 19, centre: true, capitales: true, encre: .titre, trait: .titre, espace: 150, traits: [18, 18, 0, 0], marges: [180, 180, 0, 0]), chics)
+        a(.init(id: "Main", genre: "Manuscrits", police: "", taille: 30, encre: .titre), mains)
+        a(.init(id: "Main vive", genre: "Manuscrits", police: "", taille: 30, centre: true, encre: .accent), mains)
+        a(.init(id: "Main fluo", genre: "Manuscrits", police: "", taille: 28, encre: .encre, feutre: .vif, stylo: 7), mains)
+        a(.init(id: "Main douce", genre: "Manuscrits", police: "", taille: 27, centre: true, encre: .accent, fond: .clair, marges: b), mains)
+        a(.init(id: "Main vague", genre: "Manuscrits", police: "", taille: 28, encre: .titre, feutre: .vif, stylo: 13), mains)
+        return l
+    }()
+    static func teinte(_ r: R, _ k: [Int]) -> Int { r == .rien ? -1 : r == .blanc ? 0xFFFFFF : r == .vif ? Palettes.mele(k[2], 0xFFFFFF, 0.58) : k[r.rawValue] }
+    private func encreFeutre(_ k: [Int]) -> Int { feutre == .rien ? -1 : Self.teinte(feutre, k) & 0xFCFCF0 | 0x010200 | stylo } // la forme du surligneur est dans les derniers bits
+    func nom(_ petit: Bool) -> String { (petit ? "Sous-titre " : "Titre ") + id.lowercased() }
+    private func couleurs(_ k: [Int]) -> [String: Any] { ["encre": Self.teinte(encre, k), "fond": Self.teinte(fond, k), "trait": max(0, Self.teinte(trait, k)), "feutre": encreFeutre(k)] }
+    func regle(_ petit: Bool, _ k: [Int]) -> [String: Any] {
+        let d: [String: Any] = ["nom": nom(petit), "petit": petit, "police": police, "taille": (taille * (petit ? 0.7 : 1)).rounded(), "gras": gras, "italique": italique, "centre": centre, "capitales": capitales,
+         "espace": espace, "ligne": ligne, "traits": traits.map { petit ? $0 * 7 / 10 : $0 }, "marges": marges.map { petit ? $0 * 7 / 10 : $0 }]
+        return d.merging(couleurs(k)) { a, _ in a }
+    }
+    /// Pour reteindre ceux que le document utilise déjà.
+    static func reteint(_ k: [Int]) -> [[String: Any]] { tous.flatMap { m in [false, true].map { p in m.couleurs(k).merging(["nom": m.nom(p)]) { a, _ in a } } } }
+    /// Les couleurs du document ; sans thème, celles de l'apparence choisie.
+    @MainActor static func palette(_ vie: Vie) -> [Int] {
+        if let k = vie.doc?.paletteTheme as? [Int], k.count == 6 { return k }
+        return Palettes.palette(depuis: Melange.code(NSColor(Ambiance.seule.theme.accent)))
     }
 }
 private struct BoutonTitres: View {
@@ -1021,38 +1080,52 @@ private struct ModelesTitres: View {
     let vie: Vie
     let fini: () -> Void
     @State private var petit = false
+    @State private var genre = "Tous"
+    @State private var k: [Int] = Palettes.palette(depuis: 0x0A6CD6)
     var body: some View {
         VStack(alignment: .leading, spacing: 12) {
-            Text("Modèles de titre").font(.system(size: pt(15), weight: .semibold))
+            HStack {
+                Text("Modèles de titre").font(.system(size: pt(15), weight: .semibold)); Spacer()
+                HStack(spacing: 4) { ForEach([1, 2, 4], id: \.self) { i in Circle().fill(couleurDe(k[i])).frame(width: 11, height: 11) } }.accessibilityHidden(true)
+            }
             Picker("Niveau", selection: $petit) { Text("Titre").tag(false); Text("Sous-titre").tag(true) }.pickerStyle(.segmented).labelsHidden()
+            ScrollView(.horizontal) { HStack(spacing: 6) { ForEach(ModeleTitre.genres, id: \.self) { g in Button { genre = g } label: { Text(g).font(.system(size: pt(12), weight: .medium)).foregroundStyle(genre == g ? .primary : .secondary).padding(.horizontal, 11).frame(height: doigt(26)).background(Color.primary.opacity(genre == g ? 0.1 : 0.03), in: .capsule).contentShape(.rect) }.buttonStyle(.plain).accessibilityAddTraits(genre == g ? .isSelected : []) } } }.scrollIndicators(.never)
             ScrollView {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
-                    ForEach(ModeleTitre.tous) { m in
-                        Button { vie.doc?.poseTitre(m.regle(petit)); fini(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { vie.relitStyles() } } label: { carte(m) }.buttonStyle(Souple()).accessibilityLabel("Modèle " + m.id)
+                    ForEach(ModeleTitre.tous.filter { genre == "Tous" || $0.genre == genre }) { m in
+                        Button { vie.doc?.poseTitre(m.regle(petit, k)); fini(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { vie.relitStyles() } } label: { carte(m) }.buttonStyle(Souple()).accessibilityLabel("Modèle " + m.id)
                     }
                 }
                 .padding(2)
             }
             .scrollIndicators(.never).frame(height: doigt(330))
-            Text("Touchez un modèle : il s'applique à la ligne où se trouve le curseur.").font(.system(size: pt(11))).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text("Le modèle s'applique à la ligne du curseur. Ses couleurs suivent le thème du document.").font(.system(size: pt(11))).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
-        .padding(16).frame(width: pt(340))
+        .padding(16).frame(width: pt(340)).onAppear { k = ModeleTitre.palette(vie) }
+    }
+    /// Points, tirets et doubles traits.
+    @ViewBuilder private func trace(_ m: ModeleTitre, _ c: Color) -> some View {
+        let s = m.ligne == 1 ? StrokeStyle(lineWidth: 2.4, lineCap: .round, dash: [0.1, 5]) : StrokeStyle(lineWidth: 1.4, dash: m.ligne == 3 ? [] : [5, 3])
+        if m.traits[2] > 0 { Rectangle().strokeBorder(c, style: s).overlay { if m.ligne == 3 { Rectangle().inset(by: 3).strokeBorder(c, lineWidth: 0.8) } } }
+        else { VStack { Spacer(minLength: 0); Line2().stroke(c, style: s).frame(height: 3) } }
     }
     private func carte(_ m: ModeleTitre) -> some View {
-        let t = min(m.taille * 0.72, 21) * (petit ? 0.82 : 1), k = { (c: Int) in couleurDe(max(0, c)) }
-        return Text(m.capitales ? m.id.uppercased() : m.id).font(.custom(m.police, size: t)).fontWeight(m.gras ? .bold : .regular).italic(m.italique).tracking(m.capitales ? 2.5 : 0).foregroundStyle(couleurDe(m.encre)).lineLimit(1).minimumScaleFactor(0.7)
-            .padding(.horizontal, m.feutre >= 0 ? 3 : 0)
-            .background(alignment: .bottom) { if m.feutre >= 0 { Capsule().fill(k(m.feutre)).frame(height: m.id == "Fluo" ? t * 0.55 : 4).offset(y: m.id == "Fluo" ? 0 : 3) } }
+        let t = min(m.taille * 0.72, 21) * (petit ? 0.82 : 1), p = k, k = { (c: ModeleTitre.R) in couleurDe(max(0, ModeleTitre.teinte(c, p))) }, haut = m.stylo < 6 ? t * 1.2 : m.stylo < 9 ? t * 0.55 : 4
+        return Text(m.capitales ? m.id.uppercased() : m.id).font(.custom(m.police, size: t)).fontWeight(m.gras ? .bold : .regular).italic(m.italique).tracking(m.capitales ? 2.5 : 0).foregroundStyle(k(m.encre)).lineLimit(1).minimumScaleFactor(0.6)
+            .padding(.horizontal, m.feutre != .rien ? 3 : 0)
+            .background(alignment: .bottom) { if m.feutre != .rien { Capsule().fill(k(m.feutre)).frame(height: haut).offset(y: m.stylo < 9 ? 0 : 3) } }
             .padding(.horizontal, 9).padding(.vertical, 6).frame(maxWidth: .infinity, alignment: m.centre ? .center : .leading)
-            .background { if m.fond >= 0 { k(m.fond) } }
-            .overlay(alignment: .leading) { if m.traits[2] > 0 { k(m.trait).frame(width: m.traits[0] > 0 ? 1 : 3.5) } }
-            .overlay(alignment: .trailing) { if m.traits[3] > 0 { k(m.trait).frame(width: 1) } }
-            .overlay(alignment: .top) { if m.traits[0] > 0 { k(m.trait).frame(height: 1) } }
-            .overlay(alignment: .bottom) { if m.traits[1] > 0 { k(m.trait).frame(height: m.traits[1] > 40 ? 2 : 1) } }
+            .background { if m.fond != .rien { k(m.fond) } }
+            .overlay { if m.ligne > 0 { trace(m, k(m.trait)) } }
+            .overlay(alignment: .leading) { if m.traits[2] > 0, m.ligne == 0 { k(m.trait).frame(width: m.traits[0] > 0 ? 1 : 3.5) } }
+            .overlay(alignment: .trailing) { if m.traits[3] > 0, m.ligne == 0 { k(m.trait).frame(width: 1) } }
+            .overlay(alignment: .top) { if m.traits[0] > 0, m.ligne == 0 { k(m.trait).frame(height: 1) } }
+            .overlay(alignment: .bottom) { if m.traits[1] > 0, m.ligne == 0 { k(m.trait).frame(height: m.traits[1] > 40 ? 2 : 1) } }
             .padding(.horizontal, 10).frame(height: 66).frame(maxWidth: .infinity).background(.white, in: .rect(cornerRadius: 12, style: .continuous))
             .overlay(RoundedRectangle(cornerRadius: 12, style: .continuous).strokeBorder(.primary.opacity(0.1))).contentShape(.rect)
     }
 }
+private struct Line2: Shape { func path(in r: CGRect) -> Path { var p = Path(); p.move(to: CGPoint(x: r.minX, y: r.midY)); p.addLine(to: CGPoint(x: r.maxX, y: r.midY)); return p } }
 private struct BoutonStyles: View { // toujours visible, même dans une fenêtre étroite
     @ObservedObject var vie: Vie
     @State private var ouvert = false
@@ -1823,7 +1896,15 @@ private struct Puits: View {
 
 private struct Habit: Identifiable {
     let nom, titres, corps: String; let graisse: Int; let k: [Int] // encre, titre, accent, clair, doux, second
-    var id: String { nom }
+    var teinte = -1, ton = "", ecriture = ""
+    var id: String { nom + ecriture }
+    static let tons: [(String, Double, Double, (Double, Double, Double))] = [("vif", 0.85, 0.46, (0, 0.8, 0.24)), ("doux", 0.42, 0.5, (0, 0.35, 0.3)), ("profond", 0.65, 0.27, (0, 0.7, 0.15)), ("clair", 0.7, 0.55, (0, 0.5, 0.42)), ("brume", 0.18, 0.45, (0, 0.2, 0.25)), ("contraste", 0.8, 0.45, (180, 0.65, 0.27)), ("voisin", 0.72, 0.45, (40, 0.65, 0.3)), ("sobre", 0.75, 0.44, (0, 0.05, 0.12))]
+    static let ecritures: [(String, String, String, Int)] = [("Moderne", "Avenir Next", "Avenir Next", 150), ("Suisse", "Helvetica Neue", "Helvetica Neue", 150), ("Géométrique", "Futura", "Avenir Next", 125), ("Presse", "Didot", "Baskerville", 100), ("Livre", "Baskerville", "Baskerville", 150), ("Lettres", "Palatino", "Palatino", 150), ("Mixte", "Avenir Next", "Georgia", 150), ("Humaniste", "Gill Sans", "Gill Sans", 150), ("Galbé", "Optima", "Avenir Next", 150), ("Bodoni", "Bodoni 72", "Georgia", 150), ("Machine", "American Typewriter", "American Typewriter", 150), ("Cochin", "Cochin", "Cochin", 150)]
+    /// Toutes les teintes, dans tous les tons, avec toutes les écritures : 36 × 8 × 12.
+    static let calcules: [Habit] = ecritures.flatMap { e in tons.indices.flatMap { t in (0..<36).map { n in
+        let i = (n * 7 + t * 5) % 36, q = tons[t]
+        return Habit(nom: Palettes.noms[i] + " " + q.0, titres: e.1, corps: e.2, graisse: e.3, k: Palettes.palette(Double(i) * 10, q.1, q.2, titre: q.3), teinte: i, ton: q.0, ecriture: e.0)
+    } } }
     static let tous = [
         Habit(nom: "Épure", titres: "Helvetica Neue", corps: "Helvetica Neue", graisse: 150, k: [0x2C2C2E, 0x1D1D1F, 0x0A6CD6, 0xF3F6FA, 0xD8E2EE, 0x6E6E73]),
         Habit(nom: "Sauge", titres: "Avenir Next", corps: "Georgia", graisse: 150, k: [0x2C332E, 0x2F4A3A, 0x3E8E5A, 0xEDF5EF, 0xCFE0D4, 0x6B7F71]),
@@ -1851,22 +1932,43 @@ private struct Habits: View {
     @AppStorage("plume.habit.couleurs") private var couleurs = true
     @AppStorage("plume.habit.tableaux") private var tableaux = true
     @State private var mis = ""
+    @State private var teinte = -1
+    @State private var ton = ""
+    @State private var ecriture = ""
+    private var vus: [Habit] {
+        let l = Habit.calcules.filter { (teinte < 0 || $0.teinte == teinte) && (ton.isEmpty || $0.ton == ton) && (ecriture.isEmpty || $0.ecriture == ecriture) }
+        return teinte < 0 && ton.isEmpty && ecriture.isEmpty ? Habit.tous + l : l
+    }
+    private func mets(_ h: Habit) {
+        mis = h.id
+        vie.doc?.habille(["titres": h.titres, "corps": h.corps, "graisse": h.graisse, "palette": h.k, "polices": polices, "couleurs": couleurs, "tableaux": tableaux, "modeles": ModeleTitre.reteint(h.k)]); vie.relitStyles()
+    }
     var body: some View {
+        let l = vus
         VStack(alignment: .leading, spacing: 12) {
-            HStack {
+            HStack(spacing: 14) {
                 Text("Thème du document").font(.system(size: pt(15), weight: .semibold)); Spacer()
                 if !mis.isEmpty { Button("Annuler") { vie.fais("Undo"); mis = "" }.buttonStyle(.plain).foregroundStyle(.tint).font(.system(size: pt(12))) }
+                Button { if let h = l.randomElement() { mets(h) } } label: { Image(systemName: "shuffle").font(.system(size: pt(13))).frame(width: doigt(28), height: doigt(28)).contentShape(.rect) }.buttonStyle(.plain).foregroundStyle(.tint).help("Un thème au hasard").accessibilityLabel("Un thème au hasard")
             }
+            TriTeinte(choix: $teinte)
+            HStack(spacing: 10) {
+                Picker("Ton", selection: $ton) { Text("Tous les tons").tag(""); ForEach(Habit.tons, id: \.0) { Text($0.0.capitalized).tag($0.0) } }
+                Picker("Écriture", selection: $ecriture) { Text("Toutes les écritures").tag(""); ForEach(Habit.ecritures, id: \.0) { Text($0.0).tag($0.0) } }
+                Spacer(minLength: 0)
+                Text("\(l.count)").font(.system(size: pt(11))).foregroundStyle(.secondary).monospacedDigit().accessibilityLabel("\(l.count) thèmes")
+            }
+            .labelsHidden().pickerStyle(.menu)
             ScrollView {
                 LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 10), count: 3), spacing: 12) {
-                    ForEach(Habit.tous) { h in
-                        Button { mis = h.nom; vie.doc?.habille(["titres": h.titres, "corps": h.corps, "graisse": h.graisse, "palette": h.k, "polices": polices, "couleurs": couleurs, "tableaux": tableaux]); vie.relitStyles() } label: { vignette(h) }
-                            .buttonStyle(Souple()).accessibilityLabel("Thème \(h.nom)").accessibilityAddTraits(mis == h.nom ? .isSelected : [])
+                    ForEach(l) { h in
+                        Button { mets(h) } label: { vignette(h) }
+                            .buttonStyle(Souple()).accessibilityLabel("Thème \(h.nom)\(h.ecriture.isEmpty ? "" : ", " + h.ecriture)").accessibilityAddTraits(mis == h.id ? .isSelected : [])
                     }
                 }
                 .padding(2)
             }
-            .frame(height: 370).scrollIndicators(.never)
+            .frame(height: doigt(300)).scrollIndicators(.never)
             HStack(spacing: 14) { Text("Changer").foregroundStyle(.secondary); Toggle("Polices", isOn: $polices); Toggle("Couleurs", isOn: $couleurs); Toggle("Tableaux", isOn: $tableaux) }.toggleStyle(.checkbox).font(.system(size: pt(12)))
         }
         .padding(18).frame(width: pt(392))
@@ -1880,8 +1982,8 @@ private struct Habits: View {
                 VStack(spacing: 0) { Rectangle().fill(couleurDe(h.k[2])); Rectangle().fill(.white); Rectangle().fill(couleurDe(h.k[3])) }.frame(height: 15).clipShape(.rect(cornerRadius: 2)).overlay(RoundedRectangle(cornerRadius: 2).strokeBorder(couleurDe(h.k[4]), lineWidth: 0.5))
             }
             .padding(9).frame(maxWidth: .infinity, alignment: .leading).frame(height: 88).background(.white, in: .rect(cornerRadius: 9, style: .continuous))
-            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(mis == h.nom ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.1)), lineWidth: mis == h.nom ? 2 : 1))
-            Text(h.nom).font(.system(size: pt(11))).foregroundStyle(mis == h.nom ? .primary : .secondary)
+            .overlay(RoundedRectangle(cornerRadius: 9, style: .continuous).strokeBorder(mis == h.id ? AnyShapeStyle(.tint) : AnyShapeStyle(Color.primary.opacity(0.1)), lineWidth: mis == h.id ? 2 : 1))
+            Text(h.nom).font(.system(size: pt(11))).foregroundStyle(mis == h.id ? .primary : .secondary).lineLimit(1).minimumScaleFactor(0.8)
         }
     }
 }

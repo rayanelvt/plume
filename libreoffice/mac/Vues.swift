@@ -26,11 +26,12 @@ import SwiftUI
         let sombre, perso: Bool
     }
     @Published private(set) var tous = Ambiance.lit()
-    private static func lit() -> [Theme] { Pont.themes.map { t in
+    private static func lit() -> [Theme] { Pont.themes.map { lit($0) } }
+    private static func lit(_ t: [String: Any], _ nom: String? = nil) -> Theme {
         func c(_ k: String) -> Color { Color(nsColor: t[k] as? NSColor ?? .gray) }
-        return Theme(id: t["id"] as! String, nom: t["nom"] as! String, a: c("a"), b: c("b"), c: c("c"), accent: c("accent"),
+        return Theme(id: t["id"] as! String, nom: nom ?? t["nom"] as! String, a: c("a"), b: c("b"), c: c("c"), accent: c("accent"),
                      fond: t["fond"] == nil ? Color(nsColor: .windowBackgroundColor) : c("fond"), plan: t["plan"] == nil ? Color(nsColor: .underPageBackgroundColor) : c("plan"), sombre: t["sombre"] != nil, perso: t["perso"] != nil)
-    } }
+    }
     func compose(_ nom: String, accent: Int, fond: Int, sombre: Bool) {
         let i = Pont.compose(nom, accent: Int32(accent), fond: Int32(fond), sombre: sombre)
         tous = Self.lit()
@@ -41,7 +42,22 @@ import SwiftUI
         Pont.oublie(t.id); tous = Self.lit()
     }
     @Published private(set) var id = Pont.theme
-    var theme: Theme { tous.first { $0.id == id } ?? tous[0] }
+    private var calcule: Theme?
+    var theme: Theme {
+        if let t = tous.first(where: { $0.id == id }) { return t }
+        guard id.hasPrefix("g-") else { return tous[0] }
+        if let c = calcule, c.id == id { return c }
+        let c = Self.lit(Pont.theme(de: id)); calcule = c; return c
+    }
+    /// Une teinte pour les boutons, une autre derrière, trois forces de jour et trois de nuit : 36 × 12 × 6.
+    struct Recette: Identifiable { let id, nom: String; let teinte: Int; let sombre: Bool }
+    static let recettes: [Recette] = (0..<6).flatMap { n in (0..<12).flatMap { d in (0..<36).map { i in
+        let q = (i * 7 + d) % 36, h = Double(q) * 10, f = h + Double(d) * 30, nuit = n % 2 == 1, r = n / 2
+        let fond = nuit ? Palettes.couleur(f, [0.12, 0.28, 0.42][r], [0.13, 0.12, 0.15][r]) : Palettes.couleur(f, [0.35, 0.6, 0.75][r], [0.985, 0.97, 0.95][r])
+        let accent = Palettes.lisible(h, nuit ? 0.7 : 0.65, nuit ? 0.72 : 0.42, sur: fond)
+        return Recette(id: String(format: "g-%06lX-%06lX-%d", accent, fond, nuit ? 1 : 0), nom: d == 0 ? Palettes.noms[q] : Palettes.noms[q] + " et " + Palettes.noms[Int(f / 10) % 36].lowercased(), teinte: q, sombre: nuit)
+    } } }
+    static func prepare(_ r: Recette) -> Theme { lit(Pont.theme(de: r.id), r.nom) }
     func choisis(_ t: Theme) {
         withAnimation(.easeOut(duration: 0.3)) { id = t.id }
         Pont.choisisTheme(t.id)
@@ -52,6 +68,8 @@ import SwiftUI
 private struct Palette: View {
     @ObservedObject private var ambiance = Ambiance.seule
     @State private var cree = false
+    @State private var teinte = -1
+    @State private var nuit = 0
     var body: some View {
         if cree { Composeur { cree = false } } else {
             VStack(alignment: .leading, spacing: 14) {
@@ -60,10 +78,11 @@ private struct Palette: View {
                     Button { cree = true } label: { Label("Créer le mien", systemImage: "plus").font(.system(size: pt(12), weight: .medium)).padding(.horizontal, 11).frame(height: doigt(26)).background(.tint.opacity(0.13), in: .capsule).foregroundStyle(.tint) }.buttonStyle(Souple())
                 }
                 ScrollView {
-                    VStack(alignment: .leading, spacing: 18) {
+                    LazyVStack(alignment: .leading, spacing: 18) {
                         if ambiance.tous.contains(where: \.perso) { rangee("Les miens", ambiance.tous.filter(\.perso)) }
                         rangee("Clairs", ambiance.tous.filter { !$0.sombre && !$0.perso })
                         rangee("Sombres", ambiance.tous.filter { $0.sombre && !$0.perso })
+                        tout
                     }
                     .padding(4)
                 }
@@ -77,6 +96,23 @@ private struct Palette: View {
     #else
     private static let colonnes = [GridItem(.adaptive(minimum: 74), spacing: 8)] // autant que la fenêtre en tient, sans rien couper
     #endif
+    /// Les thèmes calculés, triés par couleur.
+    private var tout: some View {
+        let l = Ambiance.recettes.filter { (teinte < 0 || $0.teinte == teinte) && (nuit == 0 || $0.sombre == (nuit == 2)) }
+        return VStack(alignment: .leading, spacing: 10) {
+            HStack { Text("Tous les thèmes").font(.system(size: pt(11), weight: .semibold)); Spacer(); Text("\(l.count)").font(.system(size: pt(11))).monospacedDigit() }.foregroundStyle(.secondary)
+            TriTeinte(choix: $teinte)
+            Picker("Jour ou nuit", selection: $nuit) { Text("Tous").tag(0); Text("Clairs").tag(1); Text("Sombres").tag(2) }.pickerStyle(.segmented).labelsHidden()
+            LazyVGrid(columns: Self.colonnes, alignment: .leading, spacing: 10) {
+                ForEach(l) { r in
+                    Button { ambiance.choisis(Ambiance.prepare(r)) } label: {
+                        VStack(spacing: 6) { Vignette(theme: Ambiance.prepare(r), choisie: ambiance.id == r.id); Text(r.nom).font(.system(size: pt(11))).foregroundStyle(ambiance.id == r.id ? .primary : .secondary).lineLimit(1) }.contentShape(.rect)
+                    }
+                    .buttonStyle(Souple()).accessibilityLabel(r.nom).accessibilityAddTraits(ambiance.id == r.id ? .isSelected : [])
+                }
+            }
+        }
+    }
     private func rangee(_ titre: String, _ l: [Ambiance.Theme]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(titre).font(.system(size: pt(11), weight: .semibold)).foregroundStyle(.secondary)
@@ -294,7 +330,11 @@ private struct Accueil: View {
                 colonne
                     .frame(width: pt(216))
                     .padding(10)
+                #if os(macOS)
                 contenu
+                #else
+                if rayon == .documents { MurCours(fond: t.sombre ? .black : .white) } else { contenu }
+                #endif
             }
             .ignoresSafeArea(edges: bordsAccueil)
         }
@@ -312,6 +352,7 @@ private struct Accueil: View {
     private var colonne: some View {
         VStack(alignment: .leading, spacing: 2) {
             Color.clear.frame(height: pastilles) // les pastilles de la fenêtre
+            #if os(macOS)
             ForEach(Rayon.allCases) { r in
                 Button { withAnimation(calme ? nil : .easeOut(duration: 0.18)) { rayon = r; recherche = "" } } label: {
                     Ligne(nom: r.rawValue, symbole: r.symbole)
@@ -321,6 +362,9 @@ private struct Accueil: View {
                 .accessibilityAddTraits(rayon == r ? .isSelected : [])
             }
             Button { Pont.commande(".uno:Open") } label: { Ligne(nom: "Ouvrir…", symbole: "folder") }.buttonStyle(Rangee())
+            #else
+            ColonneCours(modeles: rayon == .modeles) { m in recherche = ""; rayon = m ? .modeles : .documents }
+            #endif
 
             titre("Créer")
             creation("Document", "doc.text", "private:factory/swriter")
@@ -328,7 +372,9 @@ private struct Accueil: View {
             creation("Présentation", "play.rectangle", "private:factory/simpress")
             creation("Dessin", "scribble.variable", "private:factory/sdraw")
 
+            #if os(macOS)
             Spacer(minLength: 0)
+            #endif
         }
         .padding(.horizontal, 10)
         .padding(.bottom, 12)

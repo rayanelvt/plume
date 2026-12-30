@@ -80,7 +80,7 @@ P
   xcrun --sdk $sdk clang++ -x objective-c++ -c -std=c++20 -target $triple -isysroot "$S" -O2 -DNDEBUG -DLIBO_INTERNAL_ONLY -DVCL_DLLIMPLEMENTATION "${c[@]}" -I"$W/vcl/vcl/inc" -I"$W/hb/src" -I"$B/include" -o "$W/o/salbmp.o" "$W/vcl/vcl/quartz/salbmp.cxx" || rate=1
   # Ces pièces passent avant les bibliothèques : l'éditeur de liens n'y prend alors plus les anciennes.
 else xcrun --sdk $sdk clang++ -c -std=c++20 "${f[@]}" -o "$W/o/Moteur.o" ipad/MoteurVide.mm || rate=1; fi
-sources=(mac/Couleurs.swift mac/Vues.swift mac/Ruban.swift ipad/Compat.swift ipad/Fenetres.swift ipad/Saisie.swift ipad/Page.swift ipad/Seance.swift ipad/App.swift ipad/Essai.swift)
+sources=(mac/Couleurs.swift mac/Vues.swift mac/Ruban.swift ipad/Compat.swift ipad/Fenetres.swift ipad/Saisie.swift ipad/Page.swift ipad/Seance.swift ipad/Cours.swift ipad/App.swift ipad/Essai.swift)
 xcrun --sdk $sdk swiftc -c -wmo -O -target $triple -sdk "$S" -parse-as-library -module-name Plume -import-objc-header ipad/Moteur.h -Xcc -Iipad ${ESSAI:+-D ESSAI} -o "$W/o/ecran.o" "${sources[@]}" || rate=1
 [ $rate = 0 ]
 # libfreebl.a ne contient que des relais vers les .o voisins : avec les deux, tout serait en double.

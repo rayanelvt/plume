@@ -54,9 +54,9 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         page.defilement = { [weak self] in guard let self else { return }; if calc { vu = page.vu } }
         Feuille.motDePasse = { let s = DispatchSemaphore(value: 0); var m: String?; DispatchQueue.main.async { Seance.demande("Ce fichier est protégé", "Mot de passe", secret: true) { m = $0; s.signal() } }; s.wait(); return m }
         for n in [UIApplication.willResignActiveNotification, UIApplication.didEnterBackgroundNotification] { NotificationCenter.default.addObserver(forName: n, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Seance.seule.enregistre() } } }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { Nuancier.prepare(); Polices.depart() } // dès l'accueil, avant d'en avoir besoin
-        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Nuancier.oublie() } }
-        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { Nuancier.prepare(); Polices.relis() } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { NuancierPret.prepare(); Polices.depart() } // dès l'accueil, avant d'en avoir besoin
+        NotificationCenter.default.addObserver(forName: UIApplication.didEnterBackgroundNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { NuancierPret.oublie() } }
+        NotificationCenter.default.addObserver(forName: UIApplication.didBecomeActiveNotification, object: nil, queue: .main) { _ in MainActor.assumeIsolated { NuancierPret.prepare(); Polices.relis() } }
         Timer.scheduledTimer(withTimeInterval: 12, repeats: true) { _ in MainActor.assumeIsolated { Seance.seule.enregistre() } }
         file.async { Polices.charge(); let r = Feuille.demarre(); DispatchQueue.main.async { self.pret = true; if let r { Self.dis("Plume", r) } } }
     }
@@ -74,7 +74,10 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         get { (UserDefaults.standard.dictionary(forKey: "plume.signets") as? [String: [Any]] ?? [:]).compactMapValues { l in guard let a = l.first as? Data, let d = l.last as? Date else { return nil }; return (a, d) } }
         set { UserDefaults.standard.set(newValue.mapValues { [$0.0, $0.1] as [Any] }, forKey: "plume.signets") }
     }
-    static func apercu(_ url: String) -> URL { apercus.appending(path: String(url.unicodeScalars.reduce(5381 as UInt64) { ($0 &* 33) ^ UInt64($1.value) }, radix: 36) + ".png") }
+    /// Les documents d'une autre app, ouverts depuis Fichiers.
+    var ailleurs: [(URL, Date)] { signets.compactMap { k, d in URL(string: k).map { ($0, d.1) } } }
+    func oublieAilleurs(_ u: URL) { signets[u.absoluteString] = nil }
+    static func apercu(_ url: String) -> URL { let url = URL(string: url).flatMap { Classeur.chemin($0) } ?? url; return apercus.appending(path: String(url.unicodeScalars.reduce(5381 as UInt64) { ($0 &* 33) ^ UInt64($1.value) }, radix: 36) + ".png") }
 
     func ouvre(_ url: String, modele: Bool) {
         guard !charge else { return }
@@ -85,7 +88,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         fichier = nil; dehors = nil
         if modele || url.hasPrefix("private:") {
             let base = modele ? URL(string: url)?.deletingPathExtension().lastPathComponent.replacingOccurrences(of: "_", with: " ").capitalized ?? "Document" : ["odt": "Document", "ods": "Tableur", "odp": "Présentation", "odg": "Dessin"][ext]!
-            cible = Self.libre(base, ext); fichier = cible
+            cible = Classeur.libre(base, ext, Classeur.seul.ici); fichier = cible
         } else if let u = URL(string: url) {
             if u.standardizedFileURL.path.hasPrefix(Self.dossier.standardizedFileURL.path) { fichier = u }
             else { // un fichier d'ailleurs (Fichiers, iCloud) : on travaille sur une copie, recopiée à chaque enregistrement
@@ -104,11 +107,6 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
             let f = Feuille.ouvre(source, cible: cible, format: cible == nil ? nil : ext, rate: &e)
             DispatchQueue.main.async { self.charge = false; if let f { self.installe(f) } else { Self.dis("Ouverture impossible", (e as String?) ?? "") } }
         }
-    }
-    private static func libre(_ base: String, _ ext: String) -> URL {
-        var n = 1, u = dossier.appending(path: "\(base).\(ext)")
-        while FileManager.default.fileExists(atPath: u.path) { n += 1; u = dossier.appending(path: "\(base) \(n).\(ext)") }
-        return u
     }
     private func installe(_ f: Feuille) {
         f.ecran = self; feuille = f; ruban = PlumeRuban(doc: f); rates = 0; volet = false; boites = []; vues = [:]; vignettes = [:]
@@ -157,7 +155,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         guard let u = fichier else { return }
         Self.demande("Nom du document", titre) { [self] n in
             guard let n = n?.trimmingCharacters(in: .whitespaces).replacingOccurrences(of: "/", with: "-"), !n.isEmpty, n != titre, dehors == nil else { return }
-            let v = Self.libre(n, u.pathExtension)
+            let v = Classeur.libre(n, u.pathExtension, u.deletingLastPathComponent())
             ferme { [self] in try? FileManager.default.moveItem(at: u, to: v); ouvre(v.absoluteString, modele: false) }
         }
     }

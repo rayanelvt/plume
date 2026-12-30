@@ -86,6 +86,11 @@ NSColor *PlumeCouleur(NSString *cle) {
     return nil;
 }
 static NSDictionary *themeNomme(NSString *i) {
+    NSArray<NSString *> *g = [i componentsSeparatedByString:@"-"];
+    if (g.count == 4 && [g[0] isEqual:@"g"]) {
+        unsigned k = 0, f = 0; [[NSScanner scannerWithString:g[1]] scanHexInt:&k]; [[NSScanner scannerWithString:g[2]] scanHexInt:&f];
+        NSMutableDictionary *r = [compose(@{@"id": i, @"nom": @"Thème", @"accent": @(k), @"fond": @(f), @"sombre": @([g[3] isEqual:@"1"])}) mutableCopy]; [r removeObjectForKey:@"perso"]; return r;
+    }
     for (NSDictionary *t in themes()) if ([t[@"id"] isEqual:i]) return t;
     return themes()[0];
 }

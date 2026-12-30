@@ -421,6 +421,7 @@ static void examine(void) {
 
 @implementation Pont
 + (NSArray *)themes { return themes(); }
++ (NSDictionary *)themeDe:(NSString *)i { return themeNomme(i); }
 + (NSString *)theme { return actuel[@"id"]; }
 + (void)choisisTheme:(NSString *)ident {
     if ([ident isEqual:self.theme]) return;

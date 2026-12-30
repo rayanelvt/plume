@@ -96,11 +96,13 @@ static __weak id<Hote> hote; static int feutre = 0xFDE661; static BOOL enMain;
 - (NSDictionary *)objetChoisi { return @{}; }
 - (void)regleObjet:(NSDictionary *)a {}
 - (void)habille:(NSDictionary *)t {}
+- (NSArray *)paletteTheme { return nil; }
 - (NSArray *)commandes { return @[]; }
 @end
 @implementation Pont
 + (void)initialize { if (self == Pont.class && !actuel) actuel = themeNomme([NSUserDefaults.standardUserDefaults stringForKey:@"plume.theme"] ?: @"clair"); }
 + (NSArray *)themes { return themes(); }
++ (NSDictionary *)themeDe:(NSString *)i { return themeNomme(i); }
 + (NSString *)theme { return actuel[@"id"]; }
 + (void)choisisTheme:(NSString *)i { actuel = themeNomme(i); }
 + (NSString *)compose:(NSString *)n accent:(int)k fond:(int)f sombre:(BOOL)s { return @"clair"; }

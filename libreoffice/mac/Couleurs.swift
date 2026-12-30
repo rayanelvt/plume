@@ -192,3 +192,59 @@ func pt(_ x: CGFloat) -> CGFloat { x }
 func doigt(_ x: CGFloat) -> CGFloat { x }
 @MainActor func nuitDuSysteme() -> Bool { NSApp.effectiveAppearance.bestMatch(from: [.aqua, .darkAqua]) == .darkAqua }
 #endif
+
+/// Les couleurs calculées : d'une teinte, une palette entière, toujours lisible sur du blanc.
+enum Palettes {
+    static func couleur(_ h: Double, _ s: Double, _ l: Double) -> Int {
+        let h = (h.truncatingRemainder(dividingBy: 360) + 360).truncatingRemainder(dividingBy: 360) / 60, c = (1 - abs(2 * l - 1)) * s, x = c * (1 - abs(h.truncatingRemainder(dividingBy: 2) - 1)), m = l - c / 2
+        let (r, v, b): (Double, Double, Double) = h < 1 ? (c, x, 0) : h < 2 ? (x, c, 0) : h < 3 ? (0, c, x) : h < 4 ? (0, x, c) : h < 5 ? (x, 0, c) : (c, 0, x)
+        func o(_ q: Double) -> Int { min(255, max(0, Int(((q + m) * 255).rounded()))) }
+        return o(r) << 16 | o(v) << 8 | o(b)
+    }
+    static func clarte(_ k: Int) -> Double {
+        func q(_ d: Int) -> Double { let v = Double(k >> d & 255) / 255; return v <= 0.04045 ? v / 12.92 : pow((v + 0.055) / 1.055, 2.4) }
+        return 0.2126 * q(16) + 0.7152 * q(8) + 0.0722 * q(0)
+    }
+    static func contraste(_ a: Int, _ b: Int) -> Double { let x = clarte(a), y = clarte(b); return (max(x, y) + 0.05) / (min(x, y) + 0.05) }
+    /// La même teinte, assez foncée (ou assez claire) pour se lire sur ce fond.
+    static func lisible(_ h: Double, _ s: Double, _ l: Double, sur f: Int, _ mini: Double = 4.5) -> Int {
+        let nuit = clarte(f) < 0.2; var l = l, k = couleur(h, s, l)
+        while contraste(k, f) < mini, l > 0.05, l < 0.95 { l += nuit ? 0.02 : -0.02; k = couleur(h, s, l) }
+        return k
+    }
+    static func teinte(_ k: Int) -> (h: Double, s: Double) {
+        let r = Double(k >> 16 & 255) / 255, v = Double(k >> 8 & 255) / 255, b = Double(k & 255) / 255, M = max(r, v, b), m = min(r, v, b), d = M - m; guard d > 0.001 else { return (0, 0) }
+        let h = M == r ? (v - b) / d : M == v ? (b - r) / d + 2 : (r - v) / d + 4, l = (M + m) / 2
+        return ((h * 60 + 360).truncatingRemainder(dividingBy: 360), min(1, d / (1 - abs(2 * l - 1))))
+    }
+    static func mele(_ a: Int, _ b: Int, _ n: Double) -> Int {
+        var r = 0
+        for d in [16, 8, 0] { let x = Double(a >> d & 255), y = Double(b >> d & 255), v = x * (1 - n) + y * n; r |= Int(v.rounded()) << d }
+        return r
+    }
+    /// encre, titre, accent, clair, doux, second
+    static func palette(_ h: Double, _ s: Double, _ l: Double, titre: (Double, Double, Double)) -> [Int] {
+        let g = min(1, s * 1.4)
+        return [couleur(h, 0.12 * g, 0.17), lisible(h + titre.0, titre.1, titre.2, sur: 0xFFFFFF), lisible(h, s, l, sur: 0xFFFFFF), couleur(h, 0.6 * g, 0.965), couleur(h, 0.45 * g, 0.87), lisible(h, 0.12 * g, 0.46, sur: 0xFFFFFF)]
+    }
+    static func palette(depuis k: Int) -> [Int] { let t = teinte(k); return palette(t.h, t.s, 0.42, titre: (0, t.s * 0.7, 0.22)) }
+    static let noms = ["Rouge", "Vermillon", "Corail", "Orange", "Ambre", "Or", "Citron", "Anis", "Tilleul", "Pomme", "Prairie", "Fougère", "Trèfle", "Sapin", "Jade", "Menthe", "Eucalyptus", "Lagon", "Turquoise", "Canard", "Ciel", "Azur", "Cobalt", "Saphir", "Indigo", "Iris", "Violette", "Améthyste", "Prune", "Lilas", "Orchidée", "Magenta", "Fuchsia", "Pivoine", "Framboise", "Rubis"]
+    static func pastille(_ i: Int) -> Int { couleur(Double(i) * 10, 0.7, 0.55) }
+}
+/// La rangée de couleurs qui trie les thèmes.
+struct TriTeinte: View {
+    @Binding var choix: Int
+    init(choix: Binding<Int>) { _choix = choix }
+    var body: some View {
+        ScrollView(.horizontal) {
+            HStack(spacing: 2) {
+                Button { choix = -1 } label: { Text("Toutes").font(.system(size: pt(12), weight: .medium)).padding(.horizontal, 11).frame(height: doigt(26)).background(Color.primary.opacity(choix < 0 ? 0.1 : 0.04), in: .capsule).contentShape(.rect) }.buttonStyle(.plain).accessibilityAddTraits(choix < 0 ? .isSelected : [])
+                ForEach(0..<Palettes.noms.count, id: \.self) { i in
+                    Button { choix = choix == i ? -1 : i } label: { Circle().fill(couleurDe(Palettes.pastille(i))).frame(width: 22, height: 22).padding(4).overlay(Circle().strokeBorder(Color.primary.opacity(choix == i ? 0.6 : 0), lineWidth: 2)).frame(width: doigt(28), height: doigt(28)).contentShape(.rect) }
+                        .buttonStyle(.plain).accessibilityLabel(Palettes.noms[i]).accessibilityAddTraits(choix == i ? .isSelected : [])
+                }
+            }
+        }
+        .scrollIndicators(.never)
+    }
+}

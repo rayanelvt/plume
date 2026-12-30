@@ -51,6 +51,8 @@ NS_ASSUME_NONNULL_BEGIN
 - (void)regleObjet:(NSDictionary<NSString *, id> *)a NS_SWIFT_NAME(regleObjet(_:));
 /// Polices, couleurs et tableaux de tout le document.
 - (void)habille:(NSDictionary<NSString *, id> *)t NS_SWIFT_NAME(habille(_:));
+/// Les six couleurs du thème posé sur ce document, ou rien.
+@property (readonly, nullable) NSArray<NSNumber *> *paletteTheme;
 /// [commande, nom]
 @property (readonly) NSArray<NSArray<NSString *> *> *commandes;
 @end
@@ -60,6 +62,8 @@ NS_ASSUME_NONNULL_BEGIN
 @property (class, readonly) NSArray<NSDictionary<NSString *, id> *> *themes;
 @property (class, readonly) NSString *theme;
 + (void)choisisTheme:(NSString *)ident;
+/// Un thème d'après son identifiant, même calculé (g-accent-fond-nuit).
++ (NSDictionary<NSString *, id> *)themeDe:(NSString *)ident NS_SWIFT_NAME(theme(de:));
 /// Un thème à soi : une couleur, un fond. Rend son identifiant.
 + (NSString *)compose:(NSString *)nom accent:(int)k fond:(int)f sombre:(BOOL)nuit NS_SWIFT_NAME(compose(_:accent:fond:sombre:));
 + (void)oublie:(NSString *)ident;

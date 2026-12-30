@@ -454,11 +454,22 @@ static void ensemble(const uno::Reference<frame::XModel> &m, NSString *titre, vo
     [self bientot];
     return fait;
 }
+/// Les titres tout prêts que le document utilise prennent les couleurs du thème ; leur forme ne change pas.
+static void reteint(const uno::Reference<container::XNameAccess> &f, NSArray<NSDictionary<NSString *, id> *> *l) {
+    if (!f.is()) return;
+    for (NSDictionary *t in l) try {
+        OUString o = versUno(t[@"nom"]); if (!f->hasByName(o)) continue;
+        uno::Reference<beans::XPropertySet> p; f->getByName(o) >>= p; if (!p.is()) continue;
+        p->setPropertyValue(OUString("CharColor"), uno::Any(sal_Int32([t[@"encre"] intValue]))); p->setPropertyValue(OUString("ParaBackColor"), uno::Any(sal_Int32([t[@"fond"] intValue]))); p->setPropertyValue(OUString("CharBackColor"), uno::Any(sal_Int32([t[@"feutre"] intValue])));
+        for (const char *n : {"TopBorder", "BottomBorder", "LeftBorder", "RightBorder"}) { table::BorderLine2 b; OUString q = OUString::createFromAscii(n); if ((p->getPropertyValue(q) >>= b) && b.LineWidth) { b.Color = [t[@"trait"] intValue]; p->setPropertyValue(q, uno::Any(b)); } }
+    } catch (const uno::Exception &) {}
+}
 - (void)poseTitre:(NSDictionary<NSString *, id> *)t {
     auto m = self.modele; auto f = [self famille:"ParagraphStyles"]; NSString *nom = t[@"nom"];
     ensemble(m, @"Modèle de titre", ^{
         uno::Reference<container::XNameContainer> c(f, uno::UNO_QUERY); uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY); if (!c.is() || !u.is()) return;
-        if (!c->hasByName(versUno(nom))) {
+        if (c->hasByName(versUno(nom))) reteint(c, @[t]); // déjà là : il reprend les couleurs du thème
+        else {
             uno::Reference<style::XStyle> s(u->createInstance(OUString("com.sun.star.style.ParagraphStyle")), uno::UNO_QUERY); if (!s.is()) return;
             c->insertByName(versUno(nom), uno::Any(s)); BOOL petit = [t[@"petit"] boolValue]; s->setParentStyle(petit ? OUString("Heading 2") : OUString("Heading 1"));
             uno::Reference<beans::XPropertySet> p(s, uno::UNO_QUERY);
@@ -473,6 +484,7 @@ static void ensemble(const uno::Reference<frame::XModel> &m, NSString *titre, vo
             NSArray<NSNumber *> *w = t[@"traits"], *g = t[@"marges"]; const char *cotes[4] = {"Top", "Bottom", "Left", "Right"};
             for (int i = 0; i < 4; i++) {
                 table::BorderLine2 b; b.Color = entier1(@"trait", 0); b.LineWidth = w ? w[i].intValue : 0; b.OuterLineWidth = sal_Int16(b.LineWidth);
+                if (int q = entier1(@"ligne", 0); q && b.LineWidth) { b.LineStyle = sal_Int16(q); if (q == 3) { b.OuterLineWidth = b.InnerLineWidth = b.LineDistance = sal_Int16(b.LineWidth / 3); } } // 1 points, 2 tirets, 3 double
                 met1((std::string(cotes[i]) + "Border").c_str(), uno::Any(b)); met1((std::string(cotes[i]) + "BorderDistance").c_str(), uno::Any(sal_Int32(g ? g[i].intValue : 0)));
             }
             met1("FollowStyle", uno::Any(OUString("Standard")));

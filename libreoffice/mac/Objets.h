@@ -4,6 +4,10 @@
 #include <com/sun/star/awt/InvalidateStyle.hpp>
 #include <com/sun/star/awt/XWindowPeer.hpp>
 #include <com/sun/star/beans/XPropertySetInfo.hpp>
+#include <com/sun/star/beans/PropertyAttribute.hpp>
+#include <com/sun/star/beans/XPropertyContainer.hpp>
+#include <com/sun/star/document/XDocumentProperties.hpp>
+#include <com/sun/star/document/XDocumentPropertiesSupplier.hpp>
 #include <com/sun/star/document/XEmbeddedObjectSupplier2.hpp>
 #include <com/sun/star/embed/XEmbeddedObject.hpp>
 #include <com/sun/star/chart/ChartDataCaption.hpp>
@@ -332,6 +336,27 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
 }
 
 // ---- Thèmes de document
+/// Le document retient son thème dans ses propriétés, pour le retrouver demain.
+- (NSArray<NSNumber *> *)paletteTheme {
+    try {
+        uno::Reference<document::XDocumentPropertiesSupplier> d(self.modele, uno::UNO_QUERY); if (!d.is()) return nil;
+        uno::Reference<beans::XPropertySet> p(d->getDocumentProperties()->getUserDefinedProperties(), uno::UNO_QUERY); OUString n("PlumeTheme"), v; if (!p.is() || !p->getPropertySetInfo()->hasPropertyByName(n) || !(p->getPropertyValue(n) >>= v)) return nil;
+        NSMutableArray *l = [NSMutableArray new]; for (NSString *x in [versNS(v) componentsSeparatedByString:@" "]) { unsigned k = 0; if ([[NSScanner scannerWithString:x] scanHexInt:&k]) [l addObject:@(int(k))]; }
+        if (l.count != 6) return nil;
+        // Thème annulé ou titres recolorés à la main : ce n'est plus le sien.
+        if (auto f = [self famille:"ParagraphStyles"]; f.is() && f->hasByName(OUString("Heading 1"))) { Prop s; f->getByName(OUString("Heading 1")) >>= s; sal_Int32 c = -1; if (s.is()) s->getPropertyValue(OUString("CharColor")) >>= c; if (c != [l[2] intValue]) return nil; }
+        return l;
+    } catch (const uno::Exception &) { return nil; }
+}
+- (void)retiensTheme:(NSArray<NSNumber *> *)k {
+    try {
+        uno::Reference<document::XDocumentPropertiesSupplier> d(self.modele, uno::UNO_QUERY); if (!d.is()) return;
+        auto c = d->getDocumentProperties()->getUserDefinedProperties(); uno::Reference<beans::XPropertySet> p(c, uno::UNO_QUERY); OUString n("PlumeTheme"); if (!c.is() || !p.is()) return;
+        NSMutableArray *l = [NSMutableArray new]; for (NSNumber *x in k) [l addObject:[NSString stringWithFormat:@"%06X", x.intValue]];
+        uno::Any v(versUno([l componentsJoinedByString:@" "]));
+        if (p->getPropertySetInfo()->hasPropertyByName(n)) p->setPropertyValue(n, v); else c->addProperty(n, beans::PropertyAttribute::REMOVABLE, v);
+    } catch (const uno::Exception &) {}
+}
 - (void)habille:(NSDictionary<NSString *, id> *)t {
     BOOL polices = [t[@"polices"] boolValue], couleurs = [t[@"couleurs"] boolValue], tableaux = [t[@"tableaux"] boolValue];
     NSArray<NSNumber *> *k = t[@"palette"]; if (k.count < 6) return; // encre, titre, accent, clair, doux, second
@@ -350,6 +375,7 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
                 if (polices) { police(p, OUString::createFromAscii(x.n) == "Quotations" ? fC : fT); if ([t[@"graisse"] boolValue] && OUString::createFromAscii(x.n) != "Quotations") met(p, "CharWeight", uno::Any([t[@"graisse"] floatValue])); }
                 if (couleurs) met(p, "CharColor", uno::Any(sal_Int32(x.c)));
             }
+            if (couleurs) { reteint(f, t[@"modeles"]); [self retiensTheme:k]; }
             if (couleurs) if (auto c = [self famille:"CharacterStyles"]; c.is() && c->hasByName(OUString("Internet link"))) { Prop p; c->getByName(OUString("Internet link")) >>= p; met(p, "CharColor", uno::Any(sal_Int32(accent))); }
             if (tableaux) {
                 uno::Reference<text::XTextTablesSupplier> s(m, uno::UNO_QUERY); uno::Reference<container::XIndexAccess> l(s.is() ? s->getTextTables() : uno::Reference<container::XNameAccess>(), uno::UNO_QUERY);

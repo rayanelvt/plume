@@ -37,7 +37,7 @@ final class RoueCouleur: UINavigationController, Passagere, UIColorPickerViewCon
     override var preferredContentSize: CGSize { get { Self.mesure } set { super.preferredContentSize = Self.mesure } }
     override func preferredContentSizeDidChange(forChildContentContainer c: any UIContentContainer) {}
     static func nouvelle(_ titre: String, _ depart: Int?, _ sans: String, _ f: @escaping (Int) -> Void) -> RoueCouleur {
-        let c = Nuancier.nuancier(); c.supportsAlpha = false; c.navigationItem.title = titre // « title » s'écrirait une deuxième fois dans le nuancier
+        let c = NuancierPret.nuancier(); c.supportsAlpha = false; c.navigationItem.title = titre // « title » s'écrirait une deuxième fois dans le nuancier
         if let depart, depart >= 0 { c.selectedColor = UIColor(red: CGFloat(depart >> 16 & 255) / 255, green: CGFloat(depart >> 8 & 255) / 255, blue: CGFloat(depart & 255) / 255, alpha: 1) }
         let n = RoueCouleur(rootViewController: c); n.choisis = f; c.delegate = n; n.preferredContentSize = mesure
         c.navigationItem.leftBarButtonItem = UIBarButtonItem(title: sans, primaryAction: UIAction(title: sans) { [weak n] _ in f(-1); n?.presentingViewController?.dismiss(animated: true) })
@@ -54,7 +54,7 @@ final class RoueCouleur: UINavigationController, Passagere, UIColorPickerViewCon
 /// Une fenêtre qui ne prend jamais le clavier à la page.
 private final class FenetreMuette: UIWindow { override var canBecomeKey: Bool { false } }
 /// Le nuancier d'Apple, prêt d'avance et gardé d'une ouverture à l'autre.
-@MainActor enum Nuancier {
+@MainActor enum NuancierPret {
     static func prepare() { reveillePalette(20) }
     /// Jamais sous les yeux de qui travaille : à l'accueil, pendant l'ouverture d'un document, ou après un vrai moment de calme.
     private static var gene: Bool { Seance.seule.feuille != nil && !Seance.seule.charge && Saisie.dernier.timeIntervalSinceNow > -8 }

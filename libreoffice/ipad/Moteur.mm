@@ -261,6 +261,7 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
 @implementation Pont
 + (void)initialize { if (self == Pont.class && !actuel) actuel = themeNomme([NSUserDefaults.standardUserDefaults stringForKey:@"plume.theme"] ?: @"clair"); }
 + (NSArray *)themes { return themes(); }
++ (NSDictionary *)themeDe:(NSString *)i { return themeNomme(i); }
 + (NSString *)theme { return actuel[@"id"]; }
 + (void)choisisTheme:(NSString *)i { actuel = themeNomme(i); [NSUserDefaults.standardUserDefaults setObject:i forKey:@"plume.theme"]; }
 + (NSString *)compose:(NSString *)nom accent:(int)k fond:(int)f sombre:(BOOL)nuit {
