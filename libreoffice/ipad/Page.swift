@@ -51,7 +51,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         for v in [debut, fin] { v.frame = CGRect(x: 0, y: 0, width: 44, height: 44); v.isHidden = true; let r = CALayer(); r.frame = CGRect(x: 16, y: 16, width: 12, height: 12); r.cornerRadius = 6; v.layer.addSublayer(r); fond.addSubview(v); v.addGestureRecognizer(UIPanGestureRecognizer(target: self, action: #selector(poignee))) }
         let un = UITapGestureRecognizer(target: self, action: #selector(touche1)), long = UILongPressGestureRecognizer(target: self, action: #selector(appui)), tire = UIPanGestureRecognizer(target: self, action: #selector(glisse)), droit = UITapGestureRecognizer(target: self, action: #selector(clicDroit))
         droit.buttonMaskRequired = .secondary; droit.allowedTouchTypes = [UITouch.TouchType.indirectPointer.rawValue as NSNumber]
-        un.delegate = self; tire.delegate = self; tire.maximumNumberOfTouches = 1; geste = tire
+        un.delegate = self; tire.delegate = self; appuiLong = long; tire.maximumNumberOfTouches = 1; geste = tire
         for g in [un, long, tire, droit] { fond.addGestureRecognizer(g) }
         defile.panGestureRecognizer.require(toFail: tire)
         curseurClignote()
@@ -299,7 +299,11 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     }
     private func fini() { DispatchQueue.main.asyncAfter(deadline: .now() + 0.25) { [self] in if Pont.enMain { _ = Pont.surligne(Pont.feutre) } } }
     @objc private func appui(_ g: UILongPressGestureRecognizer) {
+        // Sur un objet choisi, garder le doigt posé puis tirer le déplace ; le menu ne vient que si le doigt se lève sans avoir bougé.
+        if tenu, g.state == .ended { tenu = false; let p = g.location(in: fond), d = document(p); lieuMenu = p; feuille?.souris(0, a: d, fois: 1, bouton: 4, touches: 0); feuille?.souris(1, a: d, fois: 1, bouton: 4, touches: 0); return }
+        if g.state == .cancelled || g.state == .failed { tenu = false }
         guard g.state == .began, dessine == nil else { return }
+        if !objet.isNull, objet.contains(document(g.location(in: fond))) { if geste?.state != .changed { tenu = true; UISelectionFeedbackGenerator().selectionChanged() }; return }
         let p = g.location(in: fond), d = document(p), dedans = selection.contains { $0.contains(d) } || objet.contains(d)
         vise = d; doigt = CACurrentMediaTime(); UISelectionFeedbackGenerator().selectionChanged(); if clavier { becomeFirstResponder() }
         if !dedans { for n: Int32 in [1, 2] { feuille?.souris(0, a: d, fois: n, bouton: 1, touches: 0); feuille?.souris(1, a: d, fois: n, bouton: 1, touches: 0) } }
@@ -312,7 +316,9 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     @objc private func clicDroit(_ g: UITapGestureRecognizer) { lieuMenu = g.location(in: fond); let d = document(lieuMenu); feuille?.souris(0, a: d, fois: 1, bouton: 4, touches: 0); feuille?.souris(1, a: d, fois: 1, bouton: 4, touches: 0) }
     func menu(_ m: NSMenu) { m.montre(CGRect(x: lieuMenu.x, y: lieuMenu.y, width: 1, height: 1), fond) }
 
-    private var poigneeObjet = false
+    private var poigneeObjet = false, tenu = false
+    private weak var appuiLong: UIGestureRecognizer?
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldRecognizeSimultaneouslyWith o: UIGestureRecognizer) -> Bool { g === geste && o === appuiLong && !objet.isNull && dessine == nil }
     /// Un doigt fait défiler ; il tire un objet choisi, ou écrit au feutre. Le Pencil et la souris choisissent du texte.
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
         guard g === geste else { return true }
@@ -367,7 +373,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     private func tireObjet(_ g: UIPanGestureRecognizer, _ p: CGPoint, _ t: CGPoint) {
         let a = CGPoint(x: p.x - t.x, y: p.y - t.y)
         if g.state == .began {
-            depart = ecran(objet); prise = priseSous(a); aimante = false; retireFantome()
+            tenu = false; depart = ecran(objet); prise = priseSous(a); aimante = false; retireFantome()
             if let v = fond.resizableSnapshotView(from: depart, afterScreenUpdates: false, withCapInsets: .zero) { v.frame = depart; v.alpha = 0.75; v.layer.shadowOpacity = 0.18; v.layer.shadowRadius = 10; v.layer.shadowOffset = CGSize(width: 0, height: 4); v.isUserInteractionEnabled = false; fond.addSubview(v); fantome = v }
             UIView.animate(withDuration: 0.12) { [self] in outils.alpha = 0 }
         }
@@ -390,7 +396,15 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         let q = CGMutablePath(); if prise != nil && prises.count < 8 { q.move(to: prises.map(surPage).max { hypot($0.x - prise!.x, $0.y - prise!.y) < hypot($1.x - prise!.x, $1.y - prise!.y) } ?? a); q.addLine(to: but) } else { q.addRect(r) }; cadre.path = q; CATransaction.commit()
         if g.state == .changed { bord(g) }
         if g.state == .ended {
-            encre.path = nil; encre.lineWidth = 2.5; feuille?.tire(0, a: document(prise ?? a)); feuille?.tire(1, a: document(but)); depart = .null
+            encre.path = nil; encre.lineWidth = 2.5; let de = document(prise ?? a), vers = document(but), avant = objet; feuille?.tire(0, a: de); feuille?.tire(1, a: vers); depart = .null
+            // Il arrive au moteur d'ignorer le geste : on le refait une fois plutôt que de laisser la forme revenir en arrière.
+            if hypot(vers.x - de.x, vers.y - de.y) > 60 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [self] in
+                guard objet == avant, g.state != .began, g.state != .changed else { return }
+                #if ESSAI
+                NSLog("ESSAI geste refait")
+                #endif
+                feuille?.tire(0, a: de); feuille?.tire(1, a: vers)
+            } }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [self] in if g.state != .changed, g.state != .began { retireFantome(); decore(); UIView.animate(withDuration: 0.15) { [self] in outils.alpha = objet.isNull ? 0 : 1 } } }
         } else if g.state == .cancelled || g.state == .failed { encre.path = nil; encre.lineWidth = 2.5; depart = .null; retireFantome(); decore(); outils.alpha = objet.isNull ? 0 : 1 }
     }

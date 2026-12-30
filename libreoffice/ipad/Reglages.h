@@ -122,7 +122,7 @@ static std::vector<uno::Reference<beans::XPropertySet>> notes(const uno::Referen
     return @{};
 }
 - (void)reglage:(NSString *)quoi avec:(NSDictionary<NSString *, id> *)a {
-    surMoteur(^{
+    [self ensuite:^{
         auto m = self.modele; auto c = self.curseur; if (!m.is()) return;
         ensemble(m, quoi, ^{
             if ([quoi isEqual:@"Informations"]) {
@@ -333,7 +333,7 @@ static std::vector<uno::Reference<beans::XPropertySet>> notes(const uno::Referen
         // Les numéros de lignes, entre autres, changent sans que le moteur redemande la page.
         dispatch_async(dispatch_get_main_queue(), ^{ [self.ecran nouvelle:LOK_CALLBACK_INVALIDATE_TILES texte:@"EMPTY"]; });
         [self bientot];
-    });
+    }];
 }
 /// « Figure 1 : … » sous l'image, « Tableau 1 : … » sous le tableau ; le numéro suit tout seul.
 - (void)poseLegende:(NSString *)t {
@@ -401,7 +401,7 @@ static void morceaux(const uno::Reference<text::XText> &t, std::vector<uno::Refe
     } catch (const uno::Exception &e) { NSLog(@"Plume, orthographe : %@", versNS(e.Message)); }
     return nil;
 }
-- (void)remplaceChoix:(NSString *)t { surMoteur(^{ ensemble(self.modele, @"Remplacer", ^{ auto l = [self choix]; if (l.size()) l[0]->setString(versUno(t)); }); [self bientot]; }); }
+- (void)remplaceChoix:(NSString *)t { [self ensuite:^{ ensemble(self.modele, @"Remplacer", ^{ auto l = [self choix]; if (l.size()) l[0]->setString(versUno(t)); }); [self bientot]; }]; }
 - (void)apprends:(NSString *)mot toujours:(BOOL)oui {
     surMoteur(^{
         auto l = linguistic2::DictionaryList::create(contexte()); auto d = l->getDictionaryByName(oui ? OUString("standard.dic") : OUString("IgnoreAllList"));

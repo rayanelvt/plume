@@ -251,7 +251,9 @@ final class Doigt: XCTestCase {
         mot.press(forDuration: 1); dors(1); photo("appui long sur le mot"); let q = choisi(); juge(q.count > 2 && !q.contains(" "), "l'appui long choisit un mot (\(q))")
         if ligne("Copier") {
             demande("touche 9221"); dors(0.5); app.typeText("\nCollé : "); dors(1); 
-            demande("cmd Paste"); dors(2); demande("cmd SelectAll"); let t = choisi(); juge(t.contains("Collé : " + q), "copier puis coller"); if !t.contains("Collé : " + q) { dit("   lu : " + t.suffix(300)) }; photo("colle")
+            demande("cmd Paste"); var t = ""; for _ in 0..<5 { dors(2); demande("cmd SelectAll"); t = choisi(); if t.contains("Collé : " + q) { break } }; juge(t.contains("Collé : " + q), "copier puis coller"); if !t.contains("Collé : " + q) { dit("   lu : " + t.suffix(300)) }; photo("colle")
+            // Taper vite puis coller aussitôt : le collage vient après la dernière lettre.
+            demande("touche 9221"); dors(0.5); app.typeText("\nUne phrase tapée vite et sans attendre : "); demande("cmd Paste"); var v = ""; for _ in 0..<5 { dors(1.5); demande("cmd SelectAll"); v = choisi(); if v.contains("sans attendre : " + q) { break } }; juge(v.contains("sans attendre : " + q), "coller aussitôt après avoir tapé garde l'ordre")
         }
         demande("cmd SelectAll"); let avant = choisi(); demande("touche 9220"); dors(0.8); mot.press(forDuration: 1); dors(1); let c = choisi()
         if ligne("Couper") { demande("cmd SelectAll"); let t = choisi(); juge(!c.isEmpty && !c.contains(" ") && avant.count - t.count >= c.count && avant.count - t.count <= c.count + 1, "couper retire le mot (\(c))"); photo("coupe"); demande("cmd Undo"); dors(1); demande("cmd SelectAll"); juge(choisi() == avant, "annuler le remet") }
@@ -369,6 +371,12 @@ final class Doigt: XCTestCase {
         pose("Rectangle"); var a = releve(); juge(a["objet"] == 1, "la forme posée est choisie"); juge((a["prises"] ?? 0) >= 8, "ses poignées sont là (\(a["prises"] ?? 0))"); photo("forme posee")
         point(a["ox"] ?? 0, a["oy"] ?? 0).press(forDuration: 0.05, thenDragTo: point((a["ox"] ?? 0) + 130, (a["oy"] ?? 0) - 60)); dors(2.5); var b = releve()
         juge(abs((b["ox"] ?? 0) - (a["ox"] ?? 0) - 130) < 14 && abs((b["oy"] ?? 0) - (a["oy"] ?? 0) + 60) < 14, "la forme suit le doigt (\((b["ox"] ?? 0) - (a["ox"] ?? 0)), \((b["oy"] ?? 0) - (a["oy"] ?? 0)))"); juge(b["y"] == a["y"], "la page ne bouge pas pendant ce temps"); photo("forme deplacee"); dit("   \(a) \(b)")
+        // Encore, plusieurs fois, et en gardant d'abord le doigt posé : la forme doit suivre à chaque fois.
+        for (i, (x, y, tenu)) in [(-130, 60, 0.05), (110, 50, 0.05), (-110, -50, 0.9), (120, 40, 0.3), (-120, -40, 0.05)].enumerated() {
+            a = releve(); point(a["ox"] ?? 0, a["oy"] ?? 0).press(forDuration: tenu, thenDragTo: point((a["ox"] ?? 0) + x, (a["oy"] ?? 0) + y)); dors(2.5); b = releve(); let dx = (b["ox"] ?? 0) - (a["ox"] ?? 0), dy = (b["oy"] ?? 0) - (a["oy"] ?? 0)
+            juge(abs(dx - x) < 16 && abs(dy - y) < 16, "déplacement \(i + 2), doigt posé \(tenu) s (\(dx), \(dy))")
+        }
+        a = releve(); point(a["ox"] ?? 0, a["oy"] ?? 0).press(forDuration: 1); dors(1.5); photo("menu de la forme"); juge(app.popovers.firstMatch.exists, "un appui long sans bouger ouvre le menu de la forme"); ferme(); dors(1); b = releve(); if b["objet"] != 1 { point(a["ox"] ?? 0, a["oy"] ?? 0).tap(); dors(1.5); b = releve() }
         a = b; let e = 130.0 / 100 / 15; let dx = Int(Double(a["ol"] ?? 0) * e / 2), dy = Int(Double(a["oh"] ?? 0) * e / 2)
         point((a["ox"] ?? 0) + dx, (a["oy"] ?? 0) + dy).press(forDuration: 0.05, thenDragTo: point((a["ox"] ?? 0) + dx + 90, (a["oy"] ?? 0) + dy + 70)); dors(2.5); b = releve()
         juge((b["ol"] ?? 0) > (a["ol"] ?? 0) + 500 && (b["oh"] ?? 0) > (a["oh"] ?? 0) + 400, "tirer un coin agrandit (\(a["ol"] ?? 0)×\(a["oh"] ?? 0) → \(b["ol"] ?? 0)×\(b["oh"] ?? 0))"); photo("forme agrandie")

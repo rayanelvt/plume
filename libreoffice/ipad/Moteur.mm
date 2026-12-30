@@ -49,6 +49,7 @@ static NSString *(^motDePasse)(void);
     void *moi;
     BOOL attend, cadreOuvert;
 }
+- (void)ensuite:(void (^)(void))f;
 @end
 @interface Fenetre (Document)
 - (BOOL)peint:(int)couleur;
@@ -221,8 +222,10 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
 - (void)ferme:(unsigned)w { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->postWindow(d, w, LOK_WINDOW_CLOSE, nullptr); }]; }
 // Copier, coller, enregistrer
 - (NSString *)selection:(NSString *)type { char *u = nullptr, *s = doc ? doc->pClass->getTextSelection(doc, type.UTF8String, &u) : nullptr; NSString *r = s ? [NSString stringWithUTF8String:s] : nil; free(s); free(u); return r; }
-- (void)colle:(NSData *)n type:(NSString *)t { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->paste(d, t.UTF8String, (const char *)n.bytes, n.length); }]; [self bientot]; }
-- (void)envoie:(NSString *)cmd { NSString *c = [cmd hasPrefix:@".uno:"] ? cmd : [@".uno:" stringByAppendingString:cmd]; surMoteur(^{ envoie(self->cadre, c); [self bientot]; }); }
+/// Après tout ce qui a déjà été tapé ou touché : une commande ne double jamais les lettres encore en route.
+- (void)ensuite:(void (^)(void))f { [self fais:^(LibreOfficeKitDocument *) { surMoteur(f); }]; }
+- (void)colle:(NSData *)n type:(NSString *)t { [self ensuite:^{ if (self->doc) self->doc->pClass->paste(self->doc, t.UTF8String, (const char *)n.bytes, n.length); [self bientot]; }]; }
+- (void)envoie:(NSString *)cmd { NSString *c = [cmd hasPrefix:@".uno:"] ? cmd : [@".uno:" stringByAppendingString:cmd]; [self ensuite:^{ envoie(self->cadre, c); [self bientot]; }]; }
 - (BOOL)change { try { uno::Reference<util::XModifiable> m(self.modele, uno::UNO_QUERY); return m.is() && m->isModified(); } catch (const uno::Exception &) { return YES; } }
 - (void)enregistre:(BOOL)termine { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->postUnoCommand(d, ".uno:Save", termine ? "{\"DontTerminateEdit\":{\"type\":\"boolean\",\"value\":false}}" : "{\"DontTerminateEdit\":{\"type\":\"boolean\",\"value\":true}}", true); }]; }
 - (BOOL)exporte:(NSURL *)u format:(NSString *)f { return doc && doc->pClass->saveAs(doc, u.absoluteString.UTF8String, f.UTF8String, nullptr); }
