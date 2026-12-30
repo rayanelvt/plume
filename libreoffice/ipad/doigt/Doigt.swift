@@ -365,7 +365,7 @@ final class Doigt: XCTestCase {
     func testFormes() {
         guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
         func pose(_ n: String) { onglet("Insertion"); if ouvre("Forme", "Insertion") { let b = bouton(n); juge(b.waitForExistence(timeout: 5), "la forme « \(n) » est dans la liste"); touche(b); dors(2.5) } }
-        if ouvre("Forme", "Insertion") { photo("liste des formes"); let l = app.popovers.firstMatch.buttons.allElementsBoundByIndex.prefix(24).map(\.label); dit("   formes : \(l)"); ferme() }
+        onglet("Insertion"); if ouvre("Forme", "Insertion") { photo("liste des formes"); let l = app.popovers.firstMatch.buttons.allElementsBoundByIndex.prefix(24).map(\.label); dit("   formes : \(l)"); ferme() }
         pose("Rectangle"); var a = releve(); juge(a["objet"] == 1, "la forme posée est choisie"); juge((a["prises"] ?? 0) >= 8, "ses poignées sont là (\(a["prises"] ?? 0))"); photo("forme posee")
         point(a["ox"] ?? 0, a["oy"] ?? 0).press(forDuration: 0.05, thenDragTo: point((a["ox"] ?? 0) + 130, (a["oy"] ?? 0) - 60)); dors(2.5); var b = releve()
         juge(abs((b["ox"] ?? 0) - (a["ox"] ?? 0) - 130) < 14 && abs((b["oy"] ?? 0) - (a["oy"] ?? 0) + 60) < 14, "la forme suit le doigt (\((b["ox"] ?? 0) - (a["ox"] ?? 0)), \((b["oy"] ?? 0) - (a["oy"] ?? 0)))"); juge(b["y"] == a["y"], "la page ne bouge pas pendant ce temps"); photo("forme deplacee"); dit("   \(a) \(b)")
