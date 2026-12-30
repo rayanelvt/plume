@@ -127,7 +127,11 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         s.zoomScale = 1; mesure(); zoome(z)
         defile.contentOffset = borne(CGPoint(x: (c.x - marge) / avant * e + marge + fond.frame.minX - o.x, y: (c.y - marge) / avant * e + marge + fond.frame.minY - o.y)); montre(); defilement()
     }
-    func scrollViewDidScroll(_ s: UIScrollView) { if s.zoomScale == 1 { montre(); defilement() } }
+    func scrollViewDidScroll(_ s: UIScrollView) {
+        #if ESSAI
+        if !s.isTracking, !s.isDecelerating { NSLog("ESSAI glisse y=%d bas=%d haut=%d %@", Int(s.contentOffset.y), Int(s.contentInset.bottom), Int(s.contentSize.height), Thread.callStackSymbols.dropFirst(2).prefix(9).map { String($0.split(separator: " ", omittingEmptySubsequences: true).dropFirst(3).joined(separator: " ").prefix(70)) }.joined(separator: " < ")) }
+        #endif
+        if s.zoomScale == 1 { montre(); defilement() } }
 
     /// Du document vers la vue, et retour.
     func ecran(_ r: CGRect) -> CGRect { CGRect(x: r.minX * e + marge, y: r.minY * e + marge, width: r.width * e, height: r.height * e) }
