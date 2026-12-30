@@ -242,10 +242,10 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     }
     /// Le clavier de l'écran cache le bas de la page.
     var sousClavier: Bool { defile.contentInset.bottom > 120 }
-    private var prise = 0.0
+    private var demandeA = 0.0
     /// Le clavier vient d'être demandé : il va peut-être monter.
-    var clavierArrive: Bool { isFirstResponder && CACurrentMediaTime() - prise < 1.5 }
-    @discardableResult override func becomeFirstResponder() -> Bool { if !isFirstResponder { prise = CACurrentMediaTime() }; return super.becomeFirstResponder() }
+    var clavierArrive: Bool { isFirstResponder && CACurrentMediaTime() - demandeA < 1.5 }
+    @discardableResult override func becomeFirstResponder() -> Bool { if !isFirstResponder { demandeA = CACurrentMediaTime() }; return super.becomeFirstResponder() }
     @objc private func clavierBouge(_ n: Notification) {
         guard let f = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect, let w = window else { return }
         // Un clavier flottant ou coupé en deux ne cache pas le bas de la page.
