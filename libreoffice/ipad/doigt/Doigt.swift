@@ -93,7 +93,7 @@ final class Doigt: XCTestCase {
         guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
         demande("tape 2308 2308 2"); photo("mot choisi")
         choisis("Taille", "Accueil", "24", "24", "lis FontHeight")
-        choisis("Alignement", "Accueil", "Centrer", "\"coche\": 1", "lis CenterPara"); choisis("Alignement", "Accueil", "Aligner à gauche", "\"coche\": 1", "lis StartPara"); if ouvre("Paragraphe et retraits", "Accueil") { let b = bouton("Plus : Interligne"); if b.waitForExistence(timeout: 4) { touche(b); dors(1) }; juge(demande("situation").contains("1.05"), "l'interligne change"); ferme() }
+        choisis("Alignement", "Accueil", "Centrer", "\"coche\": 1", "lis CenterPara"); choisis("Alignement", "Accueil", "Aligner à gauche", "\"coche\": 1", "lis StartPara"); if ouvre("Paragraphe et retraits", "Accueil") { let b = bouton("Plus : Interligne"); if b.waitForExistence(timeout: 4) { touche(b); dors(1) }; let il = demande("situation").components(separatedBy: "interligne = ").last?.prefix(6) ?? ""; juge(il.contains("1.3"), "l'interligne passe de 1,25 à 1,30 (\(il))"); ferme() }
         for b in ["Styles", "Plus d'outils", "Bordures", "Tableau"] { ouvre(b, "Accueil"); ferme() }
         // La police et la couleur : les écrans d'Apple
         let px = bouton("Police").frame.midX; if police("Accueil") { let avant = demande("lis CharFontName"); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: px, dy: 420)).tap(); dors(2.5); let r = demande("lis CharFontName"), v = { (t: String) in t.components(separatedBy: "\"valeur\": ").last?.prefix(24) ?? "" }; juge(v(avant) != v(r), "la police choisie s'applique"); dit("   " + r.suffix(160)); photo("police mise") }
