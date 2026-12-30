@@ -118,6 +118,10 @@ final class ListePolices: UIFontPickerViewController, UIFontPickerViewController
 
 @MainActor final class Garde: NSObject, UIPopoverPresentationControllerDelegate {
     weak var ecran: UIViewController?
+    /// Tant qu'une petite fenêtre est là ou va s'ouvrir, la page ne reprend pas le clavier : il l'écraserait.
+    static weak var courante: UIViewController?
+    static var prepare = false
+    static var retient: Bool { prepare || courante != nil }
     var vient = false, voulu = false
     var ferme: () -> Void = {}
     private var clavier = false
@@ -125,8 +129,8 @@ final class ListePolices: UIFontPickerViewController, UIFontPickerViewController
     func adaptivePresentationStyle(for c: UIPresentationController, traitCollection t: UITraitCollection) -> UIModalPresentationStyle { .none }
     func montre(_ v: any Passagere, sous a: UIView?, _ r: CGRect? = nil, sens: UIPopoverArrowDirection = [.up, .down]) {
         let p = Seance.seule.page; clavier = p.isFirstResponder || rend; rend = false; if clavier { p.resignFirstResponder() } // sans quoi le clavier l'écrase
-        ecran = v; v.modalPresentationStyle = .popover
-        v.partie = { [weak self] in guard let self else { return }; ecran = nil; ferme(); if clavier, dessus()?.presentingViewController == nil { Seance.seule.page.becomeFirstResponder() } }
+        ecran = v; Self.courante = v; Self.prepare = false; v.modalPresentationStyle = .popover
+        v.partie = { [weak self, weak v] in if v == nil || Self.courante === v { Self.courante = nil }; guard let self else { return }; ecran = nil; ferme(); if clavier, dessus()?.presentingViewController == nil { Seance.seule.page.becomeFirstResponder() } }
         if let c = v.popoverPresentationController { c.delegate = self; c.sourceView = a; c.sourceRect = r ?? a?.bounds ?? .zero; c.permittedArrowDirections = sens; c.backgroundColor = UIColor(Ambiance.seule.theme.fond) }
         #if ESSAI
         NSLog("ESSAI TOUCHER fenetre demandée")
@@ -438,7 +442,7 @@ struct Defilable: ViewModifier { // toujours la même vue : changer de vue quand
     static func entete(_ f: Feuille, haut: Bool, _ ou: (UIView, CGRect)?) {
         // Le clavier part d'abord : la fenêtre se mesurait dans la place qu'il laissait.
         // Il peut aussi être en train de monter, demandé par le premier des deux touchers.
-        let p = Seance.seule.page; if p.sousClavier || p.clavierArrive { garde.rend = garde.rend || p.isFirstResponder; p.resignFirstResponder(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { entete(f, haut: haut, ou) }; return }
+        let p = Seance.seule.page; if p.sousClavier || p.clavierArrive { garde.rend = garde.rend || p.isFirstResponder; Garde.prepare = true; p.resignFirstResponder(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { entete(f, haut: haut, ou) }; return }
         let e = f.entete(haut: haut), t = { (k: String) in e[k] as? String ?? "" }, o = { (k: String) in e[k] as? Bool ?? false }; weak var ici: Bulle?
         let b = Bulle(rootView: AnyView(FicheEntete(feuille: f, haut: haut, ferme: { ici?.presentingViewController?.dismiss(animated: true) }, g: t("gauche"), c: t("centre"), d: t("droite"), premiere: o("premiere"), filet: o("filet"), la: o("la"))))
         ici = b; b.sizingOptions = .preferredContentSize; garde.montre(b, sous: ou?.0, ou?.1, sens: ou.map { v, r in r.midY > v.bounds.height * 0.3 && r.midY < v.bounds.height * 0.75 } == true ? [.left, .right] : [.up, .down]) // au milieu de l'écran : à côté, où elle tient en entier

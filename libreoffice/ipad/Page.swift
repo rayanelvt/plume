@@ -245,6 +245,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     private var demandeA = 0.0
     /// Le clavier vient d'être demandé : il va peut-être monter.
     var clavierArrive: Bool { isFirstResponder && CACurrentMediaTime() - demandeA < 1.5 }
+    override var canBecomeFirstResponder: Bool { !Garde.retient && super.canBecomeFirstResponder }
     @discardableResult override func becomeFirstResponder() -> Bool { if !isFirstResponder { demandeA = CACurrentMediaTime() }; return super.becomeFirstResponder() }
     @objc private func clavierBouge(_ n: Notification) {
         guard let f = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect, let w = window else { return }
