@@ -288,7 +288,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
     }
     /// Un menu près de ce qui est choisi dans la page.
     private func montreMenu(_ l: [Ligne2]) {
-        let r = page.selection.first.map(page.surEcran) ?? CGRect(x: page.bounds.midX, y: 90, width: 1, height: 1)
+        let r = page.surEcran(page.selection.first ?? page.place) // sinon, près du curseur
         let ici = page.bounds.insetBy(dx: 20, dy: 20).intersects(r) ? r : CGRect(x: page.bounds.midX, y: 90, width: 1, height: 1)
         Ligne2.menu(l).montre(ici, page)
     }
