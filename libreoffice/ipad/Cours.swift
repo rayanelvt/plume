@@ -4,8 +4,8 @@ import UIKit
 /// Les cours : de vrais dossiers et de vrais fichiers, les mêmes que dans l'app Fichiers (Sur mon iPad › Plume).
 @MainActor final class Classeur: ObservableObject {
     static let seul = Classeur()
-    enum Lieu: Equatable { case dossier(URL), recents, corbeille }
-    struct Element: Identifiable, Equatable { let url: URL; let nom: String; let date: Date; let dossier: Bool; var dedans = 0, dehors = false; var id: String { url.absoluteString } }
+    enum Lieu: Equatable { case dossier(URL), recents, favoris, corbeille }
+    struct Element: Identifiable, Equatable { let url: URL; let nom: String; let date: Date; let dossier: Bool; var dedans = 0, dehors = false, poids = 0; var id: String { url.absoluteString } }
     struct Jete: Identifiable { let id, nom, de: String; let date: Date; let dossier: Bool }
 
     @Published var lieu = Lieu.dossier(Seance.dossier) { didSet { if lieu != oldValue { choisis = []; choisit = false } } }
@@ -14,7 +14,9 @@ import UIKit
     @Published var aRanger: [URL] = []
     @Published private(set) var jetes: [Jete] = []
     @Published private(set) var annonce: (texte: String, ids: [String])?
-    @Published var parNom = UserDefaults.standard.bool(forKey: "plume.cours.nom") { didSet { UserDefaults.standard.set(parNom, forKey: "plume.cours.nom") } }
+    /// 0 : date, 1 : nom, 2 : taille, 3 : étiquette
+    @Published var ordre = UserDefaults.standard.integer(forKey: "plume.cours.ordre") { didSet { UserDefaults.standard.set(ordre, forKey: "plume.cours.ordre") } }
+    @Published var enListe = UserDefaults.standard.bool(forKey: "plume.cours.liste") { didSet { UserDefaults.standard.set(enListe, forKey: "plume.cours.liste") } }
     @Published private var tour = 0
 
     static let racine = Seance.dossier
@@ -42,20 +44,28 @@ import UIKit
     /// Où naît un nouveau document.
     var ici: URL { if case .dossier(let u) = lieu, g.fileExists(atPath: u.path) { return u }; return Self.racine }
     private func contenu(_ d: URL) -> [Element] {
-        let c: [URLResourceKey] = [.contentModificationDateKey, .isDirectoryKey]
+        let c: [URLResourceKey] = [.contentModificationDateKey, .isDirectoryKey, .fileSizeKey]
         return ((try? g.contentsOfDirectory(at: d, includingPropertiesForKeys: c, options: .skipsHiddenFiles)) ?? []).compactMap { u in
             let v = try? u.resourceValues(forKeys: Set(c)), dir = v?.isDirectory ?? false, date = v?.contentModificationDate ?? .distantPast
             if dir { return Self.chemin(u) == "Polices" ? nil : Element(url: u, nom: u.lastPathComponent, date: date, dossier: true) }
-            return Self.genres.contains(u.pathExtension.lowercased()) ? Element(url: u, nom: u.deletingPathExtension().lastPathComponent, date: date, dossier: false) : nil
+            return Self.genres.contains(u.pathExtension.lowercased()) ? Element(url: u, nom: u.deletingPathExtension().lastPathComponent, date: date, dossier: false, poids: v?.fileSize ?? 0) : nil
         }
     }
-    private func tri(_ l: [Element]) -> [Element] { l.sorted { parNom ? $0.nom.localizedStandardCompare($1.nom) == .orderedAscending : $0.date > $1.date } }
+    private func tri(_ l: [Element]) -> [Element] {
+        switch ordre {
+        case 1: return l.sorted { $0.nom.localizedStandardCompare($1.nom) == .orderedAscending }
+        case 2: return l.sorted { $0.poids > $1.poids }
+        case 3: return l.sorted { let a = etiquette($0.url), b = etiquette($1.url); return a == b ? $0.date > $1.date : a != 0 && (b == 0 || a < b) }
+        default: return l.sorted { $0.date > $1.date }
+        }
+    }
     func dossiers(_ d: URL) -> [Element] { contenu(d).filter(\.dossier).map { var e = $0; e.dedans = tous($0.url).count; return e }.sorted { $0.nom.localizedStandardCompare($1.nom) == .orderedAscending } }
     func documents(_ d: URL) -> [Element] { tri(contenu(d).filter { !$0.dossier }) }
     func tous(_ d: URL) -> [Element] { contenu(d).flatMap { $0.dossier ? tous($0.url) : [$0] } }
     var recents: [Element] {
         (tous(Self.racine) + Seance.seule.ailleurs.map { Element(url: $0.0, nom: $0.0.deletingPathExtension().lastPathComponent, date: $0.1, dossier: false, dehors: true) }).sorted { $0.date > $1.date }
     }
+    var favoris: [Element] { arbre().filter { favori($0.0) }.map { Element(url: $0.0, nom: $0.0.lastPathComponent, date: .now, dossier: true, dedans: tous($0.0).count) } + tri(tous(Self.racine).filter { favori($0.url) }) }
     /// Tous les dossiers, avec leur profondeur.
     func arbre(_ d: URL = Classeur.racine, _ n: Int = 0) -> [(URL, Int)] { dossiers(d).flatMap { [($0.url, n)] + arbre($0.url, n + 1) } }
     func cherche(_ q: String) -> [Element] { (arbre().map { Element(url: $0.0, nom: $0.0.lastPathComponent, date: .now, dossier: true, dedans: tous($0.0).count) } + recents).filter { $0.nom.localizedStandardContains(q) } }
@@ -63,13 +73,29 @@ import UIKit
     // MARK: Couleurs
 
     static let couleurs: [(String, Color)] = [("Bleu", .blue), ("Violet", .purple), ("Rose", .pink), ("Rouge", .red), ("Orange", .orange), ("Jaune", .yellow), ("Vert", .green), ("Turquoise", .teal), ("Gris", .gray)]
-    private var teintes: [String: Int] {
-        get { UserDefaults.standard.dictionary(forKey: "plume.cours.couleurs") as? [String: Int] ?? [:] }
-        set { UserDefaults.standard.set(newValue, forKey: "plume.cours.couleurs"); tour += 1 }
+    static let icones: [(String, String)] = [("Dossier", "folder.fill"), ("Livre", "book.fill"), ("Maths", "function"), ("Sciences", "flask.fill"), ("Physique", "atom"), ("Vivant", "leaf.fill"), ("Monde", "globe.europe.africa.fill"), ("Histoire", "building.columns.fill"), ("Langues", "character.bubble.fill"), ("Droit", "scalemass.fill"), ("Économie", "chart.line.uptrend.xyaxis"), ("Santé", "cross.case.fill"), ("Informatique", "desktopcomputer"), ("Arts", "paintpalette.fill"), ("Musique", "music.note"), ("Sport", "figure.run"), ("Diplôme", "graduationcap.fill"), ("Travail", "briefcase.fill"), ("Maison", "house.fill"), ("Cœur", "heart.fill"), ("Étoile", "star.fill")]
+    static let etiquettes: [(String, Color)] = [("Aucune", .clear), ("À réviser", .orange), ("Important", .red), ("En cours", .blue), ("Appris", .green)]
+    /// Des matières toutes prêtes : nom, couleur, icône.
+    static let matieres: [(String, Int, Int)] = [("Français", 2, 1), ("Maths", 0, 2), ("Histoire", 4, 7), ("Géographie", 7, 6), ("Anglais", 3, 8), ("Physique", 1, 4), ("Chimie", 6, 3), ("SVT", 6, 5), ("Philosophie", 1, 16), ("Droit", 0, 9), ("Économie", 5, 10), ("Médecine", 3, 11), ("Informatique", 8, 12), ("Arts", 2, 13), ("Musique", 1, 14), ("Sport", 4, 15)]
+    /// Ce que Plume sait de chaque chemin : couleur « t », icône « i », favori « f », étiquette « e ».
+    private var notes: [String: [String: Int]] {
+        get { UserDefaults.standard.dictionary(forKey: "plume.cours.notes") as? [String: [String: Int]] ?? [:] }
+        set { UserDefaults.standard.set(newValue, forKey: "plume.cours.notes"); tour += 1 }
     }
-    func teinte(_ u: URL) -> Int { min(max(teintes[Self.chemin(u) ?? ""] ?? 0, 0), Self.couleurs.count - 1) }
+    private func note(_ u: URL, _ k: String) -> Int { notes[Self.chemin(u) ?? ""]?[k] ?? 0 }
+    private func note(_ u: URL, _ k: String, _ v: Int) { guard let c = Self.chemin(u), !c.isEmpty else { return }; notes[c, default: [:]][k] = v }
+    /// Les notes suivent un fichier, ou tout un dossier, vers son nouveau chemin.
+    private func suis(_ a: String, _ b: String) { var t = notes; for (k, v) in notes where k == a || k.hasPrefix(a + "/") { t[k] = nil; t[b + String(k.dropFirst(a.count))] = v }; notes = t }
+    func teinte(_ u: URL) -> Int { min(max(note(u, "t"), 0), Self.couleurs.count - 1) }
     func couleur(_ u: URL) -> Color { Self.couleurs[teinte(u)].1 }
-    func teinte(_ u: URL, _ i: Int) { teintes[Self.chemin(u) ?? ""] = i }
+    func teinte(_ u: URL, _ i: Int) { note(u, "t", i) }
+    func icone(_ u: URL) -> Int { min(max(note(u, "i"), 0), Self.icones.count - 1) }
+    func icone(_ u: URL, _ i: Int) { note(u, "i", i) }
+    func symbole(_ u: URL) -> String { Self.icones[icone(u)].1 }
+    func favori(_ u: URL) -> Bool { note(u, "f") == 1 }
+    func favori(_ u: URL, _ v: Bool) { note(u, "f", v ? 1 : 0) }
+    func etiquette(_ u: URL) -> Int { min(max(note(u, "e"), 0), Self.etiquettes.count - 1) }
+    func etiquette(_ u: URL, _ i: Int) { note(u, "e", i) }
 
     // MARK: Ranger
 
@@ -88,7 +114,7 @@ import UIKit
         let images = l.compactMap { u in Self.chemin(u).map { (Seance.apercu(u.absoluteString), $0) } }
         do { try g.moveItem(at: a, to: b) } catch { Seance.dis("Déplacement impossible", error.localizedDescription); return false }
         for (i, c) in images { let v = Seance.apercu(Self.racine.appending(path: cb + c.dropFirst(ca.count)).absoluteString); try? g.removeItem(at: v); try? g.moveItem(at: i, to: v) }
-        if dir { var t = teintes; for (k, v) in t where k == ca || k.hasPrefix(ca + "/") { t[k] = nil; t[cb + k.dropFirst(ca.count)] = v }; teintes = t }
+        suis(ca, cb)
         return true
     }
     func cree(_ d: URL, _ apres: @escaping (URL) -> Void = { _ in }) {
@@ -98,6 +124,23 @@ import UIKit
             do { try g.createDirectory(at: u, withIntermediateDirectories: true) } catch { return Seance.dis("Dossier impossible", error.localizedDescription) }
             teinte(u, rang % (Self.couleurs.count - 1)); relis(); apres(u)
         }
+    }
+    func matiere(_ m: (String, Int, Int)) {
+        let u = Self.racine.appending(path: m.0); guard !g.fileExists(atPath: u.path), (try? g.createDirectory(at: u, withIntermediateDirectories: true)) != nil else { return }
+        teinte(u, m.1); icone(u, m.2); relis()
+    }
+    /// Copie dans ce dossier des fichiers venus d'ailleurs ; les originaux ne bougent pas.
+    func importe(_ d: URL) {
+        Partage.importe { [self] l in
+            var n = 0
+            for u in l where Self.genres.contains(u.pathExtension.lowercased()) { if (try? g.copyItem(at: u, to: Self.libre(u.deletingPathExtension().lastPathComponent, u.pathExtension, d))) != nil { n += 1 } }
+            relis(); dis(n == 0 ? "Aucun fichier importé" : n > 1 ? "\(n) documents importés" : "Document importé", [])
+        }
+    }
+    func infos(_ e: Element) {
+        let l = tous(e.url), poids = e.dossier ? l.reduce(0) { $0 + $1.poids } : ((try? e.url.resourceValues(forKeys: [.fileSizeKey]))?.fileSize ?? 0)
+        let f = ByteCountFormatter(); f.countStyle = .file
+        Seance.dis(e.nom, (e.dossier ? "\(l.count) cours" : "Modifié : " + quand((try? e.url.resourceValues(forKeys: [.contentModificationDateKey]))?.contentModificationDate ?? e.date) + "\nFormat : " + e.url.pathExtension.uppercased()) + "\nTaille : " + f.string(fromByteCount: Int64(poids)) + "\nDans Fichiers : Plume/" + (Self.chemin(e.url) ?? ""))
     }
     func renomme(_ e: Element) {
         Seance.demande(e.dossier ? "Nom du dossier" : "Nom du document", e.nom) { [self] n in
@@ -139,6 +182,7 @@ import UIKit
             let i = UUID().uuidString, d = Self.corbeille.appending(path: i), dir = (try? u.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
             do { try g.createDirectory(at: d, withIntermediateDirectories: true); try g.moveItem(at: u, to: d.appending(path: u.lastPathComponent)) } catch { try? g.removeItem(at: d); Seance.dis("Suppression impossible", error.localizedDescription); continue }
             fiches = [Jete(id: i, nom: u.lastPathComponent, de: Self.chemin(u.deletingLastPathComponent()) ?? "", date: .now, dossier: dir)] + fiches; ids.append(i)
+            suis(c, "corbeille:" + i)
             if lieu == .dossier(u) { lieu = .dossier(u.deletingLastPathComponent()) }
         }
         choisit = false; relis(); if !ids.isEmpty { dis(ids.count > 1 ? "\(ids.count) éléments supprimés" : "Supprimé", ids) }
@@ -147,12 +191,13 @@ import UIKit
         for j in fiches where ids.contains(j.id) {
             let d = j.de.isEmpty ? Self.racine : Self.racine.appending(path: j.de), a = Self.corbeille.appending(path: j.id).appending(path: j.nom), n = j.nom as NSString
             try? g.createDirectory(at: d, withIntermediateDirectories: true)
-            do { try g.moveItem(at: a, to: j.dossier ? Self.libre(j.nom, "", d) : Self.libre(n.deletingPathExtension, n.pathExtension, d)) } catch { Seance.dis("Récupération impossible", error.localizedDescription); continue }
+            let b = j.dossier ? Self.libre(j.nom, "", d) : Self.libre(n.deletingPathExtension, n.pathExtension, d)
+            do { try g.moveItem(at: a, to: b); suis("corbeille:" + j.id, Self.chemin(b) ?? "") } catch { Seance.dis("Récupération impossible", error.localizedDescription); continue }
             try? g.removeItem(at: Self.corbeille.appending(path: j.id)); fiches.removeAll { $0.id == j.id }
         }
         annonce = nil; relis()
     }
-    private func detruis(_ id: String) { try? g.removeItem(at: Self.corbeille.appending(path: id)); fiches.removeAll { $0.id == id } }
+    private func detruis(_ id: String) { try? g.removeItem(at: Self.corbeille.appending(path: id)); fiches.removeAll { $0.id == id }; notes = notes.filter { !$0.key.hasPrefix("corbeille:" + id) } }
     func efface(_ l: [Jete]) {
         guard !l.isEmpty else { return }
         let a = UIAlertController(title: l.count > 1 ? "Effacer \(l.count) éléments ?" : "Effacer « \(l[0].dossier ? l[0].nom : (l[0].nom as NSString).deletingPathExtension) » ?", message: "Impossible de revenir en arrière.", preferredStyle: .alert)
@@ -176,6 +221,7 @@ struct ColonneCours: View {
         VStack(alignment: .leading, spacing: 2) {
             ligne("Mes cours", "square.grid.2x2", .dossier(Classeur.racine))
             ligne("Récents", "clock", .recents)
+            ligne("Favoris", "star", .favoris)
             Button { va(true) } label: { rangee("Modèles", "rectangle.on.rectangle.angled", .secondary, modeles) }.buttonStyle(.plain).accessibilityAddTraits(modeles ? .isSelected : [])
             Button { Pont.commande(".uno:Open") } label: { rangee("Ouvrir…", "folder", .secondary, false) }.buttonStyle(.plain)
             HStack {
@@ -185,7 +231,7 @@ struct ColonneCours: View {
             .padding(.leading, 10).padding(.top, 10)
             ScrollView {
                 VStack(spacing: 2) {
-                    ForEach(c.dossiers(Classeur.racine)) { e in ligne(e.nom, "folder.fill", .dossier(e.url), c.couleur(e.url), e.dedans).contextMenu { MenuCours(e: e) } }
+                    ForEach(c.dossiers(Classeur.racine)) { e in ligne(e.nom, c.symbole(e.url), .dossier(e.url), c.couleur(e.url), e.dedans).contextMenu { MenuCours(e: e) } }
                 }
             }
             .scrollIndicators(.never).scrollBounceBehavior(.basedOnSize)
@@ -202,6 +248,7 @@ struct ColonneCours: View {
         switch l {
         case .dossier(let u): b.modifier(Depose { c.range($0, dans: u) })
         case .corbeille: b.modifier(Depose { c.jette($0); return true })
+        case .favoris: b.modifier(Depose { $0.forEach { c.favori($0, true) }; return true })
         case .recents: b
         }
     }
@@ -232,11 +279,16 @@ private struct MenuCours: View {
         else {
             Button("Renommer", systemImage: "pencil") { c.renomme(e) }
             Button("Déplacer", systemImage: "folder") { c.aRanger = [e.url] }
-            if e.dossier { Picker(selection: Binding(get: { c.teinte(e.url) }, set: { c.teinte(e.url, $0) })) { ForEach(0..<Classeur.couleurs.count, id: \.self) { Text(Classeur.couleurs[$0].0).tag($0) } } label: { Label("Couleur", systemImage: "paintpalette") }.pickerStyle(.menu) }
+            Button(c.favori(e.url) ? "Retirer des favoris" : "Ajouter aux favoris", systemImage: c.favori(e.url) ? "star.slash" : "star") { c.favori(e.url, !c.favori(e.url)) }
+            if e.dossier { Picker(selection: Binding(get: { c.teinte(e.url) }, set: { c.teinte(e.url, $0) })) { ForEach(0..<Classeur.couleurs.count, id: \.self) { Text(Classeur.couleurs[$0].0).tag($0) } } label: { Label("Couleur", systemImage: "paintpalette") }.pickerStyle(.menu)
+                Picker(selection: Binding(get: { c.icone(e.url) }, set: { c.icone(e.url, $0) })) { ForEach(0..<Classeur.icones.count, id: \.self) { Label(Classeur.icones[$0].0, systemImage: Classeur.icones[$0].1).tag($0) } } label: { Label("Icône", systemImage: "square.grid.3x3") }.pickerStyle(.menu)
+            }
             else {
+                Picker(selection: Binding(get: { c.etiquette(e.url) }, set: { c.etiquette(e.url, $0) })) { ForEach(0..<Classeur.etiquettes.count, id: \.self) { Text(Classeur.etiquettes[$0].0).tag($0) } } label: { Label("Étiquette", systemImage: "tag") }.pickerStyle(.menu)
                 Button("Dupliquer", systemImage: "plus.square.on.square") { c.duplique(e) }
                 Button("Partager", systemImage: "square.and.arrow.up") { Partage.montre(e.url) }
             }
+            Button("Informations", systemImage: "info.circle") { c.infos(e) }
             Divider()
             Button("Supprimer", systemImage: "trash", role: .destructive) { c.jette([e.url]) }
         }
@@ -247,8 +299,9 @@ private struct MenuCours: View {
 
 struct MurCours: View {
     @ObservedObject private var c = Classeur.seul
-    let fond: Color
-    init(fond: Color) { self.fond = fond }
+    let fond: Color, modeles: () -> Void
+    init(fond: Color, modeles: @escaping () -> Void) { self.fond = fond; self.modeles = modeles }
+    @State private var filtre = 0
     @State private var recherche = ""
     private let grille = [GridItem(.adaptive(minimum: 176, maximum: 260), spacing: 18, alignment: .top)]
     var body: some View {
@@ -259,17 +312,19 @@ struct MurCours: View {
         }
         .overlay(alignment: .bottom) { bas(vus).padding(.bottom, 22) }
         .sheet(isPresented: Binding(get: { !c.aRanger.isEmpty }, set: { if !$0 { c.aRanger = [] } })) { Rangement(l: c.aRanger) }
-        .onChange(of: c.lieu) { recherche = "" }
+        .onChange(of: c.lieu) { recherche = ""; filtre = 0 }
     }
-    private var visibles: [Classeur.Element] {
+    private var visibles: [Classeur.Element] { filtre == 0 ? bruts : (recherche.isEmpty && c.lieu == .dossier(Classeur.racine) ? c.recents : bruts).filter { !$0.dossier && c.etiquette($0.url) == filtre } }
+    private var bruts: [Classeur.Element] {
         if !recherche.isEmpty { return c.cherche(recherche) }
         switch c.lieu {
         case .dossier(let u): return c.dossiers(u) + c.documents(u)
         case .recents: return Array(c.recents.prefix(60))
+        case .favoris: return c.favoris
         case .corbeille: return []
         }
     }
-    private var titre: String { switch c.lieu { case .dossier(let u): Classeur.chemin(u) == "" ? "Mes cours" : u.lastPathComponent; case .recents: "Récents"; case .corbeille: "Supprimés récemment" } }
+    private var titre: String { switch c.lieu { case .dossier(let u): Classeur.chemin(u) == "" ? "Mes cours" : u.lastPathComponent; case .recents: "Récents"; case .favoris: "Favoris"; case .corbeille: "Supprimés récemment" } }
 
     private func tete(_ vus: [Classeur.Element]) -> some View {
         VStack(spacing: 6) {
@@ -280,11 +335,20 @@ struct MurCours: View {
                 if c.lieu == .corbeille { if !c.jetes.isEmpty { Button("Tout effacer") { c.efface(c.jetes) }.font(.system(size: 16)).foregroundStyle(.red) } }
                 else {
                     Button { c.choisit.toggle() } label: { rond(c.choisit ? "checkmark.circle.fill" : "checkmark.circle") }.buttonStyle(.plain).disabled(vus.isEmpty).accessibilityLabel("Sélectionner")
-                    if case .dossier(let u) = c.lieu {
-                        Menu { Picker("Trier", selection: $c.parNom) { Text("Par date").tag(false); Text("Par nom").tag(true) } } label: { rond("arrow.up.arrow.down") }.accessibilityLabel("Trier")
-                        Button { c.cree(u) } label: { rond("folder.badge.plus") }.buttonStyle(.plain).accessibilityLabel("Nouveau dossier")
+                    Button { c.enListe.toggle() } label: { rond(c.enListe ? "square.grid.2x2" : "list.bullet") }.buttonStyle(.plain).accessibilityLabel(c.enListe ? "Voir en vignettes" : "Voir en liste")
+                    if c.lieu != .recents { Menu { Picker("Trier", selection: $c.ordre) { Text("Par date").tag(0); Text("Par nom").tag(1); Text("Par taille").tag(2); Text("Par étiquette").tag(3) } } label: { rond("arrow.up.arrow.down") }.accessibilityLabel("Trier") }
+                    if case .dossier(let u) = c.lieu { Button { c.cree(u) } label: { rond("folder.badge.plus") }.buttonStyle(.plain).accessibilityLabel("Nouveau dossier") }
+                    HStack(spacing: 0) {
+                        Button { Pont.ouvre("private:factory/swriter", modele: false) } label: { Label("Nouveau", systemImage: "plus").font(.system(size: 16, weight: .semibold)).padding(.leading, 15).padding(.trailing, 10).frame(height: 40).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("Nouveau cours")
+                        Menu {
+                            Button("Depuis un modèle", systemImage: "rectangle.on.rectangle.angled") { modeles() }
+                            Button("Importer des fichiers", systemImage: "square.and.arrow.down") { c.importe(c.ici) }
+                            Divider()
+                            Button("Tableur", systemImage: "tablecells") { Pont.ouvre("private:factory/scalc", modele: false) }
+                            Button("Présentation", systemImage: "play.rectangle") { Pont.ouvre("private:factory/simpress", modele: false) }
+                        } label: { Image(systemName: "chevron.down").font(.system(size: 13, weight: .bold)).frame(width: 36, height: 40).contentShape(.rect) }.accessibilityLabel("Autres façons de créer")
                     }
-                    Button { Pont.ouvre("private:factory/swriter", modele: false) } label: { Label("Nouveau", systemImage: "plus").font(.system(size: 16, weight: .semibold)).foregroundStyle(fond).padding(.horizontal, 16).frame(height: 40).background(.tint, in: .capsule).contentShape(.capsule) }.buttonStyle(Souple()).accessibilityLabel("Nouveau cours").padding(.leading, 6)
+                    .foregroundStyle(fond).background(.tint, in: .capsule).fixedSize().padding(.leading, 6)
                 }
             }
             .padding(.trailing, 50) // le bouton des thèmes
@@ -295,6 +359,15 @@ struct MurCours: View {
                     if !recherche.isEmpty { Button { recherche = "" } label: { Image(systemName: "xmark.circle.fill").foregroundStyle(.secondary).frame(width: 36, height: 38).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("Effacer la recherche") }
                 }
                 .font(.system(size: 16)).padding(.leading, 12).padding(.trailing, 4).frame(height: 40).background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 12, style: .continuous))
+                ScrollView(.horizontal) {
+                    HStack(spacing: 7) {
+                        ForEach(0..<Classeur.etiquettes.count, id: \.self) { i in
+                            Button { filtre = filtre == i ? 0 : i } label: { HStack(spacing: 6) { if i > 0 { Circle().fill(Classeur.etiquettes[i].1).frame(width: 9, height: 9) }; Text(i == 0 ? "Tout" : Classeur.etiquettes[i].0) }.font(.system(size: 14, weight: .medium)).foregroundStyle(filtre == i ? .primary : .secondary).padding(.horizontal, 13).frame(height: 36).background(Color.primary.opacity(filtre == i ? 0.1 : 0.035), in: .capsule).contentShape(.rect) }
+                                .buttonStyle(.plain).accessibilityLabel("Filtre " + (i == 0 ? "Tout" : Classeur.etiquettes[i].0)).accessibilityAddTraits(filtre == i ? .isSelected : [])
+                        }
+                    }
+                }
+                .scrollIndicators(.never)
             }
         }
         .padding(.horizontal, 22).padding(.top, 6).padding(.bottom, 6)
@@ -307,9 +380,23 @@ struct MurCours: View {
             if c.lieu == .corbeille { corbeille }
             else if vus.isEmpty { vide }
             else {
-                if !d.isEmpty { LazyVGrid(columns: grille, spacing: 14) { ForEach(d) { e in case1(e) { CarteDossier(e: e, k: c.couleur(e.url)) }.modifier(Depose { c.range($0, dans: e.url) }) } } }
-                if !f.isEmpty { LazyVGrid(columns: grille, spacing: 22) { ForEach(f) { e in case1(e) { CarteCours(e: e, ou: c.lieu == .recents || !recherche.isEmpty) } } } }
+                if racine, filtre == 0, recherche.isEmpty { reprendre }
+                if !d.isEmpty { LazyVGrid(columns: grille, spacing: 14) { ForEach(d) { e in case1(e) { CarteDossier(e: e, k: c.couleur(e.url), s: c.symbole(e.url), aime: c.favori(e.url)) }.modifier(Depose { c.range($0, dans: e.url) }) } } }
+                let ou = c.lieu == .recents || c.lieu == .favoris || !recherche.isEmpty || filtre > 0
+                if !f.isEmpty, c.enListe { LazyVStack(spacing: 0) { ForEach(f) { e in case1(e) { LigneDocument(e: e, ou: ou, note: c.etiquette(e.url), aime: c.favori(e.url)) }; if e.id != f.last?.id { Divider().padding(.leading, 66) } } }.background(Color(uiColor: .secondarySystemGroupedBackground).opacity(0.7), in: .rect(cornerRadius: 16, style: .continuous)) }
+                else if !f.isEmpty { LazyVGrid(columns: grille, spacing: 22) { ForEach(f) { e in case1(e) { CarteCours(e: e, ou: ou, note: c.etiquette(e.url), aime: c.favori(e.url)) } } } }
                 Text("Enregistré automatiquement dans Fichiers › Sur mon iPad › Plume").font(.system(size: 13)).foregroundStyle(.secondary).frame(maxWidth: .infinity)
+            }
+        }
+    }
+    private var racine: Bool { if case .dossier(let u) = c.lieu { return Classeur.chemin(u) == "" }; return false }
+    /// En haut de « Mes cours » : les derniers cours ouverts, où qu'ils soient rangés.
+    @ViewBuilder private var reprendre: some View {
+        let l = Array(c.recents.filter { Classeur.chemin($0.url.deletingLastPathComponent()) != "" }.prefix(8))
+        if !l.isEmpty {
+            VStack(alignment: .leading, spacing: 10) {
+                Text("Reprendre").font(.system(size: 17, weight: .semibold))
+                ScrollView(.horizontal) { HStack(spacing: 14) { ForEach(l) { e in Button { Pont.ouvre(e.url.absoluteString, modele: false) } label: { CarteReprendre(e: e, k: c.couleur(e.url.deletingLastPathComponent())) }.buttonStyle(Souple()).accessibilityLabel("Reprendre " + e.nom) } }.padding(.vertical, 4) }.scrollIndicators(.never).scrollClipDisabled()
             }
         }
     }
@@ -327,10 +414,19 @@ struct MurCours: View {
     private var vide: some View {
         VStack(spacing: 10) {
             Image(systemName: recherche.isEmpty ? "folder" : "magnifyingglass").font(.system(size: 34, weight: .light)).foregroundStyle(.tint)
-            Text(recherche.isEmpty ? "Rien ici pour l'instant" : "Aucun cours ne correspond").font(.system(size: 18, weight: .semibold))
-            if recherche.isEmpty { Text("Touchez « Nouveau » pour écrire un cours, ou glissez-en un sur ce dossier.").font(.system(size: 15)).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+            Text(filtre > 0 ? "Aucun cours avec cette étiquette" : recherche.isEmpty ? "Rien ici pour l'instant" : "Aucun cours ne correspond").font(.system(size: 18, weight: .semibold))
+            if recherche.isEmpty, filtre == 0 { Text(c.lieu == .favoris ? "Touchez « ••• » sur un cours, puis « Ajouter aux favoris »." : "Touchez « Nouveau » pour écrire un cours, ou glissez-en un sur ce dossier.").font(.system(size: 15)).foregroundStyle(.secondary).multilineTextAlignment(.center) }
+            if racine, recherche.isEmpty, filtre == 0 {
+                Text("Ou créez vos matières").font(.system(size: 14, weight: .semibold)).foregroundStyle(.secondary).padding(.top, 26)
+                LazyVGrid(columns: [GridItem(.adaptive(minimum: 138), spacing: 10)], spacing: 10) {
+                    ForEach(Classeur.matieres, id: \.0) { m in
+                        Button { c.matiere(m) } label: { HStack(spacing: 9) { Image(systemName: Classeur.icones[m.2].1).foregroundStyle(Classeur.couleurs[m.1].1).frame(width: 22); Text(m.0).lineLimit(1); Spacer(minLength: 0) }.font(.system(size: 15, weight: .medium)).padding(.horizontal, 12).frame(height: 46).background(Classeur.couleurs[m.1].1.opacity(0.11), in: .rect(cornerRadius: 13, style: .continuous)).contentShape(.rect) }.buttonStyle(Souple()).accessibilityLabel("Matière " + m.0)
+                    }
+                }
+                .frame(maxWidth: 640)
+            }
         }
-        .frame(maxWidth: .infinity).padding(.top, 90)
+        .frame(maxWidth: .infinity).padding(.top, racine ? 40 : 90)
     }
     @ViewBuilder private var corbeille: some View {
         if c.jetes.isEmpty { Text("Rien à récupérer.").font(.system(size: 16)).foregroundStyle(.secondary).frame(maxWidth: .infinity).padding(.top, 90) }
@@ -376,10 +472,10 @@ private func quand(_ d: Date) -> String {
     let s = f.string(from: d); return s.prefix(1).uppercased() + s.dropFirst()
 }
 private struct CarteDossier: View {
-    let e: Classeur.Element, k: Color
+    let e: Classeur.Element, k: Color, s: String, aime: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 0) {
-            Image(systemName: "folder.fill").font(.system(size: 26)).foregroundStyle(k)
+            HStack(spacing: 8) { Image(systemName: s).font(.system(size: 26)).foregroundStyle(k); if aime { Image(systemName: "star.fill").font(.system(size: 12)).foregroundStyle(.yellow) } }.frame(height: 30)
             Spacer(minLength: 10)
             Text(e.nom).font(.system(size: 16, weight: .semibold)).lineLimit(1)
             Text(e.dedans == 0 ? "Vide" : "\(e.dedans) cours").font(.system(size: 13)).foregroundStyle(.secondary)
@@ -387,22 +483,65 @@ private struct CarteDossier: View {
         .padding(15).frame(maxWidth: .infinity, alignment: .leading).frame(height: 118).background(k.opacity(0.13), in: .rect(cornerRadius: 18, style: .continuous)).contentShape(.rect)
     }
 }
-private struct CarteCours: View {
-    let e: Classeur.Element, ou: Bool
+/// Étoile et étiquette, à côté du nom.
+private struct Marques: View {
+    let note: Int, aime: Bool
+    var body: some View {
+        HStack(spacing: 5) {
+            if aime { Image(systemName: "star.fill").font(.system(size: 12)).foregroundStyle(.yellow).accessibilityLabel("Favori") }
+            if note > 0 { Text(Classeur.etiquettes[note].0).font(.system(size: 11, weight: .semibold)).foregroundStyle(Classeur.etiquettes[note].1).padding(.horizontal, 7).frame(height: 20).background(Classeur.etiquettes[note].1.opacity(0.14), in: .capsule).fixedSize() }
+        }
+    }
+}
+private struct LigneDocument: View {
+    let e: Classeur.Element, ou: Bool, note: Int, aime: Bool
+    var body: some View {
+        HStack(spacing: 14) {
+            Miniature(e: e).frame(width: 38, height: 48).clipShape(.rect(cornerRadius: 6, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 6, style: .continuous).strokeBorder(Color.primary.opacity(0.1)))
+            VStack(alignment: .leading, spacing: 2) { Text(e.nom).font(.system(size: 16, weight: .medium)).lineLimit(1); Text(pied(e, ou)).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1) }
+            Spacer(minLength: 8); Marques(note: note, aime: aime)
+        }
+        .padding(.leading, 14).padding(.trailing, 52).frame(height: 66).contentShape(.rect)
+    }
+}
+private struct CarteReprendre: View {
+    let e: Classeur.Element, k: Color
+    var body: some View {
+        HStack(spacing: 13) {
+            Miniature(e: e).frame(width: 62, height: 80).clipShape(.rect(cornerRadius: 8, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 8, style: .continuous).strokeBorder(Color.primary.opacity(0.08)))
+            VStack(alignment: .leading, spacing: 4) {
+                Text(e.url.deletingLastPathComponent().lastPathComponent).font(.system(size: 12, weight: .semibold)).foregroundStyle(k).lineLimit(1)
+                Text(e.nom).font(.system(size: 16, weight: .semibold)).lineLimit(2).multilineTextAlignment(.leading)
+                Text(quand(e.date)).font(.system(size: 12)).foregroundStyle(.secondary)
+            }
+            Spacer(minLength: 0)
+        }
+        .padding(12).frame(width: 268, height: 106).background(k.opacity(0.09), in: .rect(cornerRadius: 18, style: .continuous)).contentShape(.rect)
+    }
+}
+@MainActor private func pied(_ e: Classeur.Element, _ ou: Bool) -> String { if ou, let p = Classeur.chemin(e.url.deletingLastPathComponent()), !p.isEmpty { return quand(e.date) + " · " + p }; return quand(e.date) }
+/// La première page, ou l'icône du genre tant qu'il n'y en a pas.
+private struct Miniature: View {
+    let e: Classeur.Element
     @State private var image: UIImage?
     private var genre: (String, Color) { switch e.url.pathExtension.lowercased() { case "ods", "xlsx", "xls", "csv": ("tablecells", .green); case "odp", "pptx", "ppt": ("play.rectangle", .orange); case "odg": ("scribble.variable", .purple); default: ("doc.text", .blue) } }
-    private var pied: String { if ou, let p = Classeur.chemin(e.url.deletingLastPathComponent()), !p.isEmpty { return quand(e.date) + " · " + p }; return quand(e.date) }
+    var body: some View {
+        Color.white
+            .overlay(alignment: .top) { if let image { Image(uiImage: image).resizable().aspectRatio(contentMode: .fill) } }
+            .overlay { if image == nil { Image(systemName: genre.0).font(.system(size: 24, weight: .light)).foregroundStyle(genre.1.opacity(0.7)) } }
+            .task(id: e.date) { let u = Seance.apercu(e.url.absoluteString); image = await Task.detached { UIImage(contentsOfFile: u.path)?.preparingForDisplay() }.value }
+    }
+}
+private struct CarteCours: View {
+    let e: Classeur.Element, ou: Bool, note: Int, aime: Bool
     var body: some View {
         VStack(alignment: .leading, spacing: 3) {
-            Color.white.frame(height: 206)
-                .overlay(alignment: .top) { if let image { Image(uiImage: image).resizable().aspectRatio(contentMode: .fill) } }
-                .overlay { if image == nil { Image(systemName: genre.0).font(.system(size: 34, weight: .light)).foregroundStyle(genre.1.opacity(0.7)) } }
-                .clipShape(.rect(cornerRadius: 14, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(0.08))).shadow(color: .black.opacity(0.06), radius: 8, y: 3)
-            Text(e.nom).font(.system(size: 16, weight: .medium)).lineLimit(1).padding(.top, 7)
-            Text(pied).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
+            Miniature(e: e).frame(height: 206).clipShape(.rect(cornerRadius: 14, style: .continuous)).overlay(RoundedRectangle(cornerRadius: 14, style: .continuous).strokeBorder(Color.primary.opacity(0.08))).shadow(color: .black.opacity(0.06), radius: 8, y: 3)
+                .overlay(alignment: .bottomLeading) { if note > 0 { Marques(note: note, aime: false).background(.regularMaterial, in: .capsule).padding(8) } }
+            HStack(spacing: 5) { Text(e.nom).font(.system(size: 16, weight: .medium)).lineLimit(1); if aime { Marques(note: 0, aime: true) } }.padding(.top, 7)
+            Text(pied(e, ou)).font(.system(size: 13)).foregroundStyle(.secondary).lineLimit(1)
         }
         .contentShape(.rect)
-        .task(id: e.date) { let u = Seance.apercu(e.url.absoluteString); image = await Task.detached { UIImage(contentsOfFile: u.path)?.preparingForDisplay() }.value }
     }
 }
 /// Où ranger : tous les dossiers, sur une seule liste.
@@ -413,7 +552,7 @@ private struct Rangement: View {
         NavigationStack {
             List {
                 but("Mes cours", "square.grid.2x2", .secondary, Classeur.racine, 0)
-                ForEach(c.arbre(), id: \.0) { u, n in but(u.lastPathComponent, "folder.fill", c.couleur(u), u, n + 1) }
+                ForEach(c.arbre(), id: \.0) { u, n in but(u.lastPathComponent, c.symbole(u), c.couleur(u), u, n + 1) }
                 Button { c.cree(Classeur.racine) { va($0) } } label: { Label("Nouveau dossier…", systemImage: "folder.badge.plus") }
             }
             .navigationTitle(l.count > 1 ? "Déplacer \(l.count) éléments" : "Déplacer vers").navigationBarTitleDisplayMode(.inline)

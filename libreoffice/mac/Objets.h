@@ -336,26 +336,37 @@ static NSArray *teintes0() { return @[@0x3478C6, @0x7DB3E8, @0xF2A65A, @0x6BBF9C
 }
 
 // ---- Thèmes de document
-/// Le document retient son thème dans ses propriétés, pour le retrouver demain.
-- (NSArray<NSNumber *> *)paletteTheme {
+/// Le document retient son thème et ses titres dans ses propriétés, pour les retrouver demain.
+- (NSString *)retenu:(const char *)n {
     try {
         uno::Reference<document::XDocumentPropertiesSupplier> d(self.modele, uno::UNO_QUERY); if (!d.is()) return nil;
-        uno::Reference<beans::XPropertySet> p(d->getDocumentProperties()->getUserDefinedProperties(), uno::UNO_QUERY); OUString n("PlumeTheme"), v; if (!p.is() || !p->getPropertySetInfo()->hasPropertyByName(n) || !(p->getPropertyValue(n) >>= v)) return nil;
-        NSMutableArray *l = [NSMutableArray new]; for (NSString *x in [versNS(v) componentsSeparatedByString:@" "]) { unsigned k = 0; if ([[NSScanner scannerWithString:x] scanHexInt:&k]) [l addObject:@(int(k))]; }
-        if (l.count != 6) return nil;
-        // Thème annulé ou titres recolorés à la main : ce n'est plus le sien.
-        if (auto f = [self famille:"ParagraphStyles"]; f.is() && f->hasByName(OUString("Heading 1"))) { Prop s; f->getByName(OUString("Heading 1")) >>= s; sal_Int32 c = -1; if (s.is()) s->getPropertyValue(OUString("CharColor")) >>= c; if (c != [l[2] intValue]) return nil; }
-        return l;
+        uno::Reference<beans::XPropertySet> p(d->getDocumentProperties()->getUserDefinedProperties(), uno::UNO_QUERY); OUString o = OUString::createFromAscii(n), v;
+        return p.is() && p->getPropertySetInfo()->hasPropertyByName(o) && (p->getPropertyValue(o) >>= v) && !v.isEmpty() ? versNS(v) : nil;
     } catch (const uno::Exception &) { return nil; }
 }
-- (void)retiensTheme:(NSArray<NSNumber *> *)k {
+- (void)retiens:(const char *)n valeur:(NSString *)t {
     try {
         uno::Reference<document::XDocumentPropertiesSupplier> d(self.modele, uno::UNO_QUERY); if (!d.is()) return;
-        auto c = d->getDocumentProperties()->getUserDefinedProperties(); uno::Reference<beans::XPropertySet> p(c, uno::UNO_QUERY); OUString n("PlumeTheme"); if (!c.is() || !p.is()) return;
-        NSMutableArray *l = [NSMutableArray new]; for (NSNumber *x in k) [l addObject:[NSString stringWithFormat:@"%06X", x.intValue]];
-        uno::Any v(versUno([l componentsJoinedByString:@" "]));
-        if (p->getPropertySetInfo()->hasPropertyByName(n)) p->setPropertyValue(n, v); else c->addProperty(n, beans::PropertyAttribute::REMOVABLE, v);
+        auto c = d->getDocumentProperties()->getUserDefinedProperties(); uno::Reference<beans::XPropertySet> p(c, uno::UNO_QUERY); if (!c.is() || !p.is()) return;
+        OUString o = OUString::createFromAscii(n); uno::Any v(versUno(t));
+        if (p->getPropertySetInfo()->hasPropertyByName(o)) p->setPropertyValue(o, v); else c->addProperty(o, beans::PropertyAttribute::REMOVABLE, v);
     } catch (const uno::Exception &) {}
+}
+- (NSString *)titresTheme { return [self retenu:"PlumeTitres"]; }
+- (NSArray<NSNumber *> *)paletteTheme {
+    NSString *v = [self retenu:"PlumeTheme"]; if (!v) return nil;
+    NSMutableArray *l = [NSMutableArray new]; for (NSString *x in [v componentsSeparatedByString:@" "]) { unsigned k = 0; if ([[NSScanner scannerWithString:x] scanHexInt:&k]) [l addObject:@(int(k))]; }
+    if (l.count != 6) return nil;
+    // Thème annulé ou titres recolorés à la main : ce n'est plus le sien.
+    try {
+        auto f = [self famille:"ParagraphStyles"];
+        if (!self.titresTheme && f.is() && f->hasByName(OUString("Heading 1"))) { Prop s; f->getByName(OUString("Heading 1")) >>= s; sal_Int32 c = -1; if (s.is()) s->getPropertyValue(OUString("CharColor")) >>= c; if (c != [l[2] intValue]) return nil; }
+    } catch (const uno::Exception &) {}
+    return l;
+}
+- (void)retiensTheme:(NSArray<NSNumber *> *)k {
+    NSMutableArray *l = [NSMutableArray new]; for (NSNumber *x in k) [l addObject:[NSString stringWithFormat:@"%06X", x.intValue]];
+    [self retiens:"PlumeTheme" valeur:[l componentsJoinedByString:@" "]];
 }
 - (void)habille:(NSDictionary<NSString *, id> *)t {
     BOOL polices = [t[@"polices"] boolValue], couleurs = [t[@"couleurs"] boolValue], tableaux = [t[@"tableaux"] boolValue];

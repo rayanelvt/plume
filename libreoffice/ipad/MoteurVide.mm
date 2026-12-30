@@ -62,6 +62,8 @@ static __weak id<Hote> hote; static int feutre = 0xFDE661; static BOOL enMain;
 - (void)ouvreVolet:(BOOL)o { [self.ecran volet:o]; }
 - (void)majStyle:(NSString *)i {}
 - (void)poseTitre:(NSDictionary *)t {}
+- (void)poseTitres:(NSArray *)l nom:(NSString *)n {}
+- (NSString *)titresTheme { return nil; }
 - (NSString *)creeStyle:(NSString *)n { return nil; }
 - (NSDictionary *)litStyle:(NSString *)i { return @{}; }
 - (void)regleStyle:(NSString *)i avec:(NSDictionary *)a {}

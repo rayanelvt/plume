@@ -333,7 +333,7 @@ private struct Accueil: View {
                 #if os(macOS)
                 contenu
                 #else
-                if rayon == .documents { MurCours(fond: t.sombre ? .black : .white) } else { contenu }
+                if rayon == .documents { MurCours(fond: t.sombre ? .black : .white) { rayon = .modeles } } else { contenu }
                 #endif
             }
             .ignoresSafeArea(edges: bordsAccueil)

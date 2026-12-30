@@ -373,7 +373,7 @@ final class Doigt: XCTestCase {
         func nomme(_ n: String) { let c = app.alerts.textFields.firstMatch; guard c.waitForExistence(timeout: 6) else { juge(false, "le nom ne s'ouvre pas"); return }; let v = (c.value as? String ?? "").count; c.typeText(String(repeating: XCUIKeyboardKey.delete.rawValue, count: v) + n); touche(app.alerts.buttons["OK"]); dors(1.5) }
         func dossier(_ n: String) { choix("Nouveau dossier"); nomme(n) }
         app.launchEnvironment["PLUME_ESSAI"] = "dors 1"; app.launch(); guard bouton("Nouveau dossier").waitForExistence(timeout: 60) else { juge(false, "l'accueil n'apparaît pas"); photo("rien"); return }
-        dors(3); photo("cours vide"); dossier("Histoire"); juge(la("Histoire"), "le dossier est créé dans Fichiers"); dossier("Maths"); juge(la("Maths"), "un deuxième dossier"); photo("dossiers")
+        dors(3); photo("cours vide"); choix("Matière Chimie"); juge(la("Chimie"), "une matière toute prête se crée"); dossier("Histoire"); juge(la("Histoire"), "le dossier est créé dans Fichiers"); dossier("Maths"); juge(la("Maths"), "un deuxième dossier"); photo("dossiers")
         // Un cours naît dans le dossier ouvert, et s'enregistre tout seul
         choix("Histoire"); choix("Nouveau cours"); guard bouton("Surligneur").waitForExistence(timeout: 60) else { juge(false, "le cours ne s'ouvre pas"); photo("pas de cours"); return }
         dors(3); juge(la("Histoire/Document.odt"), "le cours est rangé dans le dossier ouvert"); func date() -> Date { (try? g.attributesOfItem(atPath: docs + "/Histoire/Document.odt")[.modificationDate] as? Date) ?? .distantPast }
@@ -382,6 +382,10 @@ final class Doigt: XCTestCase {
         choix("Options de Document"); photo("menu cours"); choix("Renommer"); nomme("La Révolution"); juge(la("Histoire/La Révolution.odt") && parti("Histoire/Document.odt"), "le cours se renomme")
         choix("Options de La Révolution"); choix("Dupliquer"); juge(la("Histoire/La Révolution copie.odt"), "le cours se duplique")
         choix("Options de La Révolution"); choix("Déplacer"); photo("deplacer"); choix("Ranger dans Maths"); juge(la("Maths/La Révolution.odt") && parti("Histoire/La Révolution.odt"), "le cours se déplace"); photo("deplace")
+        choix("Options de La Révolution copie"); choix("Ajouter aux favoris"); choix("Options de La Révolution copie"); choix("Étiquette"); choix("À réviser"); photo("etiquette"); choix("Favoris"); juge(bouton("La Révolution copie").exists, "les favoris retrouvent le cours"); photo("favoris")
+        choix("Mes cours"); juge(bouton("Reprendre La Révolution").exists, "« Reprendre » montre les derniers cours"); choix("Filtre À réviser"); juge(bouton("La Révolution copie").exists && !bouton("La Révolution").exists, "le filtre par étiquette"); photo("filtre"); choix("Filtre Tout")
+        choix("Options de Histoire"); choix("Icône"); photo("icones"); choix("Livre"); choix("Histoire"); choix("Voir en liste"); photo("liste"); choix("Voir en vignettes")
+        choix("Autres façons de créer"); photo("creer"); choix("Importer des fichiers"); dors(3); photo("importer"); let x = app.buttons.matching(NSPredicate(format: "label IN %@", ["Annuler", "Cancel"])).firstMatch; juge(x.exists, "l'import ouvre Fichiers"); touche(x); dors(1.5)
         // Glisser sur un dossier de la colonne
         let s = bouton("La Révolution copie"), m = bouton("Maths"); s.press(forDuration: 1.2, thenDragTo: m, withVelocity: 300, thenHoldForDuration: 0.6); dors(2); juge(la("Maths/La Révolution copie.odt"), "un cours glissé sur un dossier s'y range"); photo("glisse")
         choix("Maths"); photo("maths"); choix("Options de La Révolution"); choix("Supprimer"); juge(parti("Maths/La Révolution.odt"), "le cours se supprime"); photo("supprime"); choix("Annuler la suppression"); juge(la("Maths/La Révolution.odt"), "« Annuler » le rend")
@@ -401,6 +405,7 @@ final class Doigt: XCTestCase {
         touche(bouton("Rubis")); dors(1.5); photo("themes rubis"); let t = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Thème Rubis")).firstMatch; juge(t.exists, "les thèmes se trient par couleur"); touche(t); dors(4); ferme(); demande("tape 3000 3400 1"); let b = encre(); photo("theme rubis"); juge(a != b && !b.isEmpty, "le titre prend la couleur du thème (\(a) → \(b))")
         pose("Boîte Futura", "Cadres"); photo("titre dans le theme"); pose("Invitation Didot", "Cadres"); pose("Pointillé Gill", "Lignes"); pose("Main vague Cahier", "Manuscrits"); photo("titre manuscrit")
         guard ouvre("Thème", "Page") else { return }; touche(bouton("Un thème au hasard")); dors(4); photo("theme au hasard"); ferme(); photo("page au hasard")
+        if ouvre("Modèles de titre", "Accueil") { touche(bouton("Tout le document")); touche(bouton("Bandeaux")); dors(1); let b = bouton("Modèle Bandeau"); touche(b); dors(3); ferme(); demande("tape 3000 3400 1"); photo("titres partout") }
         // L'apparence de l'app
         touche(bouton("Apparence")); guard attends(6) else { juge(false, "Apparence ne s'ouvre pas"); return }; for _ in 0..<3 { app.popovers.firstMatch.swipeUp(); dors(0.7) }; photo("apparences"); let v = bouton("Jade"); juge(v.exists, "les apparences ont leurs couleurs"); touche(v); dors(1.5); photo("apparences jade"); ferme(); photo("app apres")
         for l in journal().components(separatedBy: "\n").filter({ $0.contains("fige ") }).suffix(8) { dit("   " + l.suffix(160)) }

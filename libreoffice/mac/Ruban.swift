@@ -1048,6 +1048,28 @@ private struct ModeleTitre: Identifiable {
         a(.init(id: "Main fluo", genre: "Manuscrits", police: "", taille: 28, encre: .encre, feutre: .vif, stylo: 7), mains)
         a(.init(id: "Main douce", genre: "Manuscrits", police: "", taille: 27, centre: true, encre: .accent, fond: .clair, marges: b), mains)
         a(.init(id: "Main vague", genre: "Manuscrits", police: "", taille: 28, encre: .titre, feutre: .vif, stylo: 13), mains)
+        let t = nets + chics
+        a(.init(id: "Géant", genre: "Simples", police: "", taille: 48, gras: true, encre: .accent), t)
+        a(.init(id: "Calme", genre: "Simples", police: "", taille: 26, encre: .titre), t)
+        a(.init(id: "Espacé", genre: "Simples", police: "", taille: 20, centre: true, capitales: true, encre: .titre, espace: 260), t)
+        a(.init(id: "Penché", genre: "Simples", police: "", taille: 25, gras: true, italique: true, encre: .accent), t)
+        a(.init(id: "Signet", genre: "Bandeaux", police: "", taille: 23, gras: true, encre: .titre, fond: .clair, trait: .accent, traits: [0, 0, 300, 0], marges: [180, 180, 350, 300]), t)
+        a(.init(id: "Plinthe", genre: "Bandeaux", police: "", taille: 22, gras: true, encre: .blanc, fond: .titre, trait: .accent, traits: [0, 120, 0, 0], marges: b), t)
+        a(.init(id: "Carnet", genre: "Bandeaux", police: "", taille: 23, gras: true, encre: .accent, fond: .clair, trait: .accent, traits: [0, 53, 0, 0], marges: b, ligne: 1), t)
+        a(.init(id: "Bannière", genre: "Bandeaux", police: "", taille: 21, gras: true, centre: true, capitales: true, encre: .blanc, fond: .accent, trait: .doux, espace: 90, traits: [90, 90, 0, 0], marges: b), t)
+        a(.init(id: "Toit", genre: "Lignes", police: "", taille: 24, gras: true, encre: .titre, trait: .accent, traits: [120, 0, 0, 0], marges: [160, 0, 0, 0]), t)
+        a(.init(id: "Double", genre: "Lignes", police: "", taille: 25, gras: true, encre: .titre, trait: .accent, traits: [0, 90, 0, 0], marges: [0, 140, 0, 0], ligne: 3), t)
+        a(.init(id: "Équerre", genre: "Lignes", police: "", taille: 23, gras: true, encre: .accent, trait: .titre, traits: [0, 53, 53, 0], marges: [40, 120, 260, 0]), t)
+        a(.init(id: "Colonne", genre: "Lignes", police: "", taille: 22, centre: true, encre: .titre, trait: .accent, traits: [0, 0, 70, 70], marges: [100, 100, 250, 250]), t)
+        a(.init(id: "Tampon", genre: "Cadres", police: "", taille: 20, gras: true, centre: true, capitales: true, encre: .accent, trait: .accent, espace: 120, traits: [106, 106, 106, 106], marges: b), t)
+        a(.init(id: "Perles", genre: "Cadres", police: "", taille: 22, gras: true, centre: true, encre: .titre, fond: .clair, trait: .accent, traits: [53, 53, 53, 53], marges: b, ligne: 1), t)
+        a(.init(id: "Diplôme", genre: "Cadres", police: "", taille: 24, centre: true, encre: .accent, fond: .clair, trait: .titre, traits: [90, 90, 90, 90], marges: [240, 240, 320, 320], ligne: 3), t)
+        a(.init(id: "Large fluo", genre: "Surlignés", police: "", taille: 24, gras: true, centre: true, encre: .titre, feutre: .vif, stylo: 2), t)
+        a(.init(id: "Droit fluo", genre: "Surlignés", police: "", taille: 23, gras: true, encre: .encre, feutre: .vif, stylo: 4), t)
+        a(.init(id: "Onde", genre: "Surlignés", police: "", taille: 25, centre: true, encre: .titre, feutre: .vif, stylo: 13), t)
+        a(.init(id: "Main cadre", genre: "Manuscrits", police: "", taille: 27, centre: true, encre: .accent, trait: .accent, traits: [35, 35, 35, 35], marges: b), mains)
+        a(.init(id: "Main trait", genre: "Manuscrits", police: "", taille: 29, encre: .titre, trait: .accent, traits: [0, 53, 0, 0], marges: [0, 120, 0, 0]), mains)
+        a(.init(id: "Main perles", genre: "Manuscrits", police: "", taille: 28, encre: .accent, trait: .accent, traits: [0, 53, 0, 0], marges: [0, 120, 0, 0], ligne: 1), mains)
         return l
     }()
     static func teinte(_ r: R, _ k: [Int]) -> Int { r == .rien ? -1 : r == .blanc ? 0xFFFFFF : r == .vif ? Palettes.mele(k[2], 0xFFFFFF, 0.58) : k[r.rawValue] }
@@ -1059,8 +1081,15 @@ private struct ModeleTitre: Identifiable {
          "espace": espace, "ligne": ligne, "traits": traits.map { petit ? $0 * 7 / 10 : $0 }, "marges": marges.map { petit ? $0 * 7 / 10 : $0 }]
         return d.merging(couleurs(k)) { a, _ in a }
     }
+    static let niveaux = [("Heading 1", 1.0), ("Heading 2", 0.74), ("Heading 3", 0.6)]
+    /// Ce modèle sur les trois niveaux de titre du document.
+    func ensemble(_ k: [Int]) -> [[String: Any]] { Self.niveaux.map { n, f in regle(n != "Heading 1", k).merging(["nom": n, "taille": (taille * f).rounded()]) { _, b in b } } }
     /// Pour reteindre ceux que le document utilise déjà.
-    static func reteint(_ k: [Int]) -> [[String: Any]] { tous.flatMap { m in [false, true].map { p in m.couleurs(k).merging(["nom": m.nom(p)]) { a, _ in a } } } }
+    static func reteint(_ k: [Int], _ partout: String?) -> [[String: Any]] {
+        let trois = tous.first { $0.id == partout }.map { m in niveaux.map { m.couleurs(k).merging(["nom": $0.0]) { a, _ in a } } } ?? []
+        return trois + chacun(k)
+    }
+    private static func chacun(_ k: [Int]) -> [[String: Any]] { tous.flatMap { m in [false, true].map { p in m.couleurs(k).merging(["nom": m.nom(p)]) { a, _ in a } } } }
     /// Les couleurs du document ; sans thème, celles de l'apparence choisie.
     @MainActor static func palette(_ vie: Vie) -> [Int] {
         if let k = vie.doc?.paletteTheme as? [Int], k.count == 6 { return k }
@@ -1079,7 +1108,8 @@ private struct BoutonTitres: View {
 private struct ModelesTitres: View {
     let vie: Vie
     let fini: () -> Void
-    @State private var petit = false
+    @State private var niveau = 0
+    private var petit: Bool { niveau == 1 }
     @State private var genre = "Tous"
     @State private var k: [Int] = Palettes.palette(depuis: 0x0A6CD6)
     var body: some View {
@@ -1088,18 +1118,18 @@ private struct ModelesTitres: View {
                 Text("Modèles de titre").font(.system(size: pt(15), weight: .semibold)); Spacer()
                 HStack(spacing: 4) { ForEach([1, 2, 4], id: \.self) { i in Circle().fill(couleurDe(k[i])).frame(width: 11, height: 11) } }.accessibilityHidden(true)
             }
-            Picker("Niveau", selection: $petit) { Text("Titre").tag(false); Text("Sous-titre").tag(true) }.pickerStyle(.segmented).labelsHidden()
+            Picker("Niveau", selection: $niveau) { Text("Titre").tag(0); Text("Sous-titre").tag(1); Text("Tout le document").tag(2) }.pickerStyle(.segmented).labelsHidden()
             ScrollView(.horizontal) { HStack(spacing: 6) { ForEach(ModeleTitre.genres, id: \.self) { g in Button { genre = g } label: { Text(g).font(.system(size: pt(12), weight: .medium)).foregroundStyle(genre == g ? .primary : .secondary).padding(.horizontal, 11).frame(height: doigt(26)).background(Color.primary.opacity(genre == g ? 0.1 : 0.03), in: .capsule).contentShape(.rect) }.buttonStyle(.plain).accessibilityAddTraits(genre == g ? .isSelected : []) } } }.scrollIndicators(.never)
             ScrollView {
                 LazyVGrid(columns: [GridItem(.flexible(), spacing: 10), GridItem(.flexible(), spacing: 10)], spacing: 10) {
                     ForEach(ModeleTitre.tous.filter { genre == "Tous" || $0.genre == genre }) { m in
-                        Button { vie.doc?.poseTitre(m.regle(petit, k)); fini(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { vie.relitStyles() } } label: { carte(m) }.buttonStyle(Souple()).accessibilityLabel("Modèle " + m.id)
+                        Button { if niveau == 2 { vie.doc?.poseTitres(m.ensemble(k), nom: m.id) } else { vie.doc?.poseTitre(m.regle(petit, k)) }; fini(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.6) { vie.relitStyles() } } label: { carte(m) }.buttonStyle(Souple()).accessibilityLabel("Modèle " + m.id)
                     }
                 }
                 .padding(2)
             }
             .scrollIndicators(.never).frame(height: doigt(330))
-            Text("Le modèle s'applique à la ligne du curseur. Ses couleurs suivent le thème du document.").font(.system(size: pt(11))).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
+            Text(niveau == 2 ? "Titre 1, 2 et 3 changent partout dans le document." : "Le modèle s'applique à la ligne du curseur. Ses couleurs suivent le thème du document.").font(.system(size: pt(11))).foregroundStyle(.secondary).fixedSize(horizontal: false, vertical: true)
         }
         .padding(16).frame(width: pt(340)).onAppear { k = ModeleTitre.palette(vie) }
     }
@@ -1941,7 +1971,7 @@ private struct Habits: View {
     }
     private func mets(_ h: Habit) {
         mis = h.id
-        vie.doc?.habille(["titres": h.titres, "corps": h.corps, "graisse": h.graisse, "palette": h.k, "polices": polices, "couleurs": couleurs, "tableaux": tableaux, "modeles": ModeleTitre.reteint(h.k)]); vie.relitStyles()
+        vie.doc?.habille(["titres": h.titres, "corps": h.corps, "graisse": h.graisse, "palette": h.k, "polices": polices, "couleurs": couleurs, "tableaux": tableaux, "modeles": ModeleTitre.reteint(h.k, polices || couleurs ? vie.doc?.titresTheme : nil)]); vie.relitStyles()
     }
     var body: some View {
         let l = vus

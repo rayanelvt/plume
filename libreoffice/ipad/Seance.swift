@@ -448,6 +448,8 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
 @MainActor final class Partage: NSObject, UIDocumentPickerDelegate, UIImagePickerControllerDelegate, UINavigationControllerDelegate {
     private static var actif: Partage?
     private let suite: (URL) -> Void
+    private var toutes: (([URL]) -> Void)?
+    static func importe(_ f: @escaping ([URL]) -> Void) { let p = Partage { _ in }, v = UIDocumentPickerViewController(forOpeningContentTypes: Classeur.genres.sorted().compactMap { UTType(filenameExtension: $0) }, asCopy: true); p.toutes = f; v.allowsMultipleSelection = true; actif = p; v.delegate = p; presente(v) }
     private init(_ f: @escaping (URL) -> Void) { suite = f }
     static func ouvre(_ f: @escaping (URL) -> Void) { fichiers(["odt", "ods", "odp", "odg", "ott", "ots", "otp", "docx", "doc", "xlsx", "xls", "pptx", "ppt", "rtf", "txt", "csv", "pdf"].compactMap { UTType(filenameExtension: $0) }, false, f) }
     /// Un document à glisser dans celui-ci : on en prend une copie, l'original ne bouge pas.
@@ -459,7 +461,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         a.addAction(UIAlertAction(title: "Fichiers", style: .default) { _ in fichiers([.image], true, f) }); a.addAction(UIAlertAction(title: "Annuler", style: .cancel))
         presente(a)
     }
-    func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt l: [URL]) { if let u = l.first { suite(u) }; Self.actif = nil }
+    func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt l: [URL]) { if let toutes { toutes(l) } else if let u = l.first { suite(u) }; Self.actif = nil }
     func imagePickerController(_ v: UIImagePickerController, didFinishPickingMediaWithInfo i: [UIImagePickerController.InfoKey: Any]) {
         v.dismiss(animated: true); let u = FileManager.default.temporaryDirectory.appending(path: UUID().uuidString + ".jpg")
         if let d = (i[.originalImage] as? UIImage)?.jpegData(compressionQuality: 0.92), (try? d.write(to: u)) != nil { suite(u) }; Self.actif = nil
