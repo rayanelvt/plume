@@ -385,8 +385,11 @@ final class Doigt: XCTestCase {
     /// La liste des polices, les surligneurs, les modèles de titre, la page noire.
     func testTitres() {
         guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
-        dors(4); let px = bouton("Police").frame.midX; demande("tape 2308 2308 2"); for i in 1...4 { let a = journal().count, t = Date(); touche(bouton("Police")); var s = 99.0; while Date().timeIntervalSince(t) < 10 { if journal().dropFirst(a).contains("fenetre là") { s = Date().timeIntervalSince(t); break }; dors(0.05) }
-            juge(s < 2.5, "les polices s'ouvrent vite, fois \(i) (\(String(format: "%.1f", s)) s)"); let zf = app.searchFields.firstMatch.frame; juge(zf.minX > 60 && zf.minY > 100, "la liste s'ouvre sous son bouton, fois \(i) (\(Int(zf.minX)), \(Int(zf.minY)))"); if i == 1 || i == 4 { dors(0.5); photo("polices \(i)") }
+        dors(4); let px = bouton("Police").frame.midX; demande("tape 2308 2308 2"); for i in 1...4 { let a = journal().count, t = Date(); touche(bouton("Police")); while Date().timeIntervalSince(t) < 10 { if journal().dropFirst(a).contains("fenetre là") { break }; dors(0.05) }
+            // Le temps vu par l'app, du doigt posé à la liste affichée : le robot, lui, attend que tout soit calme avant de toucher.
+            let l = journal().dropFirst(a).components(separatedBy: "\n"); func h(_ q: String) -> Double? { l.first { $0.contains(q) }.flatMap { x in let p = x.split(separator: " "); guard p.count > 1 else { return nil }; let c = p[1].split(separator: ":").compactMap { Double($0) }; return c.count == 3 ? c[0] * 3600 + c[1] * 60 + c[2] : nil } }
+            let s = h("fenetre là").flatMap { b in h("ESSAI TOUCHER").map { b - $0 } } ?? 99; dit("   robot : \(String(format: "%.1f", Date().timeIntervalSince(t))) s"); if s > 1 { for x in l.filter({ $0.contains("TOUCHER") }).prefix(8) { dit("   " + x.suffix(200)) } }
+            juge(s < 1.5, "les polices s'ouvrent vite, fois \(i) (\(String(format: "%.1f", s)) s)"); let zf = app.searchFields.firstMatch.frame; juge(zf.minX > 60 && zf.minY > 100, "la liste s'ouvre sous son bouton, fois \(i) (\(Int(zf.minX)), \(Int(zf.minY)))"); if i == 1 || i == 4 { dors(0.5); photo("polices \(i)") }
             if i == 4 { let r0 = demande("lis CharFontName"); app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: px, dy: 420)).tap(); dors(2.5); juge(demande("lis CharFontName").suffix(60) != r0.suffix(60), "la police choisie s'applique, liste réutilisée"); photo("police choisie") }
             fermePolice() }
         demande("tape 2308 2308 2"); if ouvre("Surligneur", "Accueil") {

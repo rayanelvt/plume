@@ -185,7 +185,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     func nouvelle(_ g: Int32, _ t: String) {
         switch g {
         case 0: salis(t.hasPrefix("EMPTY") ? nil : Self.rects(t).first)
-        case 1: if let r = Self.rects(t).first { let bouge = r != place; place = r; decore(); if bouge { suis(r) } }
+        case 1: if let r = Self.rects(t).first { let bouge = r != place; place = r; attend = false; decore(); if bouge { suis(r) } }
         case 2: selection = Self.rects(t); decore()
         case 5: curseurVisible = t == "true"; decore()
         case 6:
@@ -214,7 +214,9 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     }
     private static func coins(_ r: CGRect) -> [CGPoint] { [r.minX, r.midX, r.maxX].flatMap { x in [r.minY, r.midY, r.maxY].compactMap { y in x == r.midX && y == r.midY ? nil : CGPoint(x: x, y: y) } } }
     /// Quand le doigt vient de toucher la page : elle reste là, on regarde déjà le bon endroit.
-    private var doigt = -Double.infinity
+    /// L'heure du dernier toucher ; tant que le moteur n'a pas répondu où est le nouveau curseur, « place » est encore l'ancien.
+    private var doigt = -Double.infinity { didSet { attend = doigt > 0 } }
+    private var attend = false
     private var auDoigt: Bool { CACurrentMediaTime() - doigt < 1.5 }
     override func insertText(_ t: String) { doigt = -.infinity; super.insertText(t) }
     override func setMarkedText(_ t: String?, selectedRange r: NSRange) { doigt = -.infinity; super.setMarkedText(t, selectedRange: r) }
@@ -246,7 +248,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         // L'endroit qu'on vient de toucher, pas celui où était le curseur avant.
         UIView.animate(withDuration: n.userInfo?[UIResponder.keyboardAnimationDurationUserInfoKey] as? Double ?? 0.25) { [self] in
             if b == 0 { let o = borne(defile.contentOffset); if o != defile.contentOffset { defile.contentOffset = o } }
-            else if isFirstResponder { amene(auDoigt ? CGRect(x: vise.x, y: vise.y - 10 / e, width: 1, height: 20 / e) : place) }
+            else if isFirstResponder { amene(auDoigt || attend ? CGRect(x: vise.x, y: vise.y - 10 / e, width: 1, height: 20 / e) : place) }
         }
     }
     /// Une poignée ou le Pencil au bord de l'écran : la page avance doucement.
