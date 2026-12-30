@@ -322,6 +322,7 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
             if (!genre.length) try { uno::Reference<uno::XInterface> x; if ((c->getPropertyValue(OUString("TextTable")) >>= x) && x.is()) genre = @"tableau"; } catch (const uno::Exception &) {}
             lit(c, @"", {"ParaTopMargin", "ParaBottomMargin", "ParaLeftMargin", "ParaRightMargin", "ParaFirstLineIndent", "ParaStyleName", "ParaKeepTogether", "ParaSplit", "CharKerning", "CharScaleWidth"});
             try { style::LineSpacing z; if ((c->getPropertyValue(OUString("ParaLineSpacing")) >>= z) && z.Mode == style::LineSpacingMode::PROP) r[@"interligne"] = @(z.Height / 100.0); } catch (const uno::Exception &) {}
+            if ([genre isEqual:@"tableau"]) try { uno::Reference<beans::XPropertySet> z(c->getPropertyValue(OUString("Cell")), uno::UNO_QUERY); OUString n; if (z.is() && (z->getPropertyValue(OUString("CellName")) >>= n)) r[@"case"] = versNS(n); } catch (const uno::Exception &) {}
             if (!genre.length || [genre isEqual:@"tableau"]) r[@"differe"] = @([self differe:r[@"ParaStyleName"]]);
             if (auto p = self.page; p.is()) {
                 lit(p, @"page.", {"Width", "Height", "IsLandscape", "LeftMargin", "RightMargin", "TopMargin", "BottomMargin", "HeaderIsOn", "FooterIsOn", "HeaderHeight", "FooterHeight"});

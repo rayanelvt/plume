@@ -229,6 +229,11 @@ final class Doigt: XCTestCase {
         demande("touche 9220"); demande("cmd InsertAnnotation"); if app.alerts.textFields.firstMatch.waitForExistence(timeout: 5) { app.typeText("Revoir ce point"); touche(app.alerts.buttons["OK"]); dors(2); juge(!ouvert, "le commentaire s'ajoute")
             demande("cmd InsertAnnotation"); let k = bouton("« Revoir ce point »"); if k.waitForExistence(timeout: 6) { photo("ecran commentaires"); touche(k); let sup = app.alerts.buttons["Supprimer"]; juge(sup.waitForExistence(timeout: 6), "le commentaire se relit"); photo("ecran commentaire"); touche(sup); dors(2); demande("cmd InsertAnnotation"); juge(app.alerts.textFields.firstMatch.waitForExistence(timeout: 6), "le commentaire se supprime"); ferme() } else { juge(false, "le commentaire ne se retrouve pas"); photo("sans commentaires"); ferme() } } else { juge(false, "le commentaire ne s'ouvre pas"); ferme() }
         demande("cmd FootnoteDialog"); let q = app.alerts.buttons["i, ii, iii"]; if q.waitForExistence(timeout: 5) { touche(q); dors(1.5); juge(!ouvert, "le style des notes change"); photo("page note i") } else { juge(false, "les réglages des notes ne s'ouvrent pas"); ferme() }
+        // Le total d'une colonne, avec de vrais nombres ; dans la première case, une explication.
+        demande("touche 9221"); app.typeText("\n"); demande("cmd InsertTable Columns:long=2,Rows:long=3"); dors(1.5)
+        demande("cmd AutoSum"); juge(app.alerts.staticTexts["Somme"].waitForExistence(timeout: 5), "la somme s'explique dans la première case"); ferme()
+        app.typeText("12"); demande("touche 1024"); app.typeText("30"); demande("touche 1024"); demande("cmd AutoSum"); dors(1.5); photo("somme tableau")
+        demande("cmd SelectAll"); demande("cmd SelectAll"); let so = demande("cmd SelectAll") + demande("choix"); juge(so.contains("42"), "la somme écrit le total"); if !so.contains("42") { dit("   lu : " + so.suffix(300)) }
     }
     /// Choisir un mot au doigt, le mettre en forme, le copier, le coller, le couper.
     func testChoix() {

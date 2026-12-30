@@ -226,6 +226,7 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
             } })
         case "TableDialog" where texte: actions("Réglages du tableau", [("Largeur de la colonne", "SetColumnWidth"), ("Hauteur de la ligne", "SetRowHeight"), ("Colonnes de même largeur", "DistributeColumns"), ("Lignes de même hauteur", "DistributeRows"), ("Ajuster au contenu", "SetOptimalColumnWidth")])
         case "ConvertTableToText" where texte: feuille?.lance("ConvertTableToText", avec: ["Delimiter": "\t", "AsText:bool": true])
+        case "AutoSum" where texte && feuille?.situation["case"] as? String == "A1": Self.dis("Somme", "Touche la case où tu veux le total : sous les nombres, ou à leur droite.")
         case "AutoSum" where texte: feuille?.regle("Tableau", avec: ["formule": ""])
         case "InsertFormula" where texte: Self.demande("Calcul, par exemple <A1>+<B1>", "") { [self] t in if let t, !t.isEmpty { feuille?.regle("Tableau", avec: ["formule": t]) } }
         case "SetColumnWidth" where texte, "SetRowHeight" where texte:
