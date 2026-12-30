@@ -439,10 +439,10 @@ struct Defilable: ViewModifier { // toujours la même vue : changer de vue quand
 }
 @MainActor enum Fiches {
     private static let garde = Garde()
-    static func entete(_ f: Feuille, haut: Bool, _ ou: (UIView, CGRect)?) {
+    static func entete(_ f: Feuille, haut: Bool, _ ou: (UIView, CGRect)?, essais: Int = 12) {
         // Le clavier part d'abord : la fenêtre se mesurait dans la place qu'il laissait.
         // Il peut aussi être en train de monter, demandé par le premier des deux touchers.
-        let p = Seance.seule.page; if p.sousClavier || p.clavierArrive { garde.rend = garde.rend || p.isFirstResponder; Garde.prepare = true; p.resignFirstResponder(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { entete(f, haut: haut, ou) }; return }
+        let p = Seance.seule.page; garde.rend = garde.rend || p.isFirstResponder || ou != nil && p.clavier; if essais > 0, p.sousClavier || p.clavierArrive || p.clavierVu { Garde.prepare = true; p.resignFirstResponder(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.2) { entete(f, haut: haut, ou, essais: essais - 1) }; return }
         let e = f.entete(haut: haut), t = { (k: String) in e[k] as? String ?? "" }, o = { (k: String) in e[k] as? Bool ?? false }; weak var ici: Bulle?
         let b = Bulle(rootView: AnyView(FicheEntete(feuille: f, haut: haut, ferme: { ici?.presentingViewController?.dismiss(animated: true) }, g: t("gauche"), c: t("centre"), d: t("droite"), premiere: o("premiere"), filet: o("filet"), la: o("la"))))
         ici = b; b.sizingOptions = .preferredContentSize; garde.montre(b, sous: ou?.0, ou?.1, sens: ou.map { v, r in r.midY > v.bounds.height * 0.3 && r.midY < v.bounds.height * 0.75 } == true ? [.left, .right] : [.up, .down]) // au milieu de l'écran : à côté, où elle tient en entier

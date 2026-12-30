@@ -55,6 +55,8 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         for g in [un, long, tire, droit] { fond.addGestureRecognizer(g) }
         defile.panGestureRecognizer.require(toFail: tire)
         curseurClignote()
+        NotificationCenter.default.addObserver(self, selector: #selector(clavierVient), name: UIResponder.keyboardWillShowNotification, object: nil)
+        NotificationCenter.default.addObserver(self, selector: #selector(clavierParti), name: UIResponder.keyboardDidHideNotification, object: nil)
         NotificationCenter.default.addObserver(self, selector: #selector(clavierBouge), name: UIResponder.keyboardWillChangeFrameNotification, object: nil)
     }
     required init?(coder: NSCoder) { nil }
@@ -245,7 +247,13 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     private var demandeA = 0.0
     /// Le clavier vient d'être demandé : il va peut-être monter.
     var clavierArrive: Bool { isFirstResponder && CACurrentMediaTime() - demandeA < 1.5 }
-    override var canBecomeFirstResponder: Bool { !Garde.retient && super.canBecomeFirstResponder }
+    /// Vrai tant que le clavier de l'écran n'a pas fini de descendre : une fenêtre ouverte avant se mesurerait dans la place qu'il laisse.
+    private(set) var clavierVu = false
+    @objc private func clavierVient() { clavierVu = true }
+    @objc private func clavierParti() { clavierVu = false }
+    /// Un toucher dans la marge peut être le premier de deux : le clavier attend un instant, l'en-tête va peut-être s'ouvrir.
+    private var sursis = 0.0
+    override var canBecomeFirstResponder: Bool { !Garde.retient && CACurrentMediaTime() >= sursis && super.canBecomeFirstResponder }
     @discardableResult override func becomeFirstResponder() -> Bool { if !isFirstResponder { demandeA = CACurrentMediaTime() }; return super.becomeFirstResponder() }
     @objc private func clavierBouge(_ n: Notification) {
         guard let f = n.userInfo?[UIResponder.keyboardFrameEndUserInfoKey] as? CGRect, let w = window else { return }
@@ -292,7 +300,11 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         }
         let d = vise, n = !calc && !objet.isNull && !proche && objet.contains(d) && !curseurVisible ? 2 : Int32(dernier.2) // toucher un cadre déjà choisi : on y écrit
         if dessine != nil { return }
-        doigt = CACurrentMediaTime(); if clavier { becomeFirstResponder() }
+        doigt = CACurrentMediaTime()
+        if clavier, !isFirstResponder, !proche, !calc, let r = pages.first(where: { $0.contains(d) }), min(d.y - r.minY, r.maxY - d.y) < 1500 {
+            sursis = CACurrentMediaTime() + 0.45; DispatchQueue.main.asyncAfter(deadline: .now() + 0.47) { [self] in if window != nil, dessine == nil { becomeFirstResponder() } }
+        }
+        if clavier { becomeFirstResponder() }
         let m: Int32 = g.modifierFlags.contains(.shift) ? 0x1000 : g.modifierFlags.contains(.command) ? 0x2000 : 0
         if m == 0, let f = feuille, f.module?.hasSuffix("PresentationDocument") == true, !f.dansCadre, dernier.2 > 1 || !objet.isNull && objet.contains(d) && f.cadreChoisi { f.ouvreCadre(); return } // une diapo : le second toucher ouvre le texte
         feuille?.souris(0, a: d, fois: n, bouton: 1, touches: m); feuille?.souris(1, a: d, fois: n, bouton: 1, touches: m)
