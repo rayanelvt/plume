@@ -121,9 +121,10 @@ final class ListePolices: UIFontPickerViewController, UIFontPickerViewController
     var vient = false, voulu = false
     var ferme: () -> Void = {}
     private var clavier = false
+    var rend = false // la page avait le clavier avant qu'on le fasse partir
     func adaptivePresentationStyle(for c: UIPresentationController, traitCollection t: UITraitCollection) -> UIModalPresentationStyle { .none }
     func montre(_ v: any Passagere, sous a: UIView?, _ r: CGRect? = nil, sens: UIPopoverArrowDirection = [.up, .down]) {
-        let p = Seance.seule.page; clavier = p.isFirstResponder; if clavier { p.resignFirstResponder() } // sans quoi le clavier l'écrase
+        let p = Seance.seule.page; clavier = p.isFirstResponder || rend; rend = false; if clavier { p.resignFirstResponder() } // sans quoi le clavier l'écrase
         ecran = v; v.modalPresentationStyle = .popover
         v.partie = { [weak self] in guard let self else { return }; ecran = nil; ferme(); if clavier, dessus()?.presentingViewController == nil { Seance.seule.page.becomeFirstResponder() } }
         if let c = v.popoverPresentationController { c.delegate = self; c.sourceView = a; c.sourceRect = r ?? a?.bounds ?? .zero; c.permittedArrowDirections = sens; c.backgroundColor = UIColor(Ambiance.seule.theme.fond) }
@@ -436,7 +437,8 @@ struct Defilable: ViewModifier { // toujours la même vue : changer de vue quand
     private static let garde = Garde()
     static func entete(_ f: Feuille, haut: Bool, _ ou: (UIView, CGRect)?) {
         // Le clavier part d'abord : la fenêtre se mesurait dans la place qu'il laissait.
-        let p = Seance.seule.page; if p.sousClavier { p.resignFirstResponder(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { entete(f, haut: haut, ou) }; return }
+        // Il peut aussi être en train de monter, demandé par le premier des deux touchers.
+        let p = Seance.seule.page; if p.sousClavier || p.clavierArrive { garde.rend = garde.rend || p.isFirstResponder; p.resignFirstResponder(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { entete(f, haut: haut, ou) }; return }
         let e = f.entete(haut: haut), t = { (k: String) in e[k] as? String ?? "" }, o = { (k: String) in e[k] as? Bool ?? false }; weak var ici: Bulle?
         let b = Bulle(rootView: AnyView(FicheEntete(feuille: f, haut: haut, ferme: { ici?.presentingViewController?.dismiss(animated: true) }, g: t("gauche"), c: t("centre"), d: t("droite"), premiere: o("premiere"), filet: o("filet"), la: o("la"))))
         ici = b; b.sizingOptions = .preferredContentSize; garde.montre(b, sous: ou?.0, ou?.1, sens: ou.map { v, r in r.midY > v.bounds.height * 0.3 && r.midY < v.bounds.height * 0.75 } == true ? [.left, .right] : [.up, .down]) // au milieu de l'écran : à côté, où elle tient en entier
