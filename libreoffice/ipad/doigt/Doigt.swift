@@ -466,4 +466,3 @@ final class Doigt: XCTestCase {
         }
     }
 }
-
