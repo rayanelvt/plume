@@ -389,6 +389,9 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     private func tireObjet(_ g: UIPanGestureRecognizer, _ p: CGPoint, _ t: CGPoint) {
         let a = CGPoint(x: p.x - t.x, y: p.y - t.y)
         if g.state == .began {
+            #if ESSAI
+            NSLog("ESSAI geste sur l'objet : départ %.0f %.0f", a.x, a.y)
+            #endif
             tenu = false; depart = ecran(objet); prise = priseSous(a); aimante = false; retireFantome()
             if let v = fond.resizableSnapshotView(from: depart, afterScreenUpdates: false, withCapInsets: .zero) { v.frame = depart; v.alpha = 0.75; v.layer.shadowOpacity = 0.18; v.layer.shadowRadius = 10; v.layer.shadowOffset = CGSize(width: 0, height: 4); v.isUserInteractionEnabled = false; fond.addSubview(v); fantome = v }
             UIView.animate(withDuration: 0.12) { [self] in outils.alpha = 0 }
@@ -412,14 +415,14 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         let q = CGMutablePath(); if prise != nil && prises.count < 8 { q.move(to: prises.map(surPage).max { hypot($0.x - prise!.x, $0.y - prise!.y) < hypot($1.x - prise!.x, $1.y - prise!.y) } ?? a); q.addLine(to: but) } else { q.addRect(r) }; cadre.path = q; CATransaction.commit()
         if g.state == .changed { bord(g) }
         if g.state == .ended {
-            encre.path = nil; encre.lineWidth = 2.5; let de = document(prise ?? a), vers = document(but), avant = objet; feuille?.tire(0, a: de); feuille?.tire(1, a: vers); depart = .null
+            encre.path = nil; encre.lineWidth = 2.5; let de = document(prise ?? a), vers = document(but), avant = objet; feuille?.tire(de: de, vers: vers); depart = .null
             // Il arrive au moteur d'ignorer le geste : on le refait une fois plutôt que de laisser la forme revenir en arrière.
             if hypot(vers.x - de.x, vers.y - de.y) > 60 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.55) { [self] in
                 guard objet == avant, g.state != .began, g.state != .changed else { return }
                 #if ESSAI
                 NSLog("ESSAI geste refait")
                 #endif
-                feuille?.tire(0, a: de); feuille?.tire(1, a: vers)
+                feuille?.tire(de: de, vers: vers)
             } }
             DispatchQueue.main.asyncAfter(deadline: .now() + 0.7) { [self] in if g.state != .changed, g.state != .began { retireFantome(); decore(); UIView.animate(withDuration: 0.15) { [self] in outils.alpha = objet.isNull ? 0 : 1 } } }
         } else if g.state == .cancelled || g.state == .failed { encre.path = nil; encre.lineWidth = 2.5; depart = .null; retireFantome(); decore(); outils.alpha = objet.isNull ? 0 : 1 }

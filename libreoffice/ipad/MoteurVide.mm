@@ -31,6 +31,7 @@ static __weak id<Hote> hote; static int feutre = 0xFDE661; static BOOL enMain;
 - (void)souris:(int)g a:(CGPoint)p fois:(int)n bouton:(int)b touches:(int)m {}
 - (void)choisis:(int)g a:(CGPoint)p {}
 - (void)tire:(int)g a:(CGPoint)p {}
+- (void)tireDe:(CGPoint)a vers:(CGPoint)b {}
 - (void)ecris:(NSString *)t fini:(BOOL)f dans:(unsigned)w {}
 - (void)touche:(int)c dans:(unsigned)w {}
 - (BOOL)cadreChoisi { return NO; }

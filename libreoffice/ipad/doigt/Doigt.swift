@@ -378,7 +378,7 @@ final class Doigt: XCTestCase {
         // Encore, plusieurs fois, et en gardant d'abord le doigt posé : la forme doit suivre à chaque fois.
         for (i, (x, y, tenu)) in [(-130, 60, 0.05), (110, 50, 0.05), (-110, -50, 0.9), (120, 40, 0.3), (-120, -40, 0.05)].enumerated() {
             a = releve(); point(a["ox"] ?? 0, a["oy"] ?? 0).press(forDuration: tenu, thenDragTo: point((a["ox"] ?? 0) + x, (a["oy"] ?? 0) + y)); dors(2.5); b = releve(); let dx = (b["ox"] ?? 0) - (a["ox"] ?? 0), dy = (b["oy"] ?? 0) - (a["oy"] ?? 0)
-            juge(abs(dx - x) < 16 && abs(dy - y) < 16, "déplacement \(i + 2), doigt posé \(tenu) s (\(dx), \(dy))")
+            juge(abs(dx - x) < 16 && abs(dy - y) < 16, "déplacement \(i + 2), doigt posé \(tenu) s (\(dx), \(dy))"); if abs(dx - x) >= 16 || abs(dy - y) >= 16 { for l in journal().components(separatedBy: "\n").filter({ $0.contains("ESSAI") && !$0.contains("glisse") }).suffix(12) { dit("      " + l.suffix(260)) }; photo("deplacement rate \(i + 2)") }
         }
         a = releve(); point(a["ox"] ?? 0, a["oy"] ?? 0).press(forDuration: 1); dors(1.5); photo("menu de la forme"); juge(app.popovers.firstMatch.exists, "un appui long sans bouger ouvre le menu de la forme"); ferme(); dors(1); b = releve(); if b["objet"] != 1 { point(a["ox"] ?? 0, a["oy"] ?? 0).tap(); dors(1.5); b = releve() }
         a = b; let e = 130.0 / 100 / 15; let dx = Int(Double(a["ol"] ?? 0) * e / 2), dy = Int(Double(a["oh"] ?? 0) * e / 2)

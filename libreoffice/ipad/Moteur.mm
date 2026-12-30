@@ -168,6 +168,13 @@ static UIImage *imageDe(unsigned char *o, int l, int h, BOOL opaque) {
         d->pClass->postMouseEvent(d, g, p.x, p.y, n, b, m); }]; if (g == 1) [self bientot]; }
 - (void)choisis:(int)g a:(CGPoint)p { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->setTextSelection(d, g, p.x, p.y); }]; }
 - (void)tire:(int)g a:(CGPoint)p { [self fais:^(LibreOfficeKitDocument *d) { d->pClass->setGraphicSelection(d, g, p.x, p.y); }]; }
+/// Déplacer ou agrandir d'un seul bloc : si le moteur faisait autre chose entre le début et la fin du geste, il l'oubliait.
+- (void)tireDe:(CGPoint)a vers:(CGPoint)b { [self ensuite:^{
+        if (!self->doc) return;
+#ifdef ESSAI
+        NSLog(@"ESSAI objet tiré de %.0f %.0f à %.0f %.0f", a.x, a.y, b.x, b.y);
+#endif
+        self->doc->pClass->setGraphicSelection(self->doc, LOK_SETGRAPHICSELECTION_START, a.x, a.y); self->doc->pClass->setGraphicSelection(self->doc, LOK_SETGRAPHICSELECTION_END, b.x, b.y); [self bientot]; }]; }
 - (int)etatCadre { return [self.module hasSuffix:@"PresentationDocument"] ? plumeCadre() : 0; }
 - (BOOL)cadreChoisi { return self.etatCadre == 1; }
 - (BOOL)dansCadre { return self.etatCadre == 2; }

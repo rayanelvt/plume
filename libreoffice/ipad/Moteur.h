@@ -55,6 +55,7 @@ NS_SWIFT_NAME(Feuille) @interface Fenetre : NSObject <Doc>
 - (void)souris:(int)genre a:(CGPoint)p fois:(int)n bouton:(int)b touches:(int)m NS_SWIFT_NAME(souris(_:a:fois:bouton:touches:));
 - (void)choisis:(int)genre a:(CGPoint)p NS_SWIFT_NAME(choisis(_:a:));
 - (void)tire:(int)genre a:(CGPoint)p NS_SWIFT_NAME(tire(_:a:));
+- (void)tireDe:(CGPoint)a vers:(CGPoint)b NS_SWIFT_NAME(tire(de:vers:));
 /// fenêtre 0 : le document ; sinon une boîte de dialogue.
 - (void)ecris:(NSString *)t fini:(BOOL)f dans:(unsigned)fenetre NS_SWIFT_NAME(ecris(_:fini:dans:));
 /// Dans une diapo : un cadre qui accepte du texte est choisi, mais on n'écrit pas encore dedans.
