@@ -56,6 +56,7 @@ final class Doigt: XCTestCase {
                 let d = b.frame.minX >= 6, o = app.coordinate(withNormalizedOffset: .zero)
                 o.withOffset(CGVector(dx: d ? fin - 40 : 40, dy: y)).press(forDuration: 0.02, thenDragTo: o.withOffset(CGVector(dx: d ? fin - 170 : 170, dy: y))); dors(0.5)
             }
+            var x = b.frame.minX; for _ in 0..<12 { dors(0.3); let y = b.frame.minX; if y == x { break }; x = y } // la rangée s'est arrêtée
             return
         }
         for _ in 0..<8 where b.exists && (b.frame.midX > l - 150 || b.frame.midX < 20) {
@@ -132,7 +133,7 @@ final class Doigt: XCTestCase {
             juge(r == [n], "toucher « \(n) » à \(Int(x)) sur \(Int(f.width))"); if r != [n] { dit("   a changé : \(r)") }
         } }
         for (n, c) in [("Centrer", "CenterPara"), ("Aligner à droite", "EndPara"), ("Justifier", "JustifyPara"), ("Aligner à gauche", "StartPara")] { let f = bouton("Alignement").frame; for x in [3, f.width - 3] { pique(f, x); let b = bouton(n); guard b.waitForExistence(timeout: 4) else { juge(false, "« Alignement » s'ouvre à \(Int(x))"); continue }; touche(b); dors(1); juge(coche(c), "« \(n) » (à \(Int(x)))") } }
-        for n in ["Style Titre 1", "Style Titre 2", "Style Titre 3", "Style Normal"] { for bout in [false, true] { approche(bouton(n)); let f = bouton(n).frame, x = bout ? f.width - 4 : 4; pique(f, x); let l = demande("lis StyleApply"); if n == "Style Normal" { juge(bouton(n).isSelected, "toucher « \(n) » à \(Int(x))"); continue }; juge(l.contains("\"valeur\": " + n.dropFirst(6) + ","  ) || l.contains("\"valeur\": " + n.dropFirst(6) + "]"), "toucher « \(n) » à \(Int(x))") } }
+        for n in ["Style Titre 1", "Style Titre 2", "Style Titre 3", "Style Normal"] { for bout in [false, true] { approche(bouton(n)); let f = bouton(n).frame, x = bout ? f.width - 4 : 4; pique(f, x); let nom = String(n.dropFirst(6)); var l = ""; for _ in 0..<5 { l = demande("lis StyleApply"); if l.contains("\"valeur\": " + nom + ",") || l.contains("\"valeur\": " + nom + "]") || n == "Style Normal" && bouton(n).isSelected { break }; dors(0.7) }; if n == "Style Normal" { juge(bouton(n).isSelected, "toucher « \(n) » à \(Int(x))"); continue }; juge(l.contains("\"valeur\": " + n.dropFirst(6) + ","  ) || l.contains("\"valeur\": " + n.dropFirst(6) + "]"), "toucher « \(n) » à \(Int(x))"); if !l.contains(nom) { dit("   lu : " + l.suffix(160) + " rangée \(f)") } } }
         approche(bouton("Style Titre 1")); let f = bouton("Style Titre 1").frame; app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: f.midX, dy: f.midY)).press(forDuration: 1); juge(attends(5), "l'appui long sur un style"); photo("appui long"); ferme()
     }
     /// Écrire dans une diapo, des trois façons : deux touchers, un toucher puis taper, un toucher sur un cadre déjà choisi.

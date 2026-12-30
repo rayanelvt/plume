@@ -948,10 +948,11 @@ private struct ReglagesParagraphe: View {
 /// Les styles, montrés avec leur vraie allure.
 private struct Galerie: View {
     @ObservedObject var vie: Vie
+    var touchee: () -> Void = {}
     var body: some View {
         HStack(spacing: 4) {
             ForEach(vie.enBarre) { s in
-                Button { vie.applique(s) } label: { Apercu(s: s, plafond: 14).padding(.horizontal, 10).frame(height: doigt(28)) }
+                Button { touchee(); vie.applique(s) } label: { Apercu(s: s, plafond: 14).padding(.horizontal, 10).frame(height: doigt(28)) }
                     .buttonStyle(Puce(la: vie.courant == s.id)).help("Style « \(s.nom) »").accessibilityLabel("Style \(s.nom)").accessibilityAddTraits(vie.courant == s.id ? .isSelected : [])
                     .gestesStyle(vie, s)
             }
@@ -959,15 +960,22 @@ private struct Galerie: View {
     }
 }
 #if !os(macOS)
+private struct Glissee: ViewModifier {
+    let f: () -> Void
+    func body(content: Content) -> some View { if #available(iOS 18.0, *) { content.onScrollPhaseChange { _, n in if n == .interacting || n == .decelerating { f() } } } else { content } }
+}
 /// Les styles de l'iPad, au début de la rangée d'outils.
 private struct RangeeStyles: View {
     @ObservedObject var vie: Vie
+    /// Rien ne glisse sous le doigt : la rangée ne va au style courant que si l'on n'est pas en train de s'en servir.
+    @State private var main = Date.distantPast
     let large: CGFloat
     var body: some View {
         HStack(spacing: 0) {
             ScrollViewReader { r in
-                ScrollView(.horizontal) { Galerie(vie: vie).padding(.leading, 12).padding(.trailing, 8).frame(maxHeight: .infinity) }.scrollIndicators(.never)
-                    .onChange(of: vie.courant) { withAnimation(.easeOut(duration: 0.2)) { r.scrollTo(vie.courant) } }
+                ScrollView(.horizontal) { Galerie(vie: vie) { main = Date() }.padding(.leading, 12).padding(.trailing, 8).frame(maxHeight: .infinity) }.scrollIndicators(.never)
+                    .modifier(Glissee { main = Date() })
+                    .onChange(of: vie.courant) { if main.timeIntervalSinceNow < -3 { withAnimation(.easeOut(duration: 0.2)) { r.scrollTo(vie.courant) } } }
             }
             .frame(width: min(380, max(180, large * 0.222)))
             .mask(LinearGradient(stops: [.init(color: .black, location: 0), .init(color: .black, location: 0.94), .init(color: .clear, location: 1)], startPoint: .leading, endPoint: .trailing))
