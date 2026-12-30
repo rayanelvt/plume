@@ -201,6 +201,8 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
     static NSDictionary *clairs = @{@"InsertRowBreak": @"Couper la page avant cette ligne", @"InsertColumnBreak": @"Couper la page avant cette colonne", @"DeleteRowbreak": @"Retirer la coupure de ligne", @"DeleteColumnbreak": @"Retirer la coupure de colonne",
         @"HideRow": @"Masquer les lignes", @"ShowRow": @"Afficher les lignes", @"HideColumn": @"Masquer les colonnes", @"ShowColumn": @"Afficher les colonnes", @"SpellOnline": @"Souligner les fautes", @"InsertCurrentDate": @"Date du jour, fixe", @"InsertCurrentTime": @"Heure actuelle, fixe"};
     if (NSString *n = clairs[cmd]) return n;
+    static NSDictionary *envois = @{@"SendMail": @"Envoyer…", @"SendMailDocAsMS": @"Envoyer en Word", @"SendMailDocAsOOo": @"Envoyer en OpenDocument", @"SendMailDocAsPDF": @"Envoyer en PDF"};
+    if ([self.module hasSuffix:@"TextDocument"]) if (NSString *n = envois[cmd]) return n;
     static NSMutableDictionary *su = [NSMutableDictionary new];
     NSString *k = [self.module stringByAppendingString:cmd];
     if (su[k]) return su[k];
