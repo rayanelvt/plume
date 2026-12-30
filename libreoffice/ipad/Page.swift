@@ -143,7 +143,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     #if ESSAI
     /// Où en est la page : défilement, curseur et poignée à l'écran, haut du clavier.
     var releve: String { let c = surEcran(place), w = fin.superview?.convert(fin.center, to: nil) ?? .zero, d = debut.superview?.convert(debut.center, to: nil) ?? .zero, z = convert(bounds, to: nil)
-        return "clavier=\(isFirstResponder ? 1 : 0) cle=\(window?.isKeyWindow == true ? 1 : 0) y=\(Int(defile.contentOffset.y)) x=\(Int(defile.contentOffset.x)) curseur=\(Int(c.minY)) bas=\(Int(bounds.height - defile.contentInset.bottom)) choisi=\(selection.isEmpty ? 0 : 1) finx=\(Int(w.x)) finy=\(Int(w.y)) debx=\(Int(d.x)) deby=\(Int(d.y)) haut=\(Int(z.minY)) peints=\(peints) objet=\(objet.isNull ? 0 : 1) ox=\(Int(fond.convert(ecran(objet.isNull ? .zero : objet), to: nil).midX)) oy=\(Int(fond.convert(ecran(objet.isNull ? .zero : objet), to: nil).midY)) ol=\(objet.isNull ? 0 : Int(objet.width)) oh=\(objet.isNull ? 0 : Int(objet.height)) prises=\(prises.count) formes=\(Feuille.formesVues) nuit=\(nuit ? 1 : 0) ;" }
+        return "clavier=\(isFirstResponder ? 1 : 0) cle=\(window?.isKeyWindow == true ? 1 : 0) y=\(Int(defile.contentOffset.y)) x=\(Int(defile.contentOffset.x)) curseur=\(Int(c.minY)) bas=\(Int(bounds.height - defile.contentInset.bottom)) choisi=\(selection.isEmpty ? 0 : 1) finx=\(Int(w.x)) finy=\(Int(w.y)) debx=\(Int(d.x)) deby=\(Int(d.y)) haut=\(Int(z.minY)) peints=\(peints) objet=\(objet.isNull ? 0 : 1) ox=\(Int(fond.convert(ecran(objet.isNull ? .zero : objet), to: nil).midX)) oy=\(Int(fond.convert(ecran(objet.isNull ? .zero : objet), to: nil).midY)) ol=\(objet.isNull ? 0 : Int(objet.width)) oh=\(objet.isNull ? 0 : Int(objet.height)) prises=\(prises.count) formes=\(Feuille.formesVues) nuit=\(nuit ? 1 : 0) tx=\(Int(tourne.convert(tourne.bounds, to: nil).midX)) ty=\(Int(tourne.convert(tourne.bounds, to: nil).midY)) sx=\(Int(jette.convert(jette.bounds, to: nil).midX)) sy=\(Int(jette.convert(jette.bounds, to: nil).midY)) rx=\(dessine == nil ? 0 : Int(ruban.convert(ruban.bounds, to: nil).midX)) ry=\(dessine == nil ? 0 : Int(ruban.convert(ruban.bounds, to: nil).midY)) ;" }
     #endif
 
     // MARK: Les carrés
@@ -325,6 +325,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     /// Où le doigt s'est vraiment posé : le système ne prévient qu'après une vingtaine de points, et tout prenait ce retard.
     private var pose = CGPoint.zero
     /// Les boutons posés sur la page, pour VoiceOver.
+    override var isAccessibilityElement: Bool { get { dessine == nil && objet.isNull && super.isAccessibilityElement } set { super.isAccessibilityElement = newValue } }
     override var accessibilityElements: [Any]? {
         get { var l: [Any] = []; if !objet.isNull, outils.alpha > 0 { if !tourne.isHidden { l.append(tourne) }; l.append(jette) }; if dessine != nil { l.append(ruban) }; return l.isEmpty ? super.accessibilityElements : l } // sinon la page elle-même, avec son clavier
         set { super.accessibilityElements = newValue }
@@ -429,10 +430,10 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         let b = UIButton(configuration: c, primaryAction: UIAction { [weak self] _ in self?.finDessin() }); b.accessibilityLabel = "Terminer le dessin"; addSubview(b); return b
     }()
     func dessinez(ferme: Bool) {
-        dessine = ferme; resignFirstResponder(); let t = ruban.intrinsicContentSize
+        dessine = ferme; resignFirstResponder(); outils.alpha = 0; let t = ruban.intrinsicContentSize
         ruban.frame = CGRect(x: (bounds.width - t.width) / 2, y: 14, width: t.width, height: t.height); ruban.autoresizingMask = [.flexibleLeftMargin, .flexibleRightMargin]; ruban.isHidden = false; bringSubviewToFront(ruban)
     }
-    private func finDessin() { dessine = nil; points = []; encre.path = nil; ruban.isHidden = true }
+    private func finDessin() { dessine = nil; points = []; encre.path = nil; ruban.isHidden = true; outils.alpha = objet.isNull || calc ? 0 : 1 }
     private func trace(_ g: UIPanGestureRecognizer, _ p: CGPoint) {
         if g.state == .began { points = [pose] }
         if let d = points.last, hypot(p.x - d.x, p.y - d.y) > 1.5 { points.append(p) }

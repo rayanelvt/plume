@@ -294,6 +294,8 @@ static std::vector<uno::Reference<beans::XPropertySet>> notes(const uno::Referen
             } else if ([quoi isEqual:@"Dernière forme"]) { // un trait vient d'être posé : il est choisi, prêt à être tiré
                 uno::Reference<drawing::XDrawPageSupplier> s(m, uno::UNO_QUERY); auto g = s.is() ? s->getDrawPage() : uno::Reference<drawing::XDrawPage>(); if (!g.is() || !g->getCount()) return;
                 uno::Reference<view::XSelectionSupplier> v(cadre->getController(), uno::UNO_QUERY); if (v.is()) v->select(g->getByIndex(g->getCount() - 1));
+                // Un cheveu pâle par défaut : on le voit à peine. Un vrai trait, foncé.
+                uno::Reference<beans::XPropertySet> p(g->getByIndex(g->getCount() - 1), uno::UNO_QUERY); sal_Int32 w = 0; if (p.is() && (p->getPropertyValue(OUString("LineWidth")) >>= w) && w < 10) { met(p, "LineWidth", uno::Any(sal_Int32(53))); met(p, "LineColor", uno::Any(sal_Int32(0x1D1D1F))); }
             } else if ([quoi isEqual:@"Dessin"]) { // tracé au doigt : points en centièmes de millimètre, depuis le coin de la page
                 NSArray<NSNumber *> *z = a[@"points"]; sal_Int32 n = sal_Int32(z.count / 2); if (n < 2) return; bool ferme = [a[@"ferme"] boolValue];
                 uno::Reference<text::XTextViewCursor> v(c, uno::UNO_QUERY); uno::Reference<text::XTextRange> ici; try { if (v.is() && v->getText().is()) ici = v->getStart(); } catch (const uno::Exception &) {}
@@ -308,7 +310,7 @@ static std::vector<uno::Reference<beans::XPropertySet>> notes(const uno::Referen
                 uno::Sequence<uno::Sequence<awt::Point>> tout(&l, 1); met(p, "PolyPolygon", uno::Any(tout));
                 met(p, "HoriOrientRelation", uno::Any(sal_Int16(text::RelOrientation::PAGE_FRAME))); met(p, "VertOrientRelation", uno::Any(sal_Int16(text::RelOrientation::PAGE_FRAME)));
                 met(p, "HoriOrient", uno::Any(sal_Int16(0))); met(p, "VertOrient", uno::Any(sal_Int16(0))); met(p, "HoriOrientPosition", uno::Any(gx)); met(p, "VertOrientPosition", uno::Any(gy));
-                met(p, "Surround", uno::Any(text::WrapTextMode_THROUGH)); met(p, "LineStyle", uno::Any(drawing::LineStyle_SOLID)); met(p, "LineColor", uno::Any(sal_Int32(0x3478C6))); met(p, "LineWidth", uno::Any(sal_Int32(80)));
+                met(p, "Surround", uno::Any(text::WrapTextMode_THROUGH)); met(p, "Opaque", uno::Any(true)); met(p, "LineStyle", uno::Any(drawing::LineStyle_SOLID)); met(p, "LineColor", uno::Any(sal_Int32(0x3478C6))); met(p, "LineWidth", uno::Any(sal_Int32(80)));
                 met(p, "LineCap", uno::Any(drawing::LineCap_ROUND)); met(p, "LineJoint", uno::Any(drawing::LineJoint_ROUND)); if (ferme) { met(p, "FillStyle", uno::Any(drawing::FillStyle_SOLID)); met(p, "FillColor", uno::Any(sal_Int32(0xDCEBFA))); }
             } else if ([quoi isEqual:@"Description"]) {
                 auto o = m->getCurrentSelection(); uno::Reference<beans::XPropertySet> p(o, uno::UNO_QUERY); uno::Reference<container::XIndexAccess> l(o, uno::UNO_QUERY);
