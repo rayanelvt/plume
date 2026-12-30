@@ -256,7 +256,9 @@ final class Doigt: XCTestCase {
             // Taper vite puis coller aussitôt : le collage vient après la dernière lettre.
             demande("touche 9221"); dors(0.5); app.typeText("\nUne phrase tapée vite et sans attendre : "); demande("cmd Paste"); var v = ""; for _ in 0..<5 { dors(1.5); demande("cmd SelectAll"); v = choisi(); if v.contains("sans attendre : " + q) { break } }; juge(v.contains("sans attendre : " + q), "coller aussitôt après avoir tapé garde l'ordre")
         }
-        demande("cmd SelectAll"); let avant = choisi(); demande("touche 9220"); dors(0.8); mot.press(forDuration: 1); dors(1); let c = choisi()
+        demande("cmd SelectAll"); let avant = choisi(); demande("touche 9220"); dors(2); mot.press(forDuration: 1)
+        if !attends(5) { dit("   le premier appui long n'a rien ouvert"); photo("appui long sans effet"); for l in journal().components(separatedBy: "\n").filter({ $0.contains("ESSAI") && !$0.contains("glisse") }).suffix(10) { dit("      " + l.suffix(200)) }; mot.press(forDuration: 1); _ = attends(5) }
+        let c = choisi()
         if ligne("Couper") { demande("cmd SelectAll"); let t = choisi(); juge(!c.isEmpty && !c.contains(" ") && avant.count - t.count >= c.count && avant.count - t.count <= c.count + 1, "couper retire le mot (\(c))"); photo("coupe"); demande("cmd Undo"); dors(1); demande("cmd SelectAll"); juge(choisi() == avant, "annuler le remet") }
         demande("touche 9220"); mot.press(forDuration: 1); dors(1); photo("appui long ailleurs"); ferme()
         // Rechercher et remplacer

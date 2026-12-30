@@ -390,13 +390,16 @@ struct Boite: Identifiable, Equatable { let id: UInt32; var titre = "", genre = 
         }
     }
     private func remplis(_ m: NSMenu, _ l: [[String: Any]]) {
+        // Un menu d'appui long ne montre que ce qui sert ici ; seuls Couper, Copier et Coller gardent leur place.
+        var trait = false
         for x in l {
-            if x["type"] as? String == "separator" { m.addItem(.separator()); continue }
+            if x["type"] as? String == "separator" { trait = !m.items.isEmpty; continue }
+            if "\(x["enabled"] ?? "true")" == "false", ![".uno:Cut", ".uno:Copy", ".uno:Paste"].contains(x["command"] as? String ?? "") { continue }
             guard !PlumeRuban.vieilles.contains((x["command"] as? String ?? "").replacingOccurrences(of: ".uno:", with: "")) else { continue }
             let i = Choix(((x["text"] as? String) ?? "").replacingOccurrences(of: "~", with: "").replacingOccurrences(of: "...", with: "…"), (x["command"] as? String ?? "").replacingOccurrences(of: ".uno:", with: ""))
             i.isEnabled = "\(x["enabled"] ?? "true")" != "false"; i.state = "\(x["checked"] ?? "false")" == "true" ? .on : .off
-            if let s = x["menu"] as? [[String: Any]] { let k = NSMenu(); remplis(k, s); i.submenu = k }
-            m.addItem(i)
+            if let s = x["menu"] as? [[String: Any]] { let k = NSMenu(); remplis(k, s); if k.items.isEmpty { continue }; i.submenu = k }
+            if trait { m.addItem(.separator()); trait = false }; m.addItem(i)
         }
     }
     private final class Choix: NSMenuItem {

@@ -318,6 +318,9 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
         guard g.state == .began, dessine == nil else { return }
         if !objet.isNull, objet.contains(document(g.location(in: fond))) { if geste?.state != .changed { tenu = true; UISelectionFeedbackGenerator().selectionChanged() }; return }
         let p = g.location(in: fond), d = document(p), dedans = selection.contains { $0.contains(d) } || objet.contains(d)
+        #if ESSAI
+        NSLog("ESSAI appui long dedans=%d choix=%d y=%.0f", dedans ? 1 : 0, selection.count, defile.contentOffset.y)
+        #endif
         vise = d; doigt = CACurrentMediaTime(); UISelectionFeedbackGenerator().selectionChanged(); if clavier { becomeFirstResponder() }
         if !dedans { for n: Int32 in [1, 2] { feuille?.souris(0, a: d, fois: n, bouton: 1, touches: 0); feuille?.souris(1, a: d, fois: n, bouton: 1, touches: 0) } }
         if dedans || calc { feuille?.souris(0, a: d, fois: 1, bouton: 4, touches: 0); feuille?.souris(1, a: d, fois: 1, bouton: 4, touches: 0) }
