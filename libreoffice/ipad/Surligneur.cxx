@@ -13,16 +13,24 @@ void ancienSurligne(const void *, const void *) asm("__ZNK15SwTextPaintInfo13Dra
 void ancienRectangle(OutputDevice *, const tools::Rectangle &) asm("__ZN12OutputDevice8DrawRecTERKN5tools9RectangleE");
 void surligne(const void *, const void *) asm("__ZNK15SwTextPaintInfo13DrawBackBrushERK13SwLinePortion");
 void rectangle(OutputDevice *, const tools::Rectangle &) asm("__ZN12OutputDevice8DrawRectERKN5tools9RectangleE");
+/// Un endroit du texte : coin, largeur, hauteur (SwRect).
+struct Endroit { tools::Long x = 0, y = 0, l = 0, h = 0; };
+void endroit(const void *, const void *, Endroit *, Endroit *, bool) asm("__ZNK15SwTextPaintInfo8CalcRectERK13SwLinePortionP6SwRectS4_b");
+static thread_local Endroit entier;
 static thread_local bool feutre = false;
 static std::atomic<int> vues{0};
 /// Les formes dessinées depuis le lancement, une par bit : la vérification s'en sert.
 extern "C" int plumeFormesVues() { return vues; }
 
-void surligne(const void *moi, const void *morceau) { bool a = feutre; feutre = true; ancienSurligne(moi, morceau); feutre = a; }
+void surligne(const void *moi, const void *morceau) {
+    bool a = feutre; Endroit b = entier; entier = {}; endroit(moi, morceau, &entier, nullptr, true); feutre = true; ancienSurligne(moi, morceau); feutre = a; entier = b;
+}
 void rectangle(OutputDevice *o, const tools::Rectangle &r) {
     if (!feutre || r.IsEmpty() || !o->IsFillColor()) return ancienRectangle(o, r);
     Color c = o->GetFillColor(); int k = c.GetRed() << 16 | c.GetGreen() << 8 | c.GetBlue();
     double L = r.Left(), T = r.Top(), R = r.Right() + 1, h = r.Bottom() - r.Top() + 1;
+    // La page se dessine par carreaux : le moteur ne donne que le bout qui y tombe. La forme se calcule sur le trait entier.
+    if (const Endroit &t = entier; t.l > 0 && t.h > 0 && t.x <= L && t.y <= T && t.x + t.l >= R && t.y + t.h >= T + h) { L = t.x; T = t.y; R = t.x + t.l; h = t.h; }
     if (c.IsTransparent() || k == 0xEDEDF0 || k == 0xC0C0C0 /* fond des champs */ || h < 4 || R <= L) return ancienRectangle(o, r);
     int code = (k >> 16 & 3) == 1 && (k >> 8 & 3) == 2 ? k & 15 : 1, forme = std::min(code / 3, 4), e = code % 3;
     static const double haut[5][3] = {{0.60, 0.80, 0.98}, {0.60, 0.80, 1.0}, {0.26, 0.38, 0.52}, {0.07, 0.11, 0.17}, {0.09, 0.13, 0.18}};

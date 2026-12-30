@@ -50,8 +50,16 @@ final class RoueCouleur: UINavigationController, Passagere, UIColorPickerViewCon
     }
     override func viewDidDisappear(_ a: Bool) { super.viewDidDisappear(a); if isBeingDismissed { partie() } }
 }
-final class ListePolices: UIFontPickerViewController, Passagere, UIFontPickerViewControllerDelegate {
+/// Une fenêtre neuve autour de la liste gardée : montrée telle quelle, celle-ci gardait la place qu'elle avait en se préparant.
+final class CadrePolices: UIViewController, Passagere {
     var partie: () -> Void = {}
+    let liste: ListePolices
+    init(_ l: ListePolices) { liste = l; super.init(nibName: nil, bundle: nil); preferredContentSize = l.preferredContentSize }
+    required init?(coder: NSCoder) { nil }
+    override func viewDidLoad() { super.viewDidLoad(); addChild(liste); liste.view.frame = view.bounds; liste.view.autoresizingMask = [.flexibleWidth, .flexibleHeight]; view.addSubview(liste.view); liste.didMove(toParent: self) }
+    override func viewDidDisappear(_ a: Bool) { super.viewDidDisappear(a); guard isBeingDismissed else { return }; if liste.parent === self { liste.willMove(toParent: nil); liste.view.removeFromSuperview(); liste.removeFromParent() }; partie() }
+}
+final class ListePolices: UIFontPickerViewController, UIFontPickerViewControllerDelegate {
     private var choisis: (String) -> Void = { _ in }
     /// La liste d'Apple est longue à fabriquer : une seule, prête d'avance et gardée d'une ouverture à l'autre.
     private static var prete: ListePolices?, reveillee = false
@@ -62,7 +70,7 @@ final class ListePolices: UIFontPickerViewController, Passagere, UIFontPickerVie
         guard let r = UIApplication.shared.connectedScenes.compactMap({ ($0 as? UIWindowScene)?.windows.first?.rootViewController }).first, r.viewIfLoaded?.window != nil else { if essais > 0 { DispatchQueue.main.asyncAfter(deadline: .now() + 0.5) { reveille(essais - 1) } }; return }
         reveillee = true; let v = prete ?? fabrique(); prete = v; guard v.presentingViewController == nil, v.parent == nil else { return }
         let b = r.view.bounds, trou = UIView(frame: CGRect(x: b.maxX - 1, y: b.maxY - 1, width: 1, height: 1)); trou.clipsToBounds = true; trou.isUserInteractionEnabled = false; trou.accessibilityElementsHidden = true
-        r.addChild(v); let w = v.view!; w.frame = CGRect(origin: .zero, size: mesure); trou.addSubview(w); r.view.insertSubview(trou, at: 0); v.didMove(toParent: r); cache = trou
+        r.addChild(v); let w = v.view!; w.frame = CGRect(origin: .zero, size: mesure); w.autoresizingMask = []; trou.addSubview(w); r.view.insertSubview(trou, at: 0); v.didMove(toParent: r); cache = trou
         DispatchQueue.main.asyncAfter(deadline: .now() + 2) { libere() }
     }
     private static weak var cache: UIView?
@@ -83,19 +91,18 @@ final class ListePolices: UIFontPickerViewController, Passagere, UIFontPickerVie
     }
     private static var chaud = false
     private static let palette = UIColorPickerViewController() // celle des couleurs aussi
-    static func nouvelle(_ actuelle: String, _ f: @escaping (String) -> Void) -> ListePolices {
+    static func nouvelle(_ actuelle: String, _ f: @escaping (String) -> Void) -> CadrePolices {
         libere(); let v: ListePolices
         if let p = prete, p.presentingViewController == nil, p.parent == nil { v = p } else { v = fabrique(); prete = v }
-        v.choisis = f; v.partie = {}
+        v.choisis = f
         if !actuelle.isEmpty, v.selectedFontDescriptor?.object(forKey: .family) as? String != actuelle { v.selectedFontDescriptor = UIFontDescriptor(fontAttributes: [.family: actuelle]) }
-        return v
+        return CadrePolices(v)
     }
     func fontPickerViewControllerDidPickFont(_ v: UIFontPickerViewController) {
         guard let d = v.selectedFontDescriptor else { return }
         choisis(d.object(forKey: .family) as? String ?? UIFont(descriptor: d, size: 12).familyName); presentingViewController?.dismiss(animated: true)
     }
     func fontPickerViewControllerDidCancel(_ v: UIFontPickerViewController) { presentingViewController?.dismiss(animated: true) }
-    override func viewDidDisappear(_ a: Bool) { super.viewDidDisappear(a); if isBeingDismissed { partie() } }
 }
 
 @MainActor final class Garde: NSObject, UIPopoverPresentationControllerDelegate {
@@ -396,11 +403,19 @@ struct FicheEntete: View {
             HStack { Button("Écrire dans la page") { pose(true) }; Spacer(); Button("Terminé") { pose() }.buttonStyle(.borderedProminent) }
         }
         .font(.system(size: 16)).padding(22).frame(width: 430)
+        .fixedSize(horizontal: false, vertical: true).modifier(Defilable())
     }
+}
+/// À sa taille quand il y a la place ; sinon on la fait défiler.
+struct Defilable: ViewModifier { // toujours la même vue : changer de vue quand le clavier arrive ferait perdre le champ où l'on écrit
+    @State private var h: CGFloat = 600
+    func body(content: Content) -> some View { ScrollView { content.onGeometryChange(for: CGFloat.self) { $0.size.height } action: { h = $0 } }.scrollBounceBehavior(.basedOnSize).frame(idealHeight: h, maxHeight: h) }
 }
 @MainActor enum Fiches {
     private static let garde = Garde()
     static func entete(_ f: Feuille, haut: Bool, _ ou: (UIView, CGRect)?) {
+        // Le clavier part d'abord : la fenêtre se mesurait dans la place qu'il laissait.
+        let p = Seance.seule.page; if p.sousClavier { p.resignFirstResponder(); DispatchQueue.main.asyncAfter(deadline: .now() + 0.4) { entete(f, haut: haut, ou) }; return }
         let e = f.entete(haut: haut), t = { (k: String) in e[k] as? String ?? "" }, o = { (k: String) in e[k] as? Bool ?? false }; weak var ici: Bulle?
         let b = Bulle(rootView: AnyView(FicheEntete(feuille: f, haut: haut, ferme: { ici?.presentingViewController?.dismiss(animated: true) }, g: t("gauche"), c: t("centre"), d: t("droite"), premiere: o("premiere"), filet: o("filet"), la: o("la"))))
         ici = b; b.sizingOptions = .preferredContentSize; garde.montre(b, sous: ou?.0, ou?.1)
