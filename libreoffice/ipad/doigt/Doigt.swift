@@ -184,7 +184,7 @@ final class Doigt: XCTestCase {
         guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
         func lu() -> String { demande("cmd Save"); dors(3); return String(decoding: (try? Data(contentsOf: URL(fileURLWithPath: docs + "/Jardin.fodt"))) ?? Data(), as: UTF8.self) }
         func va(_ c: String, _ ligne: String, _ nom: String) -> Bool {
-            demande("cmd \(c)"); if c == "OutlineBullet" { onglet(ligne) }; let b = bouton(ligne); guard b.waitForExistence(timeout: 6) else { juge(false, "\(nom) : « \(ligne) » introuvable"); photo("sans " + nom); ferme(); return false }
+            demande("cmd \(c)"); if c == "OutlineBullet" { modele(ligne) }; let b = bouton(ligne); guard b.waitForExistence(timeout: 6) else { juge(false, "\(nom) : « \(ligne) » introuvable"); photo("sans " + nom); ferme(); return false }
             dors(0.5); photo("ecran " + nom); touche(b); dors(1.5); juge(!ouvert, "\(nom) : l'écran se ferme"); ferme(); return true
         }
         demande("touche 9220"); demande("touche 1024"); dors(0.6)
@@ -307,7 +307,7 @@ final class Doigt: XCTestCase {
             for i in 0..<8 {
                 if police("Accueil \(i)") { fermePolice() }
                 for nom in ["Taille", "Alignement", "Tableau", "Bordures", "Surligneur"] { let b = bouton(nom); guard b.waitForExistence(timeout: 4) else { continue }; let a = journal().count, t = Date(); touche(b); var vu = false; while Date().timeIntervalSince(t) < 10 { if ouvert { vu = true; break }; dors(0.1) }; note("\(nom) \(i)", a, vu, t); dors(0.4); ferme() }
-                demande("cmd OutlineBullet"); onglet("Puce Tiret"); let b = bouton(i % 2 == 0 ? "Puce Tiret" : "Puce Coche"); if b.waitForExistence(timeout: 6) { dors(0.5); let a = journal().count, t = Date(); touche(b); var parti = false; while Date().timeIntervalSince(t) < 10 { if !ouvert { parti = true; break }; dors(0.1) }; note("puce \(i)", a, parti, t) }; ferme()
+                demande("cmd OutlineBullet"); modele("Puce Tiret"); let b = bouton(i % 2 == 0 ? "Puce Tiret" : "Puce Coche"); if b.waitForExistence(timeout: 6) { dors(0.5); let a = journal().count, t = Date(); touche(b); var parti = false; while Date().timeIntervalSince(t) < 10 { if !ouvert { parti = true; break }; dors(0.1) }; note("puce \(i)", a, parti, t) }; ferme()
             }
             app.terminate()
         }
@@ -318,7 +318,7 @@ final class Doigt: XCTestCase {
         var rates = 0
         for i in 0..<8 {
             guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
-            demande("temoin"); let avant = journal().count; demande("cmd OutlineBullet"); onglet("Puce Tiret"); let b = bouton("Puce Tiret"); guard b.waitForExistence(timeout: 8) else { juge(false, "les puces ne s'ouvrent pas"); continue }
+            demande("temoin"); let avant = journal().count; demande("cmd OutlineBullet"); modele("Puce Tiret"); let b = bouton("Puce Tiret"); guard b.waitForExistence(timeout: 8) else { juge(false, "les puces ne s'ouvrent pas"); continue }
             dors(0.5); touche(b); dors(1.5); let la = ouvert; if la { rates += 1; dit("   RATÉ au départ \(i)"); for l in journal().dropFirst(avant).components(separatedBy: "\n").suffix(14) { dit("      " + l.suffix(150)) }; photo("rate \(i)") }; app.terminate()
         }
         juge(rates == 0, "le premier geste agit toujours (\(rates) ratés sur 8)")
@@ -364,7 +364,7 @@ final class Doigt: XCTestCase {
         touche(bouton("Terminer le dessin")); dors(1.5); juge(!bouton("Terminer le dessin").exists, "le dessin se termine"); demande("tape \((a["ox"] ?? 0)) 0"); app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.56)).tap(); dors(2); juge(releve()["objet"] == 1, "le dessin est dans le document, on peut le choisir"); photo("dessin choisi")
     }
     /// L'onglet de la fenêtre des listes où se trouve ce modèle.
-    func onglet(_ n: String) { let o = bouton(n.hasPrefix("Numéros") || n.hasPrefix("Liste") ? "Numéros" : n.hasPrefix("Puce ") && !n.hasPrefix("Puces") ? "Puces" : n.hasPrefix("Enlever") ? "Puces" : "Étages"); if o.waitForExistence(timeout: 6) { touche(o); dors(0.6) } }
+    func modele(_ n: String) { let o = bouton(n.hasPrefix("Numéros") || n.hasPrefix("Liste") ? "Numéros" : n.hasPrefix("Puce ") && !n.hasPrefix("Puces") ? "Puces" : n.hasPrefix("Enlever") ? "Puces" : "Étages"); if o.waitForExistence(timeout: 6) { touche(o); dors(0.6) } }
     /// Les options de texte et de paragraphe de la barre, toutes les listes.
     func testBarre() {
         guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
@@ -380,9 +380,9 @@ final class Doigt: XCTestCase {
         if ouvre("Paragraphe et retraits", "Barre") {
             reste("Suspendu"); reste("Plus : À droite"); reste("Justifié"); reste("Plus : Avant"); photo("paragraphe pose"); juge(demande("situation").contains("ParaFirstLineIndent = \"-1000\""), "le retrait suspendu"); juge(demande("situation").contains("ParaRightMargin = 250"), "le retrait à droite"); reste("Première ligne"); juge(demande("situation").contains("ParaFirstLineIndent = 1000"), "le retrait de première ligne"); ferme()
         }
-        func liste(_ n: String, _ m: String) { guard ouvre("Toutes les puces", "Barre " + n) else { return }; onglet(n); let b = bouton(n); photo("fenetre " + n); juge(b.exists && b.isHittable, "« \(n) » se voit sans défiler"); guard b.exists else { juge(false, "« \(n) » est dans les listes"); ferme(); return }; touche(b); dors(2); ferme(); ecrit(m, n); photo("liste " + n) }
+        func liste(_ n: String, _ m: String) { guard ouvre("Toutes les puces", "Barre " + n) else { return }; modele(n); let b = bouton(n); photo("fenetre " + n); juge(b.exists && b.isHittable, "« \(n) » se voit sans défiler"); guard b.exists else { juge(false, "« \(n) » est dans les listes"); ferme(); return }; touche(b); dors(2); ferme(); ecrit(m, n); photo("liste " + n) }
         liste("Puce Pointe", "\u{F0D8}"); liste("Puce Case cochée", "\u{F0FE}"); liste("Numéros 01.", "style:num-format=\"01"); liste("Liste Exercice 1 :", "Exercice "); liste("Plan 1, 1.1, 1.1.1", "text:display-levels=\"3\"")
-        if ouvre("Toutes les puces", "Barre couleur") { onglet("Puce corail"); let b = bouton("Puce corail"); juge(b.exists && b.isHittable, "les couleurs de puce se voient sans défiler"); touche(b); dors(1.5); photo("puce couleur choix"); ferme(); ecrit("Puce_20_E8505B", "la couleur de la puce"); photo("puce couleur") }
+        if ouvre("Toutes les puces", "Barre couleur") { modele("Puce corail"); let b = bouton("Puce corail"); juge(b.exists && b.isHittable, "les couleurs de puce se voient sans défiler"); touche(b); dors(1.5); photo("puce couleur choix"); ferme(); ecrit("Puce_20_E8505B", "la couleur de la puce"); photo("puce couleur") }
     }
     /// La liste des polices, les surligneurs, les modèles de titre, la page noire.
     func testTitres() {
