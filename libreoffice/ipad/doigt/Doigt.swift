@@ -74,7 +74,9 @@ final class Doigt: XCTestCase {
     /// Referme sans rien relire.
     func fermePolice() { app.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.4)).tap(); dors(1.5) }
     @discardableResult func ouvre(_ nom: String, _ ou: String) -> Bool {
-        let b = bouton(nom); guard b.waitForExistence(timeout: 4) else { juge(false, "\(ou), \(nom) introuvable"); return false }
+        guard bouton(nom).waitForExistence(timeout: 4) else { juge(false, "\(ou), \(nom) introuvable"); return false }
+        // « Forme » est aussi un onglet, quand une forme est choisie : le bouton de la barre est celui du dessous.
+        let l = app.buttons.matching(NSPredicate(format: "label == %@", nom)), b = l.count > 1 ? l.element(boundBy: l.count - 1) : l.firstMatch
         approche(b); touche(b)
         let la = attends(5); juge(la, "\(ou), « \(nom) » s'ouvre"); photo(ou + " " + nom); return la
     }

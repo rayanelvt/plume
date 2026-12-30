@@ -304,16 +304,23 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     private var poigneeObjet = false
     /// Un doigt fait défiler ; il tire un objet choisi, ou écrit au feutre. Le Pencil et la souris choisissent du texte.
     override func gestureRecognizerShouldBegin(_ g: UIGestureRecognizer) -> Bool {
-        guard g === geste, let p = geste?.location(in: fond), let t = geste?.translation(in: fond) else { return true }
-        let q = CGPoint(x: p.x - t.x, y: p.y - t.y)
+        guard g === geste else { return true }
+        let q = pose
         if dessine != nil { return true }
         poigneeObjet = !objet.isNull && (ecran(objet).insetBy(dx: -22, dy: -22).contains(q) || priseSous(q) != nil)
         return poigneeObjet || Pont.enMain || fin1
     }
     private var fin1 = false
-    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { if let v = t.view, v.isDescendant(of: outils) { return false }; if t.phase == .began { quand = t.timestamp }; if g === geste { fin1 = t.type != .direct || calc && !cellule.isNull && ecran(cellule).insetBy(dx: -10, dy: -10).contains(t.location(in: fond)) }; return true }
+    /// Où le doigt s'est vraiment posé : le système ne prévient qu'après une vingtaine de points, et tout prenait ce retard.
+    private var pose = CGPoint.zero
+    /// Les boutons posés sur la page, pour VoiceOver.
+    override var accessibilityElements: [Any]? {
+        get { var l: [Any] = []; if !objet.isNull, outils.alpha > 0 { if !tourne.isHidden { l.append(tourne) }; l.append(jette) }; if dessine != nil { l.append(ruban) }; return l }
+        set {}
+    }
+    func gestureRecognizer(_ g: UIGestureRecognizer, shouldReceive t: UITouch) -> Bool { if let v = t.view, v.isDescendant(of: outils) { return false }; if t.phase == .began { quand = t.timestamp }; if g === geste { if g.state == .possible { pose = t.location(in: fond) }; fin1 = t.type != .direct || calc && !cellule.isNull && ecran(cellule).insetBy(dx: -10, dy: -10).contains(t.location(in: fond)) }; return true }
     @objc private func glisse(_ g: UIPanGestureRecognizer) {
-        let p = g.location(in: fond), t = g.translation(in: fond); doigt = CACurrentMediaTime(); vise = document(p)
+        let p = g.location(in: fond), t = CGPoint(x: p.x - pose.x, y: p.y - pose.y); doigt = CACurrentMediaTime(); vise = document(p)
         if dessine != nil { return trace(g, p) }
         if poigneeObjet { return tireObjet(g, p, t) }
         switch g.state {
@@ -416,7 +423,7 @@ final class Page: Saisie, UIScrollViewDelegate, UIGestureRecognizerDelegate {
     }
     private func finDessin() { dessine = nil; points = []; encre.path = nil; ruban.isHidden = true }
     private func trace(_ g: UIPanGestureRecognizer, _ p: CGPoint) {
-        if g.state == .began { let t = g.translation(in: fond); points = [CGPoint(x: p.x - t.x, y: p.y - t.y)] }
+        if g.state == .began { points = [pose] }
         if let d = points.last, hypot(p.x - d.x, p.y - d.y) > 1.5 { points.append(p) }
         let l = CGMutablePath(); if let a = points.first { l.move(to: a); for i in points.indices.dropFirst() { let b = points[i - 1], c = points[i]; l.addQuadCurve(to: CGPoint(x: (b.x + c.x) / 2, y: (b.y + c.y) / 2), control: b) }; l.addLine(to: points.last!) }
         if dessine == true, g.state == .ended { l.closeSubpath() }
