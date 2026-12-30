@@ -178,7 +178,7 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
         accueil = UserDefaults.standard.stringArray(forKey: "plume.accueil." + module) ?? d.boutons.filter { $0["niveau"] as? Int == 0 }.compactMap { $0["cmd"] as? String }
         #if !os(macOS)
         // Tableau et Bordures toujours à portée du doigt, tant que la barre n'a pas été réglée à la main.
-        if texte, UserDefaults.standard.stringArray(forKey: "plume.accueil." + module) == nil, !accueil.contains("InsertTable") { accueil = accueil + ["InsertTable"]; UserDefaults.standard.removeObject(forKey: "plume.accueil." + module) }
+        if texte, UserDefaults.standard.stringArray(forKey: "plume.accueil." + module) == nil, !accueil.contains("InsertTable") { accueil = accueil + ["InsertTable", "Strikeout", "SuperScript", "SubScript", "IncrementIndent", "DecrementIndent"]; UserDefaults.standard.removeObject(forKey: "plume.accueil." + module) }
         #endif
         if ProcessInfo.processInfo.environment["PLUME_ARBRE"] != nil {
             var l: [Outil] = []
@@ -205,6 +205,9 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
         if volet { for (_, x) in plan.volet { outils += x } }
         for o in outils where o.genre != .menu && o.genre != .special { l.insert(o.id) }
         if onglet == "Accueil" { l.formUnion(accueil) }
+        #if !os(macOS)
+        if onglet == "Accueil" && texte { l.formUnion(ReglagesTexte.effets.map(\.0) + ["StartPara", "CenterPara", "EndPara", "JustifyPara"]) }
+        #endif
         if volet && texte { l.formUnion(["StartPara", "CenterPara", "EndPara", "JustifyPara", "DefaultBullet", "DefaultNumbering"]) }
         l.formUnion(texte ? ["StatePageNumber", "StateWordCount"] : module.hasSuffix("SpreadsheetDocument") ? ["StatusDocPos", "StateTableCell"] : ["PageStatus"])
         let e = doc.lis(Array(l)) as [String: NSDictionary]
@@ -786,9 +789,13 @@ private struct Accueil1: View {
                         Button("Personnaliser la barre…") { vie.compose = true }
                     }
                     #else
-                    outil(b) // un « contextMenu » élargit la zone touchée sur le bouton d'à côté ; la barre se règle dans « ••• »
+                    if b.nomCommande == "DefaultBullet", vie.texte { outil(b); BoutonPuces(vie: vie) } else { outil(b) } // un « contextMenu » élargit la zone touchée sur le bouton d'à côté ; la barre se règle dans « ••• »
                     #endif
                 }
+                #if !os(macOS)
+                if vie.texte, g.0 == "Texte" { BoutonReglages(vie: vie, nom: "Effets du texte", symbole: "textformat.alt") { ReglagesTexte(vie: vie) } }
+                if vie.texte, g.0 == "Paragraphe" { BoutonReglages(vie: vie, nom: "Paragraphe et retraits", symbole: "paragraphsign") { ReglagesParagraphe(vie: vie) } }
+                #endif
             }
         }
         #if os(macOS)
@@ -820,6 +827,87 @@ private struct Accueil1: View {
 }
 private extension [String: Any] { var nomCommande: String { self["cmd"] as? String ?? "" } }
 
+#if !os(macOS)
+/// Un bouton de la barre qui ouvre une petite page de réglages, sous lui.
+private struct BoutonReglages<C: View>: View {
+    @ObservedObject var vie: Vie
+    let nom, symbole: String
+    @ViewBuilder let page: () -> C
+    @State private var ouvert = false
+    var body: some View {
+        Button { ouvert.toggle() } label: { HStack(spacing: 3) { Image(systemName: symbole).font(.system(size: pt(13))); Chevron() } }
+            .buttonStyle(Touche(active: ouvert)).help(nom).accessibilityLabel(nom).bulle($ouvert, page)
+    }
+}
+/// La petite flèche à côté des puces : toutes les listes.
+private struct BoutonPuces: View {
+    @ObservedObject var vie: Vie
+    var body: some View { Button { vie.fais("OutlineBullet") } label: { Chevron() }.buttonStyle(Touche()).help("Toutes les puces").accessibilityLabel("Toutes les puces") }
+}
+private struct ReglagesTexte: View {
+    @ObservedObject var vie: Vie
+    static let effets: [(String, String, String)] = [("Strikeout", "strikethrough", "Barré"), ("UnderlineDouble", "underline", "Double trait"), ("Overline", "textformat", "Trait dessus"), ("SuperScript", "textformat.superscript", "Exposant"), ("SubScript", "textformat.subscript", "Indice"), ("OutlineFont", "a.square", "Contour"), ("Shadowed", "shadow", "Ombre"), ("SmallCaps", "textformat.size", "Petites capitales")]
+    var body: some View {
+        VStack(alignment: .leading, spacing: 16) {
+            LazyVGrid(columns: Array(repeating: GridItem(.flexible(), spacing: 8), count: 4), spacing: 8) {
+                ForEach(Self.effets, id: \.0) { c, s, n in
+                    let la = vie.coche(c)
+                    Button { vie.fais(c) } label: {
+                        VStack(spacing: 6) { Image(systemName: s).font(.system(size: 18)); Text(n).font(.system(size: 11)).lineLimit(2, reservesSpace: true).multilineTextAlignment(.center) }
+                            .foregroundStyle(la ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary)).padding(.top, 10).padding(.horizontal, 4).frame(maxWidth: .infinity).background(Color.primary.opacity(la ? 0.1 : 0.04), in: .rect(cornerRadius: 12, style: .continuous)).contentShape(.rect)
+                    }.buttonStyle(.plain).accessibilityLabel(n).accessibilityAddTraits(la ? .isSelected : [])
+                }
+            }
+            Section1("Majuscules") {
+                HStack(spacing: 8) { ForEach([("ChangeCaseToUpper", "AA", "Tout en majuscules"), ("ChangeCaseToLower", "aa", "Tout en minuscules"), ("ChangeCaseToTitleCase", "Aa Aa", "Une majuscule par mot"), ("ChangeCaseToSentenceCase", "Aa.", "Comme une phrase")], id: \.0) { c, t, n in Button { vie.fais(c) } label: { Text(t).font(.system(size: 15)).frame(maxWidth: .infinity).frame(height: 38).background(Color.primary.opacity(0.05), in: .rect(cornerRadius: 9)).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel(n) } }
+            }
+            Pas("Espace entre les lettres", (vie.nombre("CharKerning") ?? 0) / 35.278, 0.5, -5...30, "pt") { vie.pose(["CharKerning:short": ($0 * 35.278).rounded()]) }
+            Pas("Largeur des lettres", vie.nombre("CharScaleWidth") ?? 100, 10, 50...200, "%") { vie.pose(["CharScaleWidth:short": $0.rounded()]) }
+            Divider()
+            Button { vie.fais("ResetAttributes") } label: { Label("Effacer la mise en forme", systemImage: "eraser").font(.system(size: 15)).frame(maxWidth: .infinity, alignment: .leading).frame(height: 38).contentShape(.rect) }.buttonStyle(.plain).foregroundStyle(.tint)
+        }
+        .padding(20).frame(width: 380)
+    }
+}
+private struct ReglagesParagraphe: View {
+    @ObservedObject var vie: Vie
+    private func cm(_ k: String) -> Double { (vie.nombre(k) ?? 0) / 1000 }
+    private func pose(_ k: String, _ v: Double, _ f: Double) { vie.pose([k + ":long": (v * f).rounded()]) }
+    private func bouton(_ n: String, _ s: String, _ la: Bool, _ f: @escaping () -> Void) -> some View {
+        Button(action: f) { VStack(spacing: 6) { Image(systemName: s).font(.system(size: 18)); Text(n).font(.system(size: 11)).lineLimit(1) }.foregroundStyle(la ? AnyShapeStyle(.tint) : AnyShapeStyle(.primary)).frame(maxWidth: .infinity).frame(height: 56).background(Color.primary.opacity(la ? 0.1 : 0.04), in: .rect(cornerRadius: 12, style: .continuous)).contentShape(.rect) }
+            .buttonStyle(.plain).accessibilityLabel(n).accessibilityAddTraits(la ? .isSelected : [])
+    }
+    var body: some View {
+        let un = cm("ParaFirstLineIndent")
+        VStack(alignment: .leading, spacing: 16) {
+            HStack(spacing: 8) { ForEach([("StartPara", "text.alignleft", "Gauche"), ("CenterPara", "text.aligncenter", "Centre"), ("EndPara", "text.alignright", "Droite"), ("JustifyPara", "text.justify", "Justifié")], id: \.0) { c, s, n in bouton(n, s, vie.coche(c)) { vie.fais(c) } } }
+            Section1("Retraits") {
+                VStack(spacing: 10) {
+                    HStack(spacing: 8) {
+                        bouton("Aucun", "text.alignleft", un == 0 && cm("ParaLeftMargin") == 0) { vie.pose(["ParaLeftMargin:long": 0, "ParaFirstLineIndent:long": 0]) }
+                        bouton("Première ligne", "increase.indent", un > 0) { vie.pose(["ParaLeftMargin:long": 0, "ParaFirstLineIndent:long": 1000]) }
+                        bouton("Suspendu", "list.bullet.indent", un < 0) { vie.pose(["ParaLeftMargin:long": 1000, "ParaFirstLineIndent:long": -1000]) }
+                    }
+                    Pas("À gauche", cm("ParaLeftMargin"), 0.25, 0...15, "cm") { pose("ParaLeftMargin", $0, 1000) }
+                    Pas("À droite", cm("ParaRightMargin"), 0.25, 0...15, "cm") { pose("ParaRightMargin", $0, 1000) }
+                    Pas("Première ligne", un, 0.25, -5...10, "cm") { pose("ParaFirstLineIndent", $0, 1000) }
+                }
+            }
+            Section1("Espacement") {
+                VStack(spacing: 10) {
+                    Pas("Interligne", vie.nombre("interligne") ?? 1, 0.05, 0.5...5, "") { vie.pose(["interligne": $0]) }
+                    Pas("Avant", (vie.nombre("ParaTopMargin") ?? 0) / 35.278, 2, 0...200, "pt") { pose("ParaTopMargin", $0, 35.278) }
+                    Pas("Après", (vie.nombre("ParaBottomMargin") ?? 0) / 35.278, 2, 0...200, "pt") { pose("ParaBottomMargin", $0, 35.278) }
+                }
+            }
+            Divider()
+            Toggle("Garder avec le paragraphe suivant", isOn: Binding(get: { vie.situation["ParaKeepTogether"] as? Bool ?? false }, set: { vie.pose(["ParaKeepTogether:bool": $0]) }))
+            Toggle("Ne pas couper entre deux pages", isOn: Binding(get: { !(vie.situation["ParaSplit"] as? Bool ?? true) }, set: { vie.pose(["ParaSplit:bool": !$0]) }))
+        }
+        .font(.system(size: 15)).padding(20).frame(width: 380)
+    }
+}
+#endif
 /// Les styles, montrés avec leur vraie allure.
 private struct Galerie: View {
     @ObservedObject var vie: Vie

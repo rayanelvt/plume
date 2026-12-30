@@ -279,25 +279,70 @@ struct FicheSymboles: View {
 struct FicheListe: View {
     let feuille: Feuille; let ferme: () -> Void
     private static let puces = [("•", "Point"), ("–", "Tiret"), ("▸", "Flèche"), ("✓", "Coche"), ("☐", "Case"), ("★", "Étoile")]
-    private static let numeros: [(String, String, Int, String)] = [("1.", "2.", 4, "."), ("1)", "2)", 4, ")"), ("a)", "b)", 1, ")"), ("A.", "B.", 0, "."), ("I.", "II.", 2, "."), ("i.", "ii.", 3, ".")]
-    private func carte(_ n: String, _ l: [String], _ f: @escaping () -> Void) -> some View {
+    /// De vraies puces Wingdings : Word les retrouve telles quelles. Le signe montré ici est son jumeau, la police n'étant pas sur l'iPad.
+    private static let wingdings: [(Int, String, String)] = [(0xF06C, "●", "Rond"), (0xF09F, "•", "Petit rond"), (0xF0A1, "○", "Cercle"), (0xF06D, "❍", "Cercle ombré"), (0xF06E, "■", "Carré"), (0xF0A7, "▪", "Petit carré"), (0xF06F, "□", "Carré vide"), (0xF0A8, "◻", "Case fine"), (0xF071, "❑", "Case ombrée"), (0xF072, "❒", "Case en relief"), (0xF075, "◆", "Losange"), (0xF077, "⬥", "Petit losange"), (0xF076, "❖", "Quatre losanges"), (0xF074, "⧫", "Losange étroit"), (0xF0D8, "➢", "Pointe"), (0xF0E0, "→", "Flèche fine"), (0xF0E8, "➔", "Flèche épaisse"), (0xF0F0, "⇨", "Flèche vide"), (0xF0DC, "➲", "Flèche ronde"), (0xF0FC, "✓", "Coche Wingdings"), (0xF0FB, "✗", "Croix"), (0xF0FE, "☑", "Case cochée"), (0xF0FD, "☒", "Case barrée"), (0xF0AB, "★", "Étoile pleine"), (0xF0B5, "✪", "Étoile ronde"), (0xF0B6, "✰", "Étoile ombrée"), (0xF0AA, "✦", "Éclat"), (0xF07B, "✿", "Fleur"), (0xF07C, "❁", "Marguerite"), (0xF04A, "☺", "Sourire"), (0xF04C, "☹", "Triste"), (0xF052, "☼", "Soleil"), (0xF054, "❄", "Flocon"), (0xF051, "✈", "Avion"), (0xF021, "✏", "Crayon"), (0xF022, "✂", "Ciseaux"), (0xF028, "☎", "Téléphone"), (0xF02A, "✉", "Enveloppe"), (0xF03F, "✍", "Main qui écrit"), (0xF05B, "☯", "Yin et yang")]
+    private static let numeros: [(String, String, Int, String, String)] = [("1.", "2.", 4, "", "."), ("1)", "2)", 4, "", ")"), ("(1)", "(2)", 4, "(", ")"), ("01.", "02.", 64, "", "."), ("a)", "b)", 1, "", ")"), ("a.", "b.", 1, "", "."), ("A.", "B.", 0, "", "."), ("I.", "II.", 2, "", "."), ("i.", "ii.", 3, "", ".")]
+    private static let cours: [(String, Int, String, String)] = [("Exercice 1 :", 4, "Exercice ", " :"), ("Question 1.", 4, "Question ", "."), ("Partie I", 2, "Partie ", "")]
+    private static func w(_ c: Int) -> [String: Any] { ["puce": String(UnicodeScalar(UInt32(c))!), "police": "Wingdings"] }
+    private static func num(_ g: Int, _ s: String, chaine: Bool = false) -> [String: Any] { ["genre": g, "apres": s, "chaine": chaine] }
+    private static let etages: [(String, [String], [[String: Any]])] = [
+        ("Plan 1, 1.1, 1.1.1", ["1.", "1.1", "1.1.1"], [num(4, ".", chaine: true), num(4, "", chaine: true), num(4, "", chaine: true), num(4, "", chaine: true)]),
+        ("Plan I, A, 1, a", ["I.", "A.", "1."], [num(2, "."), num(0, "."), num(4, "."), num(1, ")"), num(3, ".")]),
+        ("Puces à étages", ["●", "○", "▪"], [w(0xF06C), w(0xF0A1), w(0xF0A7), w(0xF0D8), w(0xF0FC)])]
+    private static let teintes: [(Int, String)] = [(-1, "Comme le texte"), (0x1C1C1E, "Noire"), (0xE8505B, "Corail"), (0xF29F4B, "Orange"), (0x4FA872, "Verte"), (0x3478F6, "Bleue"), (0x8E6FD8, "Violette"), (0xE58FB1, "Rose")]
+    @State private var teinte = -1
+    @State private var taille = 1.0
+    @State private var perso = ""
+    @State private var nuancier = false
+    private func allure() { feuille.regle("Liste", avec: ["couleur": teinte, "taille": taille]) }
+    private func carte(_ n: String, _ l: [String], decale: Bool = false, _ f: @escaping () -> Void) -> some View {
         Button { f(); ferme() } label: {
-            VStack(alignment: .leading, spacing: 9) { ForEach(Array(l.enumerated()), id: \.offset) { _, x in HStack(spacing: 8) { Text(x).font(.system(size: 15)).frame(width: 20, alignment: .leading); Capsule().fill(Color.primary.opacity(0.13)).frame(height: 4) } } }
-                .padding(12).frame(width: 104, height: 70).background(Color.primary.opacity(0.045), in: .rect(cornerRadius: 12)).contentShape(.rect)
+            VStack(alignment: .leading, spacing: 9) { ForEach(Array(l.enumerated()), id: \.offset) { i, x in HStack(spacing: 8) { Text(x + "\u{FE0E}").font(.system(size: decale ? 12 : 15)).fixedSize().frame(minWidth: 20, alignment: .leading); Capsule().fill(Color.primary.opacity(0.13)).frame(height: 4) }.padding(.leading, decale ? CGFloat(i) * 8 : 0) } }
+                .padding(12).frame(width: 104).frame(minHeight: 70).background(Color.primary.opacity(0.045), in: .rect(cornerRadius: 12)).contentShape(.rect)
         }
         .buttonStyle(.plain).accessibilityLabel(n)
     }
     private func rang(_ t: String) -> some View { Text(t).font(.system(size: 13, weight: .semibold)).foregroundStyle(.secondary) }
     var body: some View {
         let g = Array(repeating: GridItem(.fixed(104), spacing: 10), count: 3)
-        VStack(alignment: .leading, spacing: 12) {
-            rang("Puces")
-            LazyVGrid(columns: g, spacing: 10) { ForEach(Self.puces, id: \.0) { c, n in carte("Puce " + n, [c, c]) { feuille.regle("Liste", avec: ["puce": c]) } } }
-            rang("Numéros")
-            LazyVGrid(columns: g, spacing: 10) { ForEach(Self.numeros, id: \.0) { a, b, t, s in carte("Numéros " + a, [a, b]) { feuille.regle("Liste", avec: ["genre": t, "apres": s]) } } }
-            Button { feuille.envoie("RemoveBullets"); ferme() } label: { Text("Enlever la liste").frame(maxWidth: .infinity).frame(height: 40).contentShape(.rect) }.buttonStyle(.plain).foregroundStyle(.tint)
+        ScrollView {
+            VStack(alignment: .leading, spacing: 12) {
+                rang("Puces")
+                LazyVGrid(columns: g, spacing: 10) { ForEach(Self.puces, id: \.0) { c, n in carte("Puce " + n, [c, c]) { feuille.regle("Liste", avec: ["puce": c]) } } }
+                rang("Wingdings")
+                LazyVGrid(columns: Array(repeating: GridItem(.fixed(39), spacing: 2), count: 8), spacing: 4) {
+                    ForEach(Self.wingdings, id: \.0) { c, x, n in
+                        Button { feuille.regle("Liste", avec: Self.w(c)); ferme() } label: { Text(x + "\u{FE0E}").font(.system(size: 19)).frame(width: 39, height: 40).background(Color.primary.opacity(0.045), in: .rect(cornerRadius: 9)).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("Puce " + n)
+                    }
+                }
+                HStack(spacing: 8) {
+                    TextField("Ta puce : un signe, un emoji…", text: $perso).textFieldStyle(.roundedBorder).autocorrectionDisabled().accessibilityIdentifier("puce perso")
+                    Button("Mettre") { feuille.regle("Liste", avec: ["puce": String(perso.trimmingCharacters(in: .whitespaces).prefix(2))]); ferme() }.buttonStyle(.bordered).disabled(perso.trimmingCharacters(in: .whitespaces).isEmpty)
+                }
+                rang("Couleur et taille de la puce")
+                HStack(spacing: 7) {
+                    ForEach(Self.teintes, id: \.0) { c, n in
+                        Button { teinte = c; allure() } label: {
+                            Circle().fill(c < 0 ? Color.primary.opacity(0.08) : Color(red: Double(c >> 16 & 255) / 255, green: Double(c >> 8 & 255) / 255, blue: Double(c & 255) / 255)).overlay { if c < 0 { Image(systemName: "textformat").font(.system(size: 11)) } }
+                                .padding(3).overlay(Circle().strokeBorder(teinte == c ? AnyShapeStyle(.tint) : AnyShapeStyle(.clear), lineWidth: 2)).frame(width: 30, height: 40).contentShape(.rect)
+                        }.buttonStyle(.plain).accessibilityLabel("Puce " + n.lowercased())
+                    }
+                    Button { nuancier = true } label: { Image(systemName: "eyedropper.halffull").font(.system(size: 15)).frame(width: 30, height: 40).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("Autre couleur de puce").roue($nuancier, "Couleur de la puce", teinte < 0 ? nil : teinte, "Comme le texte") { teinte = $0; allure() }
+                }
+                Picker("Taille de la puce", selection: Binding(get: { taille }, set: { taille = $0; allure() })) { Text("Petite").tag(0.75); Text("Normale").tag(1.0); Text("Grande").tag(1.4); Text("Énorme").tag(1.9) }.pickerStyle(.segmented)
+                rang("Numéros")
+                LazyVGrid(columns: g, spacing: 10) { ForEach(Self.numeros, id: \.0) { a, b, t, p, s in carte("Numéros " + a, [a, b]) { feuille.regle("Liste", avec: ["genre": t, "avant": p, "apres": s]) } } }
+                rang("Pour les cours")
+                LazyVGrid(columns: g, spacing: 10) {
+                    ForEach(Self.cours, id: \.0) { n, t, p, s in Button { feuille.regle("Liste", avec: ["genre": t, "avant": p, "apres": s]); ferme() } label: { Text(n).font(.system(size: 14, weight: .medium)).frame(width: 104, height: 46).background(Color.primary.opacity(0.045), in: .rect(cornerRadius: 12)).contentShape(.rect) }.buttonStyle(.plain).accessibilityLabel("Liste " + n) }
+                }
+                rang("À plusieurs étages (touche Tab pour descendre)")
+                LazyVGrid(columns: g, spacing: 10) { ForEach(Self.etages, id: \.0) { n, l, x in carte(n, l, decale: true) { feuille.regle("Liste", avec: ["niveaux": x]) } } }
+            }
+            .padding(20)
         }
-        .padding(20).frame(width: 372)
+        .scrollIndicators(.visible).frame(width: 372, height: 560)
+        .safeAreaInset(edge: .bottom, spacing: 0) { Button { feuille.envoie("RemoveBullets"); ferme() } label: { Text("Enlever la liste").frame(maxWidth: .infinity).frame(height: 46).background(.bar).contentShape(.rect) }.buttonStyle(.plain).foregroundStyle(.tint) }
     }
 }
 struct FicheInfos: View {

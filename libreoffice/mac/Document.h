@@ -318,7 +318,7 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
             uno::Reference<text::XTextRange> t; if (l.is() && l->getCount()) l->getByIndex(0) >>= t;
             if (!genre.length && t.is()) { try { r[@"choisi"] = @(!t->getString().isEmpty() || l->getCount() > 1); } catch (const uno::Exception &) {} }
             if (!genre.length) try { uno::Reference<uno::XInterface> x; if ((c->getPropertyValue(OUString("TextTable")) >>= x) && x.is()) genre = @"tableau"; } catch (const uno::Exception &) {}
-            lit(c, @"", {"ParaTopMargin", "ParaBottomMargin", "ParaLeftMargin", "ParaRightMargin", "ParaFirstLineIndent", "ParaStyleName"});
+            lit(c, @"", {"ParaTopMargin", "ParaBottomMargin", "ParaLeftMargin", "ParaRightMargin", "ParaFirstLineIndent", "ParaStyleName", "ParaKeepTogether", "ParaSplit", "CharKerning", "CharScaleWidth"});
             try { style::LineSpacing z; if ((c->getPropertyValue(OUString("ParaLineSpacing")) >>= z) && z.Mode == style::LineSpacingMode::PROP) r[@"interligne"] = @(z.Height / 100.0); } catch (const uno::Exception &) {}
             if (!genre.length || [genre isEqual:@"tableau"]) r[@"differe"] = @([self differe:r[@"ParaStyleName"]]);
             if (auto p = self.page; p.is()) {

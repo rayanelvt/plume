@@ -10,6 +10,8 @@
 #include <com/sun/star/text/WrapTextMode.hpp>
 #include <com/sun/star/view/XSelectionSupplier.hpp>
 #include <com/sun/star/style/TabStop.hpp>
+#include <com/sun/star/style/XStyle.hpp>
+#include <com/sun/star/container/XNameContainer.hpp>
 #include <com/sun/star/style/TabAlign.hpp>
 #include <com/sun/star/container/XEnumerationAccess.hpp>
 #include <com/sun/star/document/XDocumentProperties.hpp>
@@ -138,15 +140,35 @@ static std::vector<uno::Reference<beans::XPropertySet>> notes(const uno::Referen
                     s->sort(d);
                 }
             } else if ([quoi isEqual:@"Liste"]) {
-                NSString *puce = a[@"puce"]; OUString n("NumberingRules"); uno::Reference<container::XIndexReplace> r;
-                if (!(c->getPropertyValue(n) >>= r) || !r.is()) { envoie(self->cadre, puce ? @".uno:DefaultBullet" : @".uno:DefaultNumbering"); c->getPropertyValue(n) >>= r; }
+                // puce, police ; ou genre, avant, apres ; ou niveaux : une liste des mêmes ; ou couleur, taille : l'allure de la puce
+                NSArray<NSDictionary *> *niveaux = a[@"niveaux"] ?: @[a]; BOOL allure = a[@"couleur"] || a[@"taille"];
+                OUString n("NumberingRules"); uno::Reference<container::XIndexReplace> r;
+                if (!(c->getPropertyValue(n) >>= r) || !r.is()) { envoie(self->cadre, niveaux[0][@"genre"] ? @".uno:DefaultNumbering" : @".uno:DefaultBullet"); c->getPropertyValue(n) >>= r; }
                 sal_Int16 k = 0; c->getPropertyValue(OUString("NumberingLevel")) >>= k; if (!r.is() || k < 0 || k > 9) return;
-                if (puce) r->replaceByIndex(k, uno::Any(suite({{"NumberingType", uno::Any(sal_Int16(style::NumberingType::CHAR_SPECIAL))}, {"BulletFontName", uno::Any(OUString("Helvetica Neue"))}, {"BulletChar", uno::Any(versUno(puce))}, {"Prefix", uno::Any(OUString())}, {"Suffix", uno::Any(OUString())}})));
-                else {
-                    OUString f = versUno([NSString stringWithFormat:@"%%%d%%%@", k + 1, a[@"apres"]]);
-                    r->replaceByIndex(k, uno::Any(suite({{"NumberingType", uno::Any(sal_Int16([a[@"genre"] intValue]))}, {"ParentNumbering", uno::Any(sal_Int16(1))}, {"Prefix", uno::Any(OUString())}, {"Suffix", uno::Any(versUno(a[@"apres"]))}, {"ListFormat", uno::Any(f)}})));
+                if (allure) {
+                    int teinte = a[@"couleur"] ? [a[@"couleur"] intValue] : -1; double grand = a[@"taille"] ? [a[@"taille"] doubleValue] : 1; OUString style;
+                    if (teinte >= 0 || grand != 1) {
+                        float h = 12; c->getPropertyValue(OUString("CharHeight")) >>= h;
+                        style = versUno([NSString stringWithFormat:@"Puce %06X %.0f", teinte < 0 ? 0 : teinte, grand * 100]); if (teinte < 0) style += OUString(" auto");
+                        uno::Reference<container::XNameContainer> l([self famille:"CharacterStyles"], uno::UNO_QUERY); uno::Reference<lang::XMultiServiceFactory> u(m, uno::UNO_QUERY); if (!l.is()) return;
+                        if (!l->hasByName(style)) l->insertByName(style, uno::Any(uno::Reference<style::XStyle>(u->createInstance(OUString("com.sun.star.style.CharacterStyle")), uno::UNO_QUERY)));
+                        uno::Reference<beans::XPropertySet> q; l->getByName(style) >>= q; if (teinte >= 0) q->setPropertyValue(OUString("CharColor"), uno::Any(sal_Int32(teinte))); if (grand != 1) q->setPropertyValue(OUString("CharHeight"), uno::Any(float(h * grand)));
+                    }
+                    r->replaceByIndex(k, uno::Any(suite({{"CharStyleName", uno::Any(style)}}))); c->setPropertyValue(n, uno::Any(r));
+                } else {
+                    sal_Int16 i = a[@"niveaux"] ? 0 : k;
+                    for (NSDictionary *x in niveaux) {
+                        if (NSString *puce = x[@"puce"]) r->replaceByIndex(i, uno::Any(suite({{"NumberingType", uno::Any(sal_Int16(style::NumberingType::CHAR_SPECIAL))}, {"BulletFontName", uno::Any(versUno(x[@"police"] ?: @"Helvetica Neue"))}, {"BulletChar", uno::Any(versUno(puce))}, {"Prefix", uno::Any(OUString())}, {"Suffix", uno::Any(OUString())}})));
+                        else {
+                            NSString *avant = x[@"avant"] ?: @"", *apres = x[@"apres"] ?: @"", *f = @""; BOOL chaine = [x[@"chaine"] boolValue]; // 1.  1.1  1.1.1
+                            for (int j = chaine ? 0 : i; j <= i; j++) f = [f stringByAppendingFormat:f.length ? @".%%%d%%" : @"%%%d%%", j + 1];
+                            f = [[avant stringByAppendingString:f] stringByAppendingString:apres];
+                            r->replaceByIndex(i, uno::Any(suite({{"NumberingType", uno::Any(sal_Int16([x[@"genre"] intValue]))}, {"ParentNumbering", uno::Any(sal_Int16(chaine ? i + 1 : 1))}, {"Prefix", uno::Any(versUno(avant))}, {"Suffix", uno::Any(versUno(apres))}, {"ListFormat", uno::Any(versUno(f))}})));
+                        }
+                        i++;
+                    }
+                    c->setPropertyValue(n, uno::Any(r));
                 }
-                c->setPropertyValue(n, uno::Any(r));
             } else if ([quoi isEqual:@"Numéroter les titres"]) {
                 uno::Reference<text::XChapterNumberingSupplier> s(m, uno::UNO_QUERY); auto r = s->getChapterNumberingRules(); int style = [a[@"style"] intValue];
                 using namespace style::NumberingType; const sal_Int16 plan[] = {ROMAN_UPPER, CHARS_UPPER_LETTER, ARABIC, CHARS_LOWER_LETTER};

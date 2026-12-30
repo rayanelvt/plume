@@ -363,6 +363,25 @@ final class Doigt: XCTestCase {
         pose("À main levée"); photo("dessin pret"); a = releve(); app.coordinate(withNormalizedOffset: CGVector(dx: 0.35, dy: 0.5)).press(forDuration: 0.05, thenDragTo: app.coordinate(withNormalizedOffset: CGVector(dx: 0.55, dy: 0.62))); dors(2.5); juge(releve()["y"] == a["y"], "dessiner ne fait pas défiler la page"); photo("dessin")
         touche(bouton("Terminer le dessin")); dors(1.5); juge(!bouton("Terminer le dessin").exists, "le dessin se termine"); demande("tape \((a["ox"] ?? 0)) 0"); app.coordinate(withNormalizedOffset: CGVector(dx: 0.45, dy: 0.56)).tap(); dors(2); juge(releve()["objet"] == 1, "le dessin est dans le document, on peut le choisir"); photo("dessin choisi")
     }
+    /// Les options de texte et de paragraphe de la barre, toutes les listes.
+    func testBarre() {
+        guard lance("\(docs)/Jardin.fodt", "Barre") else { return }
+        demande("tape 2308 2308 2"); dors(1); photo("barre")
+        func lu() -> String { demande("cmd Save"); dors(3); return String(decoding: (try? Data(contentsOf: URL(fileURLWithPath: docs + "/Jardin.fodt"))) ?? Data(), as: UTF8.self) }
+        func reste(_ n: String) { let b = bouton(n); guard b.waitForExistence(timeout: 5) else { juge(false, "« \(n) » est dans la page"); return }; touche(b); dors(1.2) }
+        func ecrit(_ m: String, _ q: String) { let t = lu(); juge(t.contains(m), "\(q) s'écrit dans le document") }
+        for n in ["Barré", "Exposant", "Augmenter le retrait", "Réduire le retrait"] { let b = bouton(n); juge(b.exists, "« \(n) » est dans la barre") }
+        if ouvre("Effets du texte", "Barre") {
+            reste("Contour"); reste("Ombre"); reste("Petites capitales"); for _ in 0..<3 { reste("Plus : Espace entre les lettres") }; reste("Plus : Largeur des lettres"); photo("effets poses"); ferme()
+            ecrit("style:text-outline=\"true\"", "le contour"); ecrit("fo:text-shadow=\"1pt 1pt\"", "l'ombre"); ecrit("fo:font-variant=\"small-caps\"", "les petites capitales"); ecrit("fo:letter-spacing=\"0.0", "l'espace entre les lettres"); ecrit("style:text-scale=\"110%\"", "la largeur des lettres")
+        }
+        if ouvre("Paragraphe et retraits", "Barre") {
+            reste("Suspendu"); reste("Plus : À droite"); reste("Justifié"); reste("Plus : Avant"); photo("paragraphe pose"); juge(demande("situation").contains("ParaFirstLineIndent = \"-1000\""), "le retrait suspendu"); juge(demande("situation").contains("ParaRightMargin = 250"), "le retrait à droite"); reste("Première ligne"); juge(demande("situation").contains("ParaFirstLineIndent = 1000"), "le retrait de première ligne"); ferme()
+        }
+        func liste(_ n: String, _ m: String) { guard ouvre("Toutes les puces", "Barre " + n) else { return }; let b = bouton(n); for _ in 0..<6 where !b.isHittable { app.scrollViews.containing(.button, identifier: "Puce Rond").firstMatch.swipeUp(velocity: .slow); dors(0.5) }; guard b.exists else { juge(false, "« \(n) » est dans les listes"); ferme(); return }; touche(b); dors(2); ferme(); ecrit(m, n); photo("liste " + n) }
+        liste("Puce Pointe", "\u{F0D8}"); liste("Puce Case cochée", "\u{F0FE}"); liste("Numéros 01.", "style:num-format=\"01"); liste("Liste Exercice 1 :", "Exercice "); liste("Plan 1, 1.1, 1.1.1", "text:display-levels=\"3\"")
+        if ouvre("Toutes les puces", "Barre couleur") { let b = bouton("Puce corail"); for _ in 0..<5 where !b.isHittable { app.scrollViews.containing(.button, identifier: "Puce Rond").firstMatch.swipeUp(velocity: .slow); dors(0.5) }; touche(b); dors(1.5); photo("puce couleur choix"); ferme(); ecrit("Puce_20_E8505B", "la couleur de la puce"); photo("puce couleur") }
+    }
     /// La liste des polices, les surligneurs, les modèles de titre, la page noire.
     func testTitres() {
         guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
