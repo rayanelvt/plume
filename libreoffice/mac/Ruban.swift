@@ -1181,7 +1181,7 @@ private struct Volet: View {
             } else { ordinaire }
         }
         .frame(maxWidth: .infinity, maxHeight: .infinity)
-        .background(Color(nsColor: PlumeFond()))
+        .modifier(FondDuTheme())
         .overlay(alignment: .leading) { Rectangle().fill(Color.primary.opacity(0.07)).frame(width: 1) }
     }
     private var ordinaire: some View {
@@ -1282,7 +1282,17 @@ private struct Volet: View {
         #endif
     }
 }
-@MainActor private func PlumeFond() -> NSColor { NSColor.windowBackgroundColor }
+/// Le fond du thème, qui change avec lui sans attendre un autre geste.
+private struct FondDuTheme: ViewModifier {
+    @ObservedObject private var ambiance = Ambiance.seule
+    func body(content: Content) -> some View {
+        #if os(macOS)
+        content.background(Color(nsColor: .windowBackgroundColor))
+        #else
+        content.background(ambiance.theme.fond)
+        #endif
+    }
+}
 private struct Rang: ButtonStyle {
     let la: Bool
     func makeBody(configuration: Configuration) -> some View {
@@ -1332,7 +1342,7 @@ private struct Pied: View {
             .buttonStyle(.plain)
         }
         .font(.system(size: pt(11))).foregroundStyle(.secondary).padding(.horizontal, 16)
-        .frame(maxWidth: .infinity, maxHeight: .infinity).background(Color(nsColor: PlumeFond()))
+        .frame(maxWidth: .infinity, maxHeight: .infinity).modifier(FondDuTheme())
     }
 }
 // La petite barre n'est jamais la fenêtre active : SwiftUI y ignore les clics, une vraie vue les prend.
