@@ -28,7 +28,7 @@ private struct Racine: View {
 }
 private struct Apparence: View {
     @ObservedObject var s: Seance
-    var body: some View { Rond("paintpalette", "Apparence") { s.palette.toggle() }.fenetre($s.palette) { PlumeVues.palette.frame(width: 372, height: 600) } }
+    var body: some View { Rond("paintpalette", "Apparence") { s.palette.toggle() }.fenetre($s.palette) { PlumeVues.palette.frame(width: 460, height: 560) } }
 }
 private struct Rond: View {
     let symbole, nom: String; let f: () -> Void

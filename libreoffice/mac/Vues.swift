@@ -72,10 +72,15 @@ private struct Palette: View {
             .tint(ambiance.theme.accent)
         }
     }
+    #if os(macOS)
+    private static let colonnes = Array(repeating: GridItem(.fixed(74), spacing: 8), count: 7)
+    #else
+    private static let colonnes = [GridItem(.adaptive(minimum: 74), spacing: 8)] // autant que la fenêtre en tient, sans rien couper
+    #endif
     private func rangee(_ titre: String, _ l: [Ambiance.Theme]) -> some View {
         VStack(alignment: .leading, spacing: 10) {
             Text(titre).font(.system(size: pt(11), weight: .semibold)).foregroundStyle(.secondary)
-            LazyVGrid(columns: Array(repeating: GridItem(.fixed(74), spacing: 8), count: 7), alignment: .leading, spacing: 10) {
+            LazyVGrid(columns: Self.colonnes, alignment: .leading, spacing: 10) {
                 ForEach(l) { t in
                     Button { ambiance.choisis(t) } label: {
                         VStack(spacing: 6) {
