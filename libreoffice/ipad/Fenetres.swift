@@ -237,11 +237,18 @@ final class ListePolices: UITableViewController, UISearchBarDelegate, UIDocument
     func searchBar(_ b: UISearchBar, textDidChange t: String) { cherche = t.trimmingCharacters(in: .whitespaces); range() }
     func searchBarSearchButtonClicked(_ b: UISearchBar) { if !cherche.isEmpty, let n = parts.first?.noms.first { prends(n) } else { b.resignFirstResponder() } }
     // Ajouter
-    private func fichiers() { let v = UIDocumentPickerViewController(forOpeningContentTypes: [.font], asCopy: true); v.allowsMultipleSelection = true; v.delegate = self; present(v, animated: true) }
+    private func montre(_ v: UIViewController) {
+        #if ESSAI
+        present(v, animated: true) { NSLog("ESSAI ajout ecran là") }
+        #else
+        present(v, animated: true)
+        #endif
+    }
+    private func fichiers() { let v = UIDocumentPickerViewController(forOpeningContentTypes: [.font], asCopy: true); v.allowsMultipleSelection = true; v.delegate = self; montre(v) }
     func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt l: [URL]) {
         Polices.ajoute(l) { [weak self] r in guard let self else { return }; if r.isEmpty { dis("Police illisible", "Choisissez un fichier .ttf ou .otf.") } else { tableView.setContentOffset(CGPoint(x: 0, y: -tableView.adjustedContentInset.top), animated: true) } }
     }
-    private func autres() { let r = UIFontPickerViewController.Configuration(); r.includeFaces = false; let v = UIFontPickerViewController(configuration: r); v.delegate = self; present(v, animated: true) }
+    private func autres() { let r = UIFontPickerViewController.Configuration(); r.includeFaces = false; let v = UIFontPickerViewController(configuration: r); v.delegate = self; montre(v) }
     func fontPickerViewControllerDidPickFont(_ v: UIFontPickerViewController) {
         guard let d = v.selectedFontDescriptor else { return }; let n = d.object(forKey: .family) as? String ?? UIFont(descriptor: d, size: 12).familyName
         v.dismiss(animated: true) { Polices.autorise(n) { [weak self] oui in if oui { self?.prends(n) } else { self?.dis("« \(n) » est réservée à l'app qui l'a installée", "Enregistrez son fichier .ttf ou .otf dans Fichiers, puis touchez « Ajouter mes polices… ».") } } }

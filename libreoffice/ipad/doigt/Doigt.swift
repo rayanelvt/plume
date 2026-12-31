@@ -362,7 +362,9 @@ final class Doigt: XCTestCase {
         var pire = 0.0; for _ in 0..<10 { let n = journal().count, t = Date(); touche(bouton("Police")); var la = false; while Date().timeIntervalSince(t) < 6 { if journal().dropFirst(n).contains("fenetre là") { la = true; break }; dors(0.05) }; pire = max(pire, la ? Date().timeIntervalSince(t) : 99); dors(0.5); fermePolice() }
         juge(pire < 3, "dix ouvertures de suite, la plus longue \(String(format: "%.1f", pire)) s")
         // Les deux ajouts ouvrent bien l'écran d'Apple
-        for (n, q) in [("Ajouter mes polices…", "fichiers"), ("Polices d'une autre app…", "autres")] { guard police("Ajouts " + q) else { return }; touche(ligne(n)); let x = app.buttons.matching(NSPredicate(format: "label IN %@", ["Annuler", "Cancel"])).firstMatch; let la = x.waitForExistence(timeout: 40); dors(1); photo("ajout " + q); juge(la, "« \(n) » ouvre l'écran d'Apple"); touche(x); dors(1.5); if fenetre { fermePolice() } }
+        for (n, q) in [("Ajouter mes polices…", "fichiers"), ("Polices d'une autre app…", "autres")] { guard police("Ajouts " + q) else { return }; let d = journal().count; touche(ligne(n)); var la = false; for _ in 0..<80 { if journal().dropFirst(d).contains("ajout ecran là") { la = true; break }; dors(0.5) }; dors(7); photo("ajout " + q)
+            // « Annuler » est aussi un bouton de la barre, tout en haut : celui de l'écran d'Apple est plus bas.
+            let x = app.buttons.matching(NSPredicate(format: "label IN %@", ["Annuler", "Cancel", "Fermer", "Close"])).allElementsBoundByIndex.first { $0.frame.midY > 75 } ?? app.buttons["Annuler les polices"].firstMatch; juge(la, "« \(n) » ouvre l'écran d'Apple"); touche(x); dors(1.5); if fenetre { fermePolice() } }
         for l in journal().components(separatedBy: "\n").filter({ $0.contains("ESSAI polices") || $0.contains("ESSAI ajout") || $0.contains("fige ") }).suffix(14) { dit("   " + l.suffix(200)) }
     }
     /// L'accueil : dossiers, nouveau cours, renommer, déplacer, glisser, supprimer, récupérer. Chaque geste est relu sur le disque.
