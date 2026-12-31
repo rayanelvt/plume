@@ -365,7 +365,7 @@ final class Doigt: XCTestCase {
         juge(pire < 3, "dix ouvertures de suite, la plus longue \(String(format: "%.1f", pire)) s")
         // Les deux ajouts ouvrent bien l'écran d'Apple
         for (n, q) in [("Ajouter mes polices…", "fichiers"), ("Polices d'une autre app…", "autres")] { guard police("Ajouts " + q) else { return }; let d = journal().count; touche(ligne(n)); var la = false; for _ in 0..<80 { if journal().dropFirst(d).contains(q == "autres" ? "fenetre là" : "ajout ecran là") { la = true; break }; dors(0.5) }; dors(7); photo("ajout " + q)
-            juge(la, "« \(n) » ouvre l'écran d'Apple"); app.coordinate(withNormalizedOffset: CGVector(dx: 0.194, dy: 0.147)).tap(); dors(2); if fenetre { fermePolice() } }
+            juge(la, "« \(n) » ouvre l'écran d'Apple"); if !la { for l in journal().dropFirst(d).split(separator: "\n").suffix(12) { dit("   " + l.suffix(200)) } }; app.coordinate(withNormalizedOffset: CGVector(dx: 0.194, dy: 0.147)).tap(); dors(2); if fenetre { fermePolice() } }
         for l in journal().components(separatedBy: "\n").filter({ $0.contains("ESSAI polices") || $0.contains("ESSAI ajout") || $0.contains("fige ") }).suffix(14) { dit("   " + l.suffix(200)) }
     }
     /// L'accueil : dossiers, nouveau cours, renommer, déplacer, glisser, supprimer, récupérer. Chaque geste est relu sur le disque.

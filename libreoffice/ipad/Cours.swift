@@ -14,7 +14,8 @@ import UniformTypeIdentifiers
     @Published var choisis = Set<String>()
     @Published var aRanger: [URL] = []
     @Published private(set) var jetes: [Jete] = []
-    @Published private(set) var annonce: (texte: String, ids: [String])?
+    @Published private(set) var annonce: (texte: String, ids: [String], n: Int)?
+    private var annonces = 0
     /// 0 : date, 1 : nom, 2 : taille, 3 : étiquette
     @Published var ordre = UserDefaults.standard.integer(forKey: "plume.cours.ordre") { didSet { UserDefaults.standard.set(ordre, forKey: "plume.cours.ordre") } }
     @Published var enListe = UserDefaults.standard.bool(forKey: "plume.cours.liste") { didSet { UserDefaults.standard.set(enListe, forKey: "plume.cours.liste") } }
@@ -206,8 +207,10 @@ import UniformTypeIdentifiers
         a.addAction(UIAlertAction(title: "Annuler", style: .cancel)); a.addAction(UIAlertAction(title: "Effacer", style: .destructive) { [self] _ in l.forEach { detruis($0.id) }; relis() }); presente(a)
     }
     private func dis(_ t: String, _ ids: [String]) {
-        withAnimation(.easeOut(duration: 0.2)) { annonce = (t, ids) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [self] in if annonce?.texte == t, annonce?.ids == ids { withAnimation(.easeOut(duration: 0.2)) { annonce = nil } } }
+        // Chaque message est neuf : remplacé pendant qu'il s'efface, l'ancien emportait le nouveau.
+        annonces += 1; let n = annonces
+        withAnimation(.easeOut(duration: 0.2)) { annonce = (t, ids, n) }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [self] in if annonce?.n == n { withAnimation(.easeOut(duration: 0.2)) { annonce = nil } } }
     }
 }
 
@@ -480,7 +483,7 @@ struct MurCours: View {
             .font(.system(size: 16)).padding(.horizontal, 22).frame(height: 54).background(.regularMaterial, in: .capsule).shadow(color: .black.opacity(0.12), radius: 16, y: 5)
         } else if let a = c.annonce {
             HStack(spacing: 18) { Text(a.texte).lineLimit(1); if !a.ids.isEmpty { Button("Annuler") { c.rends(a.ids) }.fontWeight(.semibold).accessibilityLabel("Annuler la suppression") } }
-                .font(.system(size: 16)).padding(.horizontal, 22).frame(height: 50).background(.regularMaterial, in: .capsule).shadow(color: .black.opacity(0.12), radius: 16, y: 5).transition(.opacity)
+                .font(.system(size: 16)).padding(.horizontal, 22).frame(height: 50).background(.regularMaterial, in: .capsule).shadow(color: .black.opacity(0.12), radius: 16, y: 5).id(a.n).transition(.opacity)
         }
     }
 }

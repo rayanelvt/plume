@@ -113,7 +113,13 @@ private final class FenetreMuette: UIWindow { override var canBecomeKey: Bool { 
     /// Avant le moteur : il lit une fois la liste de l'iPad, les nôtres doivent y être.
     @discardableResult nonisolated static func charge() -> Int { fichiers().filter { CTFontManagerRegisterFontsForURL($0 as CFURL, .process, nil) }.count }
     static func depart() {
-        relis(); let l = demandees; guard !l.isEmpty else { return }
+        relis()
+        // Les polices des titres tout prêts, lues à l'avance : le menu n'a plus à les attendre.
+        let t = Set(ModeleTitre.tous.map(\.police))
+        DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 2) {
+            for n in t { let f = CTFontCreateWithName(n as CFString, 17, nil); var u = Array("Titre".utf16), g = [CGGlyph](repeating: 0, count: 5); if CTFontGetGlyphsForCharacters(f, &u, &g, 5) { _ = CTFontCreatePathForGlyph(f, g[0], nil) } }
+        }
+        let l = demandees; guard !l.isEmpty else { return }
         demande(l) { _ in relis() }
     }
     private static func demande(_ l: [String], _ f: @escaping ([String]) -> Void) {
@@ -252,7 +258,9 @@ final class ListePolices: UITableViewController, UISearchBarDelegate, UIDocument
     private static var enVie: ListePolices?
     private func autres() {
         let r = UIFontPickerViewController.Configuration(); r.includeFaces = false
-        let v = UIFontPickerViewController(configuration: r); v.delegate = self; v.modalPresentationStyle = .formSheet; Self.enVie = self
+        let v = UIFontPickerViewController(configuration: r); v.delegate = self; v.modalPresentationStyle = .popover; v.preferredContentSize = CGSize(width: 350, height: 580); Self.enVie = self // en feuille, il ne se montre jamais
+        let p = navigationController?.popoverPresentationController
+        if let a = p?.sourceView, let c = v.popoverPresentationController { c.sourceView = a; c.sourceRect = p?.sourceRect ?? a.bounds; c.permittedArrowDirections = [.up, .down] }
         if let h = navigationController?.presentingViewController { h.dismiss(animated: true) { presente(v) } } else { presente(v) }
     }
     func fontPickerViewControllerDidCancel(_ v: UIFontPickerViewController) { Self.enVie = nil }
