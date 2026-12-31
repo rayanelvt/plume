@@ -399,13 +399,13 @@ final class Doigt: XCTestCase {
     func testThemes() {
         guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
         func encre() -> String { let r = demande("lis Color"); return String(r.components(separatedBy: "\"valeur\": ").last?.prefix { "-0123456789".contains($0) } ?? "") }
-        func pose(_ m: String, _ g: String) { guard ouvre("Modèles de titre", "Accueil") else { return }; touche(bouton(g)); dors(1); photo("titres " + g); let b = bouton("Modèle " + m); for _ in 0..<6 where !b.isHittable { app.popovers.firstMatch.swipeUp(); dors(0.6) }; touche(b); dors(2.5); ferme(); juge(demande("lis StyleApply").contains("Titre " + m.lowercased()), "le titre « \(m) » s'applique") }
+        func pose(_ m: String, _ g: String) { onglet("Accueil"); guard ouvre("Modèles de titre", "Accueil") else { return }; touche(bouton(g)); dors(1); photo("titres " + g); let b = bouton("Modèle " + m); for _ in 0..<6 where !b.isHittable { app.popovers.firstMatch.swipeUp(); dors(0.6) }; touche(b); dors(2.5); ferme(); juge(demande("lis StyleApply").contains("Titre " + m.lowercased()), "le titre « \(m) » s'applique") }
         dors(2); demande("tape 3000 3400 1"); pose("Marque Avenir", "Lignes"); let a = encre(); photo("titre avant le theme")
-        guard ouvre("Thème", "Page") else { return }
+        onglet("Page"); guard ouvre("Thème", "Page") else { return }
         touche(bouton("Rubis")); dors(1.5); photo("themes rubis"); let t = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Thème Rubis")).firstMatch; juge(t.exists, "les thèmes se trient par couleur"); touche(t); dors(4); ferme(); demande("tape 3000 3400 1"); let b = encre(); photo("theme rubis"); juge(a != b && !b.isEmpty, "le titre prend la couleur du thème (\(a) → \(b))")
         pose("Boîte Futura", "Cadres"); photo("titre dans le theme"); pose("Invitation Didot", "Cadres"); pose("Pointillé Gill", "Lignes"); pose("Main vague Cahier", "Manuscrits"); photo("titre manuscrit")
-        guard ouvre("Thème", "Page") else { return }; touche(bouton("Un thème au hasard")); dors(4); photo("theme au hasard"); ferme(); photo("page au hasard")
-        if ouvre("Modèles de titre", "Accueil") { touche(bouton("Tout le document")); touche(bouton("Bandeaux")); dors(1); let b = bouton("Modèle Bandeau"); touche(b); dors(3); ferme(); demande("tape 3000 3400 1"); photo("titres partout") }
+        onglet("Page"); guard ouvre("Thème", "Page") else { return }; touche(bouton("Un thème au hasard")); dors(4); photo("theme au hasard"); ferme(); photo("page au hasard")
+        onglet("Accueil"); if ouvre("Modèles de titre", "Accueil") { touche(bouton("Tout le document")); touche(bouton("Bandeaux")); dors(1); let b = bouton("Modèle Bandeau"); touche(b); dors(3); ferme(); demande("tape 3000 3400 1"); photo("titres partout") }
         // L'apparence de l'app
         touche(bouton("Apparence")); guard attends(6) else { juge(false, "Apparence ne s'ouvre pas"); return }; for _ in 0..<3 { app.popovers.firstMatch.swipeUp(); dors(0.7) }; photo("apparences"); let v = bouton("Jade"); juge(v.exists, "les apparences ont leurs couleurs"); touche(v); dors(1.5); photo("apparences jade"); ferme(); photo("app apres")
         for l in journal().components(separatedBy: "\n").filter({ $0.contains("fige ") }).suffix(8) { dit("   " + l.suffix(160)) }

@@ -1,5 +1,6 @@
 import SwiftUI
 import UIKit
+import UniformTypeIdentifiers
 
 /// Les cours : de vrais dossiers et de vrais fichiers, les mêmes que dans l'app Fichiers (Sur mon iPad › Plume).
 @MainActor final class Classeur: ObservableObject {
@@ -206,7 +207,7 @@ import UIKit
     }
     private func dis(_ t: String, _ ids: [String]) {
         withAnimation(.easeOut(duration: 0.2)) { annonce = (t, ids) }
-        DispatchQueue.main.asyncAfter(deadline: .now() + 5) { [self] in if annonce?.texte == t, annonce?.ids == ids { withAnimation(.easeOut(duration: 0.2)) { annonce = nil } } }
+        DispatchQueue.main.asyncAfter(deadline: .now() + 9) { [self] in if annonce?.texte == t, annonce?.ids == ids { withAnimation(.easeOut(duration: 0.2)) { annonce = nil } } }
     }
 }
 
@@ -262,13 +263,28 @@ struct ColonneCours: View {
         .padding(.horizontal, 10).frame(height: 42).background(Color.primary.opacity(la ? 0.075 : 0), in: .rect(cornerRadius: 11, style: .continuous)).contentShape(.rect)
     }
 }
+/// Le cours tenu au doigt. On le garde sous la main : le relire dans ce que l'iPad transporte arrivait trop tard, et le cours n'était pas lâché.
+private var enMain: (u: URL, quand: Date)?
 /// Reçoit des cours glissés au doigt.
 private struct Depose: ViewModifier {
     let f: ([URL]) -> Bool
     @State private var dessus = false
+    init(_ f: @escaping ([URL]) -> Bool) { self.f = f }
     func body(content: Content) -> some View {
         content.background(Color.accentColor.opacity(dessus ? 0.16 : 0), in: .rect(cornerRadius: 11, style: .continuous))
-            .dropDestination(for: String.self) { l, _ in let u = l.filter { $0.hasPrefix("plume-cours:") }.map { Classeur.racine.appending(path: String($0.dropFirst(12))) }; return !u.isEmpty && f(u) } isTargeted: { dessus = $0 }
+            .onDrop(of: [UTType.utf8PlainText], delegate: Accueille(f: f, dessus: $dessus))
+    }
+}
+private struct Accueille: DropDelegate {
+    let f: ([URL]) -> Bool
+    @Binding var dessus: Bool
+    func validateDrop(info: DropInfo) -> Bool { enMain.map { Date().timeIntervalSince($0.quand) < 60 } ?? false }
+    func dropEntered(info: DropInfo) { dessus = true }
+    func dropExited(info: DropInfo) { dessus = false }
+    func dropUpdated(info: DropInfo) -> DropProposal? { DropProposal(operation: .move) }
+    func performDrop(info: DropInfo) -> Bool {
+        dessus = false; guard let m = enMain else { return false }
+        enMain = nil; return f([m.u])
     }
 }
 /// Ce qu'on peut faire d'un cours ou d'un dossier.
@@ -410,7 +426,7 @@ struct MurCours: View {
                 if c.choisit { if !e.dehors { Image(systemName: la ? "checkmark.circle.fill" : "circle").font(.system(size: 22)).foregroundStyle(la ? AnyShapeStyle(.tint) : AnyShapeStyle(.secondary)).padding(9).allowsHitTesting(false) } }
                 else { Menu { MenuCours(e: e) } label: { Image(systemName: "ellipsis").font(.system(size: 15, weight: .semibold)).foregroundStyle(.secondary).frame(width: 30, height: 30).background(.regularMaterial, in: .circle).frame(width: 44, height: 44).contentShape(.rect) }.accessibilityLabel("Options de \(e.nom)") }
             }
-        if let p = Classeur.chemin(e.url), !c.choisit { b.draggable("plume-cours:" + p) } else { b }
+        if Classeur.chemin(e.url) != nil, !c.choisit { b.onDrag { enMain = (e.url, Date()); return NSItemProvider(object: e.nom as NSString) } } else { b }
     }
     private var vide: some View {
         VStack(spacing: 10) {
