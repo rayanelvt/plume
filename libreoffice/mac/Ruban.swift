@@ -1983,8 +1983,8 @@ private struct Habits: View {
             }
             TriTeinte(choix: $teinte)
             HStack(spacing: 10) {
-                Picker("Ton", selection: $ton) { Text("Tous les tons").tag(""); ForEach(Habit.tons, id: \.0) { Text($0.0.capitalized).tag($0.0) } }
-                Picker("Écriture", selection: $ecriture) { Text("Toutes les écritures").tag(""); ForEach(Habit.ecritures, id: \.0) { Text($0.0).tag($0.0) } }
+                Picker("Ton", selection: $ton) { Text("Tous les tons").tag(""); ForEach(Habit.tons, id: \.0) { Text($0.0.capitalized).tag($0.0) } }.fixedSize()
+                Picker("Écriture", selection: $ecriture) { Text("Toutes les écritures").tag(""); ForEach(Habit.ecritures, id: \.0) { Text($0.0).tag($0.0) } }.fixedSize()
                 Spacer(minLength: 0)
                 Text("\(l.count)").font(.system(size: pt(11))).foregroundStyle(.secondary).monospacedDigit().accessibilityLabel("\(l.count) thèmes")
             }
