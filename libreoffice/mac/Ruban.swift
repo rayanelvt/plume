@@ -987,6 +987,8 @@ private struct RangeeStyles: View {
 #endif
 /// Des titres tout prêts. Chacun devient un vrai style : il compte dans le sommaire et reste dans la barre.
 /// Leurs couleurs sont des rôles : elles viennent du thème du document, et changent avec lui.
+/// Pour les lire à l'avance.
+func policesDesTitres() -> Set<String> { Set(ModeleTitre.tous.map(\.police)) }
 private struct ModeleTitre: Identifiable {
     enum R: Int { case encre, titre, accent, clair, doux, second, blanc, vif, rien = -1 }
     var id: String; let genre, police: String; let taille: Double; var gras = false, italique = false, centre = false, capitales = false

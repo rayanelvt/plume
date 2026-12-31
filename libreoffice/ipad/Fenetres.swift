@@ -115,7 +115,7 @@ private final class FenetreMuette: UIWindow { override var canBecomeKey: Bool { 
     static func depart() {
         relis()
         // Les polices des titres tout prêts, lues à l'avance : le menu n'a plus à les attendre.
-        let t = Set(ModeleTitre.tous.map(\.police))
+        let t = policesDesTitres()
         DispatchQueue.global(qos: .utility).asyncAfter(deadline: .now() + 2) {
             for n in t { let f = CTFontCreateWithName(n as CFString, 17, nil); var u = Array("Titre".utf16), g = [CGGlyph](repeating: 0, count: 5); if CTFontGetGlyphsForCharacters(f, &u, &g, 5) { _ = CTFontCreatePathForGlyph(f, g[0], nil) } }
         }
