@@ -38,7 +38,8 @@ import UIKit
 
     /// Le chemin depuis « Mes cours » : le début change à chaque mise à jour de l'app.
     static func chemin(_ u: URL) -> String? {
-        func p(_ u: URL) -> String { let s = u.standardizedFileURL.path; return s.hasPrefix("/private/") ? String(s.dropFirst(8)) : s }
+        func p(_ u: URL) -> String { let s = u.standardizedFileURL.path.precomposedStringWithCanonicalMapping; // le disque sépare les accents des lettres
+            return s.hasPrefix("/private/") ? String(s.dropFirst(8)) : s }
         let r = p(racine), c = p(u); return c == r ? "" : c.hasPrefix(r + "/") ? String(c.dropFirst(r.count + 1)) : nil
     }
     /// Où naît un nouveau document.
@@ -47,8 +48,8 @@ import UIKit
         let c: [URLResourceKey] = [.contentModificationDateKey, .isDirectoryKey, .fileSizeKey]
         return ((try? g.contentsOfDirectory(at: d, includingPropertiesForKeys: c, options: .skipsHiddenFiles)) ?? []).compactMap { u in
             let v = try? u.resourceValues(forKeys: Set(c)), dir = v?.isDirectory ?? false, date = v?.contentModificationDate ?? .distantPast
-            if dir { return Self.chemin(u) == "Polices" ? nil : Element(url: u, nom: u.lastPathComponent, date: date, dossier: true) }
-            return Self.genres.contains(u.pathExtension.lowercased()) ? Element(url: u, nom: u.deletingPathExtension().lastPathComponent, date: date, dossier: false, poids: v?.fileSize ?? 0) : nil
+            if dir { return Self.chemin(u) == "Polices" ? nil : Element(url: u, nom: u.lastPathComponent.precomposedStringWithCanonicalMapping, date: date, dossier: true) }
+            return Self.genres.contains(u.pathExtension.lowercased()) ? Element(url: u, nom: u.deletingPathExtension().lastPathComponent.precomposedStringWithCanonicalMapping, date: date, dossier: false, poids: v?.fileSize ?? 0) : nil
         }
     }
     private func tri(_ l: [Element]) -> [Element] {
@@ -65,10 +66,10 @@ import UIKit
     var recents: [Element] {
         (tous(Self.racine) + Seance.seule.ailleurs.map { Element(url: $0.0, nom: $0.0.deletingPathExtension().lastPathComponent, date: $0.1, dossier: false, dehors: true) }).sorted { $0.date > $1.date }
     }
-    var favoris: [Element] { arbre().filter { favori($0.0) }.map { Element(url: $0.0, nom: $0.0.lastPathComponent, date: .now, dossier: true, dedans: tous($0.0).count) } + tri(tous(Self.racine).filter { favori($0.url) }) }
+    var favoris: [Element] { arbre().filter { favori($0.0) }.map { Element(url: $0.0, nom: $0.0.lastPathComponent.precomposedStringWithCanonicalMapping, date: .now, dossier: true, dedans: tous($0.0).count) } + tri(tous(Self.racine).filter { favori($0.url) }) }
     /// Tous les dossiers, avec leur profondeur.
     func arbre(_ d: URL = Classeur.racine, _ n: Int = 0) -> [(URL, Int)] { dossiers(d).flatMap { [($0.url, n)] + arbre($0.url, n + 1) } }
-    func cherche(_ q: String) -> [Element] { (arbre().map { Element(url: $0.0, nom: $0.0.lastPathComponent, date: .now, dossier: true, dedans: tous($0.0).count) } + recents).filter { $0.nom.localizedStandardContains(q) } }
+    func cherche(_ q: String) -> [Element] { (arbre().map { Element(url: $0.0, nom: $0.0.lastPathComponent.precomposedStringWithCanonicalMapping, date: .now, dossier: true, dedans: tous($0.0).count) } + recents).filter { $0.nom.localizedStandardContains(q) } }
 
     // MARK: Couleurs
 
@@ -181,7 +182,7 @@ import UIKit
             guard let c = Self.chemin(u), !c.isEmpty else { Seance.seule.oublieAilleurs(u); continue } // un fichier d'une autre app : on le retire de la liste, il reste chez lui
             let i = UUID().uuidString, d = Self.corbeille.appending(path: i), dir = (try? u.resourceValues(forKeys: [.isDirectoryKey]))?.isDirectory ?? false
             do { try g.createDirectory(at: d, withIntermediateDirectories: true); try g.moveItem(at: u, to: d.appending(path: u.lastPathComponent)) } catch { try? g.removeItem(at: d); Seance.dis("Suppression impossible", error.localizedDescription); continue }
-            fiches = [Jete(id: i, nom: u.lastPathComponent, de: Self.chemin(u.deletingLastPathComponent()) ?? "", date: .now, dossier: dir)] + fiches; ids.append(i)
+            fiches = [Jete(id: i, nom: u.lastPathComponent.precomposedStringWithCanonicalMapping, de: Self.chemin(u.deletingLastPathComponent()) ?? "", date: .now, dossier: dir)] + fiches; ids.append(i)
             suis(c, "corbeille:" + i)
             if lieu == .dossier(u) { lieu = .dossier(u.deletingLastPathComponent()) }
         }
