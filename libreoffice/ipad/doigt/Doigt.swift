@@ -14,7 +14,7 @@ final class Doigt: XCTestCase {
         // Ce que le moteur a refusé, juste avant : la vraie raison.
         if !bien { for l in journal().components(separatedBy: "\n").filter({ $0.contains("Plume, ") }).suffix(3) { dit("   moteur : " + l.suffix(260)) } }
     }
-    func photo(_ nom: String) { Self.n += 1; let c = nom.folding(options: .diacriticInsensitive, locale: nil).lowercased().map { $0.isLetter && $0.isASCII || $0.isNumber ? $0 : "_" }; try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: env["PHOTOS"]! + String(format: "/d%03d_", Self.n) + String(c) + ".png")) }
+    func photo(_ nom: String) { dit("   à \(String(ISO8601DateFormatter().string(from: Date()).suffix(9).dropLast())) \(nom)"); Self.n += 1; let c = nom.folding(options: .diacriticInsensitive, locale: nil).lowercased().map { $0.isLetter && $0.isASCII || $0.isNumber ? $0 : "_" }; try? XCUIScreen.main.screenshot().pngRepresentation.write(to: URL(fileURLWithPath: env["PHOTOS"]! + String(format: "/d%03d_", Self.n) + String(c) + ".png")) }
     func dors(_ s: Double) { Thread.sleep(forTimeInterval: s) }
     func journal() -> String { String(decoding: (try? Data(contentsOf: URL(fileURLWithPath: docs + "/.journal"))) ?? Data(), as: UTF8.self) }
     /// Pose une question au moteur et rend ce que le journal a gagné.
@@ -364,7 +364,7 @@ final class Doigt: XCTestCase {
         var pire = 0.0; for _ in 0..<10 { let n = journal().count, t = Date(); touche(bouton("Police")); var la = false; while Date().timeIntervalSince(t) < 6 { if journal().dropFirst(n).contains("fenetre là") { la = true; break }; dors(0.05) }; pire = max(pire, la ? Date().timeIntervalSince(t) : 99); dors(0.5); fermePolice() }
         juge(pire < 3, "dix ouvertures de suite, la plus longue \(String(format: "%.1f", pire)) s")
         // Les deux ajouts ouvrent bien l'écran d'Apple
-        for (n, q) in [("Ajouter mes polices…", "fichiers"), ("Polices d'une autre app…", "autres")] { guard police("Ajouts " + q) else { return }; let d = journal().count; touche(ligne(n)); var la = false; for _ in 0..<80 { if journal().dropFirst(d).contains("ajout ecran là") { la = true; break }; dors(0.5) }; dors(7); photo("ajout " + q)
+        for (n, q) in [("Ajouter mes polices…", "fichiers"), ("Polices d'une autre app…", "autres")] { guard police("Ajouts " + q) else { return }; let d = journal().count; touche(ligne(n)); var la = false; for _ in 0..<80 { if journal().dropFirst(d).contains(q == "autres" ? "fenetre là" : "ajout ecran là") { la = true; break }; dors(0.5) }; dors(7); photo("ajout " + q)
             juge(la, "« \(n) » ouvre l'écran d'Apple"); app.coordinate(withNormalizedOffset: CGVector(dx: 0.194, dy: 0.147)).tap(); dors(2); if fenetre { fermePolice() } }
         for l in journal().components(separatedBy: "\n").filter({ $0.contains("ESSAI polices") || $0.contains("ESSAI ajout") || $0.contains("fige ") }).suffix(14) { dit("   " + l.suffix(200)) }
     }
@@ -411,7 +411,7 @@ final class Doigt: XCTestCase {
         onglet("Accueil"); if ouvre("Modèles de titre", "Accueil") { touche(bouton("Tout le document")); touche(bouton("Bandeaux")); dors(1); let b = bouton("Modèle Bandeau"); touche(b); dors(3); ferme(); demande("tape 3000 3400 1"); photo("titres partout"); let q = demande("lis StyleApply"); juge(q.contains("Heading") || q.contains("Titre 1"), "un titre à part rejoint les autres") }
         // L'apparence de l'app
         touche(bouton("Apparence")); guard attends(6) else { juge(false, "Apparence ne s'ouvre pas"); return }; for _ in 0..<3 { app.popovers.firstMatch.swipeUp(); dors(0.7) }; photo("apparences"); let v = bouton("Corail"); juge(v.exists, "les apparences ont leurs couleurs"); touche(v); dors(1.5); photo("apparences corail"); ferme(); photo("app apres")
-        for l in journal().components(separatedBy: "\n").filter({ $0.contains("fige ") }).suffix(8) { dit("   " + l.suffix(160)) }
+        for l in journal().components(separatedBy: "\n").filter({ $0.contains("fige ") }).suffix(16) { dit("   " + l.suffix(160)) }
     }
     func testPhotos() {
         guard lance("\(docs)/Jardin.fodt", "Surligneur") else { return }
@@ -523,7 +523,7 @@ final class Doigt: XCTestCase {
         for m in ["Bandeau", "Fluo", "Magazine", "Vague rose", "Cadre"] { if ouvre("Modèles de titre", "Accueil") { if m == "Bandeau" { photo("modeles") }; let b = bouton("Modèle " + m); for _ in 0..<4 where !b.isHittable { app.popovers.firstMatch.swipeUp(); dors(0.6) }; touche(b); dors(2.5); ferme(); let r = demande("lis StyleApply"); juge(r.contains("Titre " + m.lowercased()), "le modèle « \(m) » s'applique"); photo("titre " + m) } }
         // Deux touchers dans la marge : l'en-tête et le pied de page.
         let l = app.frame.width, haut = Double((releve()["haut"] ?? 100) + 60); func deux() { app.coordinate(withNormalizedOffset: .zero).withOffset(CGVector(dx: l * 0.45, dy: haut)).doubleTap(); dors(2) }
-        let y0 = releve()["y"] ?? 0; deux(); juge(releve()["y"] == y0, "ouvrir l'en-tête ne bouge pas la page (\((releve()["y"] ?? 0) - y0))"); for l in journal().components(separatedBy: "\n").filter({ $0.contains("glisse") }).suffix(8) { dit("   " + l.suffix(700)) }; let q = bouton("Page 1 sur 4"); juge(q.waitForExistence(timeout: 5), "deux touchers en haut de la page ouvrent l'en-tête"); photo("en-tete"); let hf = app.popovers.firstMatch.frame.height; juge(hf > 300, "la fenêtre de l'en-tête est entière (\(Int(hf)))"); touche(q); touche(bouton("Terminé")); dors(2.5); juge(demande("situation").contains("\"page.HeaderIsOn\" = 1"), "l'en-tête est posé"); photo("en-tete pose")
+        let y0 = releve()["y"] ?? 0; deux(); juge(releve()["y"] == y0, "ouvrir l'en-tête ne bouge pas la page (\((releve()["y"] ?? 0) - y0))"); for l in journal().components(separatedBy: "\n").filter({ $0.contains("glisse") }).suffix(16) { dit("   " + l.suffix(700)) }; let q = bouton("Page 1 sur 4"); juge(q.waitForExistence(timeout: 5), "deux touchers en haut de la page ouvrent l'en-tête"); photo("en-tete"); let hf = app.popovers.firstMatch.frame.height; juge(hf > 300, "la fenêtre de l'en-tête est entière (\(Int(hf)))"); touche(q); touche(bouton("Terminé")); dors(2.5); juge(demande("situation").contains("\"page.HeaderIsOn\" = 1"), "l'en-tête est posé"); photo("en-tete pose")
         deux(); juge(bouton("Page 1 sur 4").waitForExistence(timeout: 5) && bouton("Page 1 sur 4").isSelected, "l'en-tête rouvre avec ses réglages"); touche(bouton("Supprimer l'en-tête")); dors(2); juge(demande("situation").contains("\"page.HeaderIsOn\" = 0"), "l'en-tête se supprime")
         let n = bouton("Page noire"); juge(n.exists, "la page noire est proposée"); touche(n); dors(3); juge(releve()["nuit"] == 1, "la page devient noire"); photo("page noire"); touche(bouton("Page blanche")); dors(3); juge(releve()["nuit"] == 0, "elle redevient blanche"); photo("page blanche")
     }

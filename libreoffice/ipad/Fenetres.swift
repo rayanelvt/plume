@@ -248,12 +248,19 @@ final class ListePolices: UITableViewController, UISearchBarDelegate, UIDocument
     func documentPicker(_ c: UIDocumentPickerViewController, didPickDocumentsAt l: [URL]) {
         Polices.ajoute(l) { [weak self] r in guard let self else { return }; if r.isEmpty { dis("Police illisible", "Choisissez un fichier .ttf ou .otf.") } else { tableView.setContentOffset(CGPoint(x: 0, y: -tableView.adjustedContentInset.top), animated: true) } }
     }
-    private func autres() { let r = UIFontPickerViewController.Configuration(); r.includeFaces = false; let v = UIFontPickerViewController(configuration: r); v.delegate = self; montre(v) }
+    /// Ouvert depuis la petite fenêtre, l'écran d'Apple ne se montre pas : elle se ferme d'abord, et la liste reste en vie pour la réponse.
+    private static var enVie: ListePolices?
+    private func autres() {
+        let r = UIFontPickerViewController.Configuration(); r.includeFaces = false
+        let v = UIFontPickerViewController(configuration: r); v.delegate = self; v.modalPresentationStyle = .formSheet; Self.enVie = self
+        if let h = navigationController?.presentingViewController { h.dismiss(animated: true) { presente(v) } } else { presente(v) }
+    }
+    func fontPickerViewControllerDidCancel(_ v: UIFontPickerViewController) { Self.enVie = nil }
     func fontPickerViewControllerDidPickFont(_ v: UIFontPickerViewController) {
         guard let d = v.selectedFontDescriptor else { return }; let n = d.object(forKey: .family) as? String ?? UIFont(descriptor: d, size: 12).familyName
-        v.dismiss(animated: true) { Polices.autorise(n) { [weak self] oui in if oui { self?.prends(n) } else { self?.dis("« \(n) » est réservée à l'app qui l'a installée", "Enregistrez son fichier .ttf ou .otf dans Fichiers, puis touchez « Ajouter mes polices… ».") } } }
+        v.dismiss(animated: true) { Polices.autorise(n) { [self] oui in Self.enVie = nil; if oui { prends(n) } else { dis("« \(n) » est réservée à l'app qui l'a installée", "Enregistrez son fichier .ttf ou .otf dans Fichiers, puis touchez « Ajouter mes polices… ».") } } }
     }
-    private func dis(_ t: String, _ m: String) { let a = UIAlertController(title: t, message: m, preferredStyle: .alert); a.addAction(UIAlertAction(title: "OK", style: .default)); present(a, animated: true) }
+    private func dis(_ t: String, _ m: String) { let a = UIAlertController(title: t, message: m, preferredStyle: .alert); a.addAction(UIAlertAction(title: "OK", style: .default)); if viewIfLoaded?.window == nil { presente(a) } else { present(a, animated: true) } }
 }
 
 @MainActor final class Garde: NSObject, UIPopoverPresentationControllerDelegate {
