@@ -108,6 +108,7 @@ private struct Style: Identifiable, Equatable {
     let taille: Double
     let gras, italique, utilise, perso: Bool
     let couleur: Int
+    var fond = -1
 }
 
 private struct Trouve { var quoi = "", par = "", casse = false, mot = false, outil = false, remplace = false }
@@ -227,8 +228,8 @@ private struct Trouve { var quoi = "", par = "", casse = false, mot = false, out
         }
     }
     func relitStyles() {
-        styles = (doc?.styles ?? []).map { Style(id: $0["id"] as? String ?? "", nom: $0["id"] as? String == "Standard" ? "Normal" : $0["nom"] as? String ?? "", police: $0["police"] as? String ?? "", taille: $0["taille"] as? Double ?? 12,
-                                                 gras: $0["gras"] as? Bool ?? false, italique: $0["italique"] as? Bool ?? false, utilise: $0["utilise"] as? Bool ?? false, perso: $0["perso"] as? Bool ?? false, couleur: $0["couleur"] as? Int ?? -1) }
+        styles = (doc?.styles ?? []).map { (d: [String: Any]) -> Style in var x = Style(id: d["id"] as? String ?? "", nom: d["id"] as? String == "Standard" ? "Normal" : d["nom"] as? String ?? "", police: d["police"] as? String ?? "", taille: d["taille"] as? Double ?? 12,
+                                                 gras: d["gras"] as? Bool ?? false, italique: d["italique"] as? Bool ?? false, utilise: d["utilise"] as? Bool ?? false, perso: d["perso"] as? Bool ?? false, couleur: d["couleur"] as? Int ?? -1); x.fond = d["fond"] as? Int ?? -1; return x }
     }
     #if os(macOS)
     private static let phares = ["Standard", "Title", "Subtitle", "Heading 1", "Heading 2", "Heading 3", "Quotations", "Text body"]
@@ -1083,7 +1084,13 @@ private struct ModeleTitre: Identifiable {
     }
     static let niveaux = [("Heading 1", 1.0), ("Heading 2", 0.74), ("Heading 3", 0.6)]
     /// Ce modèle sur les trois niveaux de titre du document.
-    func ensemble(_ k: [Int]) -> [[String: Any]] { Self.niveaux.map { n, f in regle(n != "Heading 1", k).merging(["nom": n, "taille": (taille * f).rounded()]) { _, b in b } } }
+    func ensemble(_ k: [Int]) -> [[String: Any]] {
+        Self.niveaux.enumerated().map { i, x in
+            let siens: [String] = i == 2 ? [] : Self.tous.map { $0.nom(i == 1) }
+            var d = regle(i > 0, k); d["nom"] = x.0; d["taille"] = (taille * x.1).rounded(); d["remplace"] = siens
+            return d
+        }
+    }
     /// Pour reteindre ceux que le document utilise déjà.
     static func reteint(_ k: [Int], _ partout: String?) -> [[String: Any]] {
         let trois = tous.first { $0.id == partout }.map { m in niveaux.map { m.couleurs(k).merging(["nom": $0.0]) { a, _ in a } } } ?? []
@@ -1177,6 +1184,7 @@ private struct Apercu: View {
     var body: some View {
         let t = min(plafond, max(11.5, s.taille * 0.85))
         Text(s.nom).font(s.police.isEmpty ? .system(size: t) : .custom(s.police, size: t)).fontWeight(s.gras ? .bold : .regular).italic(s.italique).foregroundStyle(s.couleur > 0 ? AnyShapeStyle(couleurDe(s.couleur)) : AnyShapeStyle(.primary)).lineLimit(1).fixedSize()
+            .padding(.horizontal, s.fond < 0 ? 0 : 6).padding(.vertical, s.fond < 0 ? 0 : 2).background(s.fond < 0 ? Color.clear : couleurDe(s.fond), in: .rect(cornerRadius: 5, style: .continuous))
     }
 }
 private struct TousStyles: View {

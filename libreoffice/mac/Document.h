@@ -16,6 +16,7 @@
 #include <com/sun/star/util/XSearchable.hpp>
 #include <com/sun/star/view/XSelectionSupplier.hpp>
 #include <com/sun/star/drawing/XShape.hpp>
+#include <com/sun/star/drawing/FillStyle.hpp>
 #include <com/sun/star/frame/status/FontHeight.hpp>
 #include <com/sun/star/frame/status/Template.hpp>
 #include <com/sun/star/lang/XServiceInfo.hpp>
@@ -348,7 +349,7 @@ static void regle(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSS
             auto v = [&](const char *n) { try { return p->getPropertyValue(OUString::createFromAscii(n)); } catch (const uno::Exception &) { return uno::Any(); } };
             OUString nom; v("DisplayName") >>= nom; float g = 100; v("CharWeight") >>= g; awt::FontSlant o = awt::FontSlant_NONE; v("CharPosture") >>= o;
             [r addObject:@{@"id": versNS(l[i]), @"nom": versNS(nom.isEmpty() ? l[i] : nom), @"taille": versObjet(v("CharHeight")) ?: @12, @"gras": @(g > 110), @"italique": @(o != awt::FontSlant_NONE),
-                @"couleur": versObjet(v("CharColor")) ?: @(-1), @"police": versObjet(v("CharFontName")) ?: @"", @"utilise": @(bool(s->isInUse())), @"perso": @(bool(s->isUserDefined()))}];
+                @"couleur": versObjet(v("CharColor")) ?: @(-1), @"fond": versObjet(v("ParaBackColor")) ?: @(-1), @"police": versObjet(v("CharFontName")) ?: @"", @"utilise": @(bool(s->isInUse())), @"perso": @(bool(s->isUserDefined()))}];
         }
     } catch (const uno::Exception &e) { NSLog(@"Plume, styles : %@", versNS(e.Message)); }
     return r;
@@ -456,12 +457,17 @@ static void ensemble(const uno::Reference<frame::XModel> &m, NSString *titre, vo
     return fait;
 }
 /// Les titres tout prêts que le document utilise prennent les couleurs du thème ; leur forme ne change pas.
+/// Sans fond, on le dit : sinon le style reprend celui de « Titre 1 ».
+static void sansFond(const uno::Reference<beans::XPropertySet> &p, NSDictionary<NSString *, id> *t) {
+    if (t[@"fond"] && [t[@"fond"] intValue] >= 0) return;
+    try { p->setPropertyValue(OUString("FillStyle"), uno::Any(drawing::FillStyle_NONE)); } catch (const uno::Exception &) {}
+}
 static void reteint(const uno::Reference<container::XNameAccess> &f, NSArray<NSDictionary<NSString *, id> *> *l) {
     if (!f.is()) return;
     for (NSDictionary *t in l) try {
         OUString o = versUno(t[@"nom"]); if (!f->hasByName(o)) continue;
         uno::Reference<beans::XPropertySet> p; f->getByName(o) >>= p; if (!p.is()) continue;
-        p->setPropertyValue(OUString("CharColor"), uno::Any(sal_Int32([t[@"encre"] intValue]))); p->setPropertyValue(OUString("ParaBackColor"), uno::Any(sal_Int32([t[@"fond"] intValue]))); p->setPropertyValue(OUString("CharBackColor"), uno::Any(sal_Int32([t[@"feutre"] intValue])));
+        p->setPropertyValue(OUString("CharColor"), uno::Any(sal_Int32([t[@"encre"] intValue]))); p->setPropertyValue(OUString("ParaBackColor"), uno::Any(sal_Int32([t[@"fond"] intValue]))); p->setPropertyValue(OUString("CharBackColor"), uno::Any(sal_Int32([t[@"feutre"] intValue]))); sansFond(p, t);
         for (const char *n : {"TopBorder", "BottomBorder", "LeftBorder", "RightBorder"}) { table::BorderLine2 b; OUString q = OUString::createFromAscii(n); if ((p->getPropertyValue(q) >>= b) && b.LineWidth) { b.Color = [t[@"trait"] intValue]; p->setPropertyValue(q, uno::Any(b)); } }
     } catch (const uno::Exception &) {}
 }
@@ -473,7 +479,7 @@ static void formeTitre(const uno::Reference<beans::XPropertySet> &p, NSDictionar
     met1("CharFontName", uno::Any(versUno(t[@"police"]))); met1("CharFontStyleName", uno::Any(OUString()));
     met1("CharHeight", uno::Any(float([t[@"taille"] floatValue]))); met1("CharWeight", uno::Any(float([t[@"gras"] boolValue] ? 150 : 100)));
     met1("CharPosture", uno::Any([t[@"italique"] boolValue] ? awt::FontSlant_ITALIC : awt::FontSlant_NONE));
-    met1("CharColor", uno::Any(sal_Int32(entier1(@"encre", 0)))); met1("ParaBackColor", uno::Any(sal_Int32(entier1(@"fond", -1)))); met1("CharBackColor", uno::Any(sal_Int32(entier1(@"feutre", -1))));
+    met1("CharColor", uno::Any(sal_Int32(entier1(@"encre", 0)))); met1("ParaBackColor", uno::Any(sal_Int32(entier1(@"fond", -1)))); met1("CharBackColor", uno::Any(sal_Int32(entier1(@"feutre", -1)))); sansFond(p, t);
     met1("CharKerning", uno::Any(sal_Int16(entier1(@"espace", 0)))); met1("CharCaseMap", uno::Any(sal_Int16([t[@"capitales"] boolValue] ? 1 : 0)));
     met1("ParaAdjust", uno::Any([t[@"centre"] boolValue] ? style::ParagraphAdjust_CENTER : style::ParagraphAdjust_LEFT)); met1("ParaTopMargin", uno::Any(sal_Int32(petit ? 400 : 500))); met1("ParaBottomMargin", uno::Any(sal_Int32(petit ? 260 : 350)));
     NSArray<NSNumber *> *w = t[@"traits"], *g = t[@"marges"]; const char *cotes[4] = {"Top", "Bottom", "Left", "Right"};
@@ -487,6 +493,13 @@ static void formeTitre(const uno::Reference<beans::XPropertySet> &p, NSDictionar
     auto f = [self famille:"ParagraphStyles"]; if (!f.is()) return;
     ensemble(self.modele, @"Titres du document", ^{
         for (NSDictionary *t in l) try { OUString o = versUno(t[@"nom"]); uno::Reference<beans::XPropertySet> p; if (f->hasByName(o)) f->getByName(o) >>= p; if (p.is()) formeTitre(p, t); } catch (const uno::Exception &) {}
+        // Les titres qui avaient leur propre modèle rejoignent les autres.
+        uno::Reference<text::XTextDocument> d(self.modele, uno::UNO_QUERY); uno::Reference<container::XEnumerationAccess> a(d.is() ? d->getText() : uno::Reference<text::XText>(), uno::UNO_QUERY);
+        if (a.is()) for (auto e = a->createEnumeration(); e->hasMoreElements();) try {
+            uno::Reference<beans::XPropertySet> p; e->nextElement() >>= p; OUString o; if (!p.is() || !p->getPropertySetInfo()->hasPropertyByName(OUString("ParaStyleName"))) continue;
+            p->getPropertyValue(OUString("ParaStyleName")) >>= o; NSString *s = versNS(o);
+            for (NSDictionary *t in l) if ([t[@"remplace"] containsObject:s]) { p->setPropertyValue(OUString("ParaStyleName"), uno::Any(versUno(t[@"nom"]))); break; }
+        } catch (const uno::Exception &) {}
         [self retiens:"PlumeTitres" valeur:n];
     });
     [self bientot];

@@ -68,9 +68,11 @@ final class Doigt: XCTestCase {
     /// La liste d'Apple a des centaines de lignes : la relire bloque le robot plus de dix secondes. On écoute l'app.
     func police(_ ou: String) -> Bool {
         let b = bouton("Police"); guard b.waitForExistence(timeout: 4) else { juge(false, "\(ou), Police introuvable"); return false }
-        let avant = journal().count, t = Date(); touche(b); var la = false
-        while Date().timeIntervalSince(t) < 10 { if journal().dropFirst(avant).contains("fenetre là") { la = true; break }; dors(0.1) }
-        juge(la, "\(ou), « Police » s'ouvre"); dit("   en \(String(format: "%.1f", Date().timeIntervalSince(t))) s"); dors(1.2); photo(ou + " Police"); return la
+        let avant = journal().count, d = Date(); touche(b); let t = Date(); var la = false
+        while Date().timeIntervalSince(t) < 40 { if journal().dropFirst(avant).contains("fenetre là") { la = true; break }; dors(0.1) }
+        juge(la, "\(ou), « Police » s'ouvre"); dit("   en \(String(format: "%.1f", Date().timeIntervalSince(t))) s, le robot a mis \(String(format: "%.1f", t.timeIntervalSince(d))) s à toucher")
+        if !la { for l in journal().dropFirst(avant).split(separator: "\n").suffix(14) { dit("   " + l.suffix(200)) } }
+        dors(1.2); photo(ou + " Police"); return la
     }
     /// Referme sans rien relire.
     func fermePolice() { app.coordinate(withNormalizedOffset: CGVector(dx: 0.985, dy: 0.4)).tap(); dors(1.5) }
@@ -406,7 +408,7 @@ final class Doigt: XCTestCase {
         touche(bouton("Corail")); dors(1.5); photo("themes corail"); let t = app.buttons.matching(NSPredicate(format: "label BEGINSWITH %@", "Thème Corail")).firstMatch; juge(t.exists, "les thèmes se trient par couleur"); touche(t); dors(4); ferme(); demande("tape 3000 3400 1"); let b = encre(); photo("theme corail"); juge(a != b && !b.isEmpty, "le titre prend la couleur du thème (\(a) → \(b))")
         pose("Boîte Futura", "Cadres"); photo("titre dans le theme"); pose("Invitation Didot", "Cadres"); pose("Pointillé Gill", "Lignes"); pose("Main vague Cahier", "Manuscrits"); photo("titre manuscrit")
         onglet("Page"); guard ouvre("Thème", "Page") else { return }; touche(bouton("Un thème au hasard")); dors(4); photo("theme au hasard"); ferme(); photo("page au hasard")
-        onglet("Accueil"); if ouvre("Modèles de titre", "Accueil") { touche(bouton("Tout le document")); touche(bouton("Bandeaux")); dors(1); let b = bouton("Modèle Bandeau"); touche(b); dors(3); ferme(); demande("tape 3000 3400 1"); photo("titres partout") }
+        onglet("Accueil"); if ouvre("Modèles de titre", "Accueil") { touche(bouton("Tout le document")); touche(bouton("Bandeaux")); dors(1); let b = bouton("Modèle Bandeau"); touche(b); dors(3); ferme(); demande("tape 3000 3400 1"); photo("titres partout"); let q = demande("lis StyleApply"); juge(q.contains("Heading") || q.contains("Titre 1"), "un titre à part rejoint les autres") }
         // L'apparence de l'app
         touche(bouton("Apparence")); guard attends(6) else { juge(false, "Apparence ne s'ouvre pas"); return }; for _ in 0..<3 { app.popovers.firstMatch.swipeUp(); dors(0.7) }; photo("apparences"); let v = bouton("Corail"); juge(v.exists, "les apparences ont leurs couleurs"); touche(v); dors(1.5); photo("apparences corail"); ferme(); photo("app apres")
         for l in journal().components(separatedBy: "\n").filter({ $0.contains("fige ") }).suffix(8) { dit("   " + l.suffix(160)) }
